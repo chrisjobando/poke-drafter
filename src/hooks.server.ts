@@ -1,4 +1,4 @@
-import { redirect } from '@sveltejs/kit';
+import { error, redirect } from '@sveltejs/kit';
 import type { Handle } from '@sveltejs/kit/hooks';
 import { PUBLIC_SUPABASE_ANON_KEY, PUBLIC_SUPABASE_URL } from '$app/env/public';
 import { createServerClient } from '@supabase/ssr';
@@ -6,6 +6,20 @@ import { createServerClient } from '@supabase/ssr';
 // Interfaces
 import type { IOtherTrainer } from '#lib/db/schema/DatabaseTypes.ts';
 import type { Database } from '#lib/db/types.ts';
+import type { PostgrestError } from '@supabase/supabase-js';
+
+// Show a failed query as an error page instead of treating it as "no data"
+function orFail<T>(
+	result: { data: T; error: null } | { data: null; error: PostgrestError },
+	what: string
+): T {
+	if (result.error) {
+		console.error(result.error);
+		throw error(500, `Could not load ${what}.`);
+	}
+
+	return result.data;
+}
 
 export const handle: Handle = async ({ event, resolve }) => {
 	event.locals.supabase = createServerClient<Database>(
@@ -45,109 +59,93 @@ export const handle: Handle = async ({ event, resolve }) => {
 			throw redirect(303, '/auth/signin');
 		}
 
-		const { data: trainerData } = await event.locals.supabase
-			.from('trainers')
-			.select('*')
-			.eq('auth_id', claims.sub)
-			.maybeSingle();
-
-		return trainerData;
+		return orFail(
+			await event.locals.supabase
+				.from('trainers')
+				.select('*')
+				.eq('auth_id', claims.sub)
+				.maybeSingle(),
+			'your trainer profile'
+		);
 	};
 
-	event.locals.getDraft = async () => {
-		const { data: draftData } = await event.locals.supabase
-			.from('drafts')
-			.select('*')
-			.eq('is_active', true)
-			.maybeSingle();
-
-		return draftData;
-	};
+	event.locals.getDraft = async () =>
+		orFail(
+			await event.locals.supabase.from('drafts').select('*').eq('is_active', true).maybeSingle(),
+			'the draft'
+		);
 
 	event.locals.getTeam = async (activeGym: string, trainerId: string) => {
-		const findTeam = () =>
-			event.locals.supabase
-				.from('teams')
-				.select('*')
-				.eq('trainer_id', trainerId)
-				.eq('gym_id', activeGym)
-				.maybeSingle();
+		const findTeam = async () =>
+			orFail(
+				await event.locals.supabase
+					.from('teams')
+					.select('*')
+					.eq('trainer_id', trainerId)
+					.eq('gym_id', activeGym)
+					.maybeSingle(),
+				'your team'
+			);
 
-		const { data: teamData } = await findTeam();
+		const teamData = await findTeam();
 
 		if (teamData) {
 			return teamData;
 		}
 
-		const { data: newTeamData, error: insertError } = await event.locals.supabase
+		const created = await event.locals.supabase
 			.from('teams')
 			.insert({ gym_id: activeGym, trainer_id: trainerId })
 			.select('*')
 			.single();
 
 		// unique_violation: another request (e.g. a second tab) created the team first
-		if (insertError?.code === '23505') {
-			return (await findTeam()).data;
+		const newTeamData =
+			created.error?.code === '23505' ? await findTeam() : orFail(created, 'your team');
+
+		if (!newTeamData) {
+			throw error(500, 'Could not load your team.');
 		}
 
 		return newTeamData;
 	};
 
-	event.locals.getTeamPokemon = async (teamId: string) => {
-		const { data: pokemonData } = await event.locals.supabase
-			.from('pokemon')
-			.select('*')
-			.eq('team_id', teamId)
-			.order('created_at', { ascending: true });
-
-		return pokemonData;
-	};
+	event.locals.getTeamPokemon = async (teamId: string) =>
+		orFail(
+			await event.locals.supabase
+				.from('pokemon')
+				.select('*')
+				.eq('team_id', teamId)
+				.order('created_at', { ascending: true }),
+			'your team'
+		);
 
 	event.locals.getOtherTrainers = async (activeGymId: string, trainerId: string) => {
-		const { data: otherTrainersData } = await event.locals.supabase
-			.from('trainers')
-			.select('*')
-			.eq('role', 'trainer')
-			.neq('id', trainerId);
-
-		if (!otherTrainersData) {
-			return null;
-		}
-
-		const otherTrainersDataArr: IOtherTrainer[] = [];
-
-		for (const otherTrainer of otherTrainersData) {
-			// Look up only: trainers create their own team when they first load the draft
-			const { data: otherTrainerTeamData } = await event.locals.supabase
-				.from('teams')
+		// Three flat queries in parallel instead of two per trainer
+		const [trainers, teams, pokemon] = await Promise.all([
+			event.locals.supabase.from('trainers').select('*').eq('role', 'trainer').neq('id', trainerId),
+			event.locals.supabase.from('teams').select('id, trainer_id').eq('gym_id', activeGymId),
+			event.locals.supabase
+				.from('pokemon')
 				.select('*')
-				.eq('trainer_id', otherTrainer.id)
 				.eq('gym_id', activeGymId)
-				.maybeSingle();
+				.order('created_at', { ascending: true })
+		]);
 
-			if (!otherTrainerTeamData) {
-				otherTrainersDataArr.push({
-					teamPokemonData: [],
-					trainerData: otherTrainer
-				});
+		const teamData = orFail(teams, 'the teams');
+		const pokemonData = orFail(pokemon, 'the drafted pokemon');
 
-				continue;
-			}
+		return orFail(trainers, 'the other trainers').map((trainerData): IOtherTrainer => {
+			// Trainers create their own team when they first load the draft
+			const team = teamData.find((t) => t.trainer_id === trainerData.id);
 
-			const otherTrainerTeamPokemonData = await event.locals.getTeamPokemon(
-				otherTrainerTeamData.id
-			);
-
-			otherTrainersDataArr.push({
-				teamPokemonData: otherTrainerTeamPokemonData ?? [],
-				trainerData: otherTrainer,
-				trainerTeamId: otherTrainerTeamData.id
-			});
-		}
-
-		return otherTrainersDataArr;
+			return {
+				trainerData,
+				trainerTeamId: team?.id,
+				teamPokemonData: team ? pokemonData.filter((p) => p.team_id === team.id) : []
+			};
+		});
 	};
-
 	return resolve(event, {
 		filterSerializedResponseHeaders(name) {
 			return name === 'content-range' || name === 'x-supabase-api-version';

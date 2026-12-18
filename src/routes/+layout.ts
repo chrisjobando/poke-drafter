@@ -19,8 +19,13 @@ export const load: LayoutLoad = async ({ fetch, data, depends }) => {
 				}
 			});
 
-	const { data: claimsData, error } = await supabase.auth.getClaims();
-	const claims = error ? null : (claimsData?.claims ?? null);
+	// On the server, reuse the claims hooks.server.ts already verified; in the browser, verify them here
+	let claims = data.claims;
+
+	if (isBrowser()) {
+		const { data: claimsData, error } = await supabase.auth.getClaims();
+		claims = error ? null : (claimsData?.claims ?? null);
+	}
 
 	return { supabase, claims };
 };

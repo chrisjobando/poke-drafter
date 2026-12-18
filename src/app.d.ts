@@ -15,9 +15,9 @@ declare global {
 			getClaims: () => Promise<JwtPayload | null>;
 			getTrainer: () => Promise<ITrainer | null>;
 			getDraft: () => Promise<IDraft | null>;
-			getTeam: (activeGym: string, trainerId: string) => Promise<ITeam | null>;
-			getTeamPokemon: (teamId: string) => Promise<IPokemon[] | null>;
-			getOtherTrainers: (activeGymId: string, trainerId: string) => Promise<IOtherTrainer[] | null>;
+			getTeam: (activeGym: string, trainerId: string) => Promise<ITeam>;
+			getTeamPokemon: (teamId: string) => Promise<IPokemon[]>;
+			getOtherTrainers: (activeGymId: string, trainerId: string) => Promise<IOtherTrainer[]>;
 		}
 		// interface PageData {}
 		// interface PageState {}

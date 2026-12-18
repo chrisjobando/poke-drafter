@@ -18,59 +18,34 @@ interface IDraftPageLoadData {
 export const load = async ({
 	locals: { getDraft, getOtherTrainers, getTeam, getTeamPokemon, getTrainer }
 }): Promise<IDraftPageLoadData> => {
-	const trainerData = await getTrainer();
+	const [trainerData, draftData] = await Promise.all([getTrainer(), getDraft()]);
 
 	if (!trainerData) {
 		throw redirect(307, '/auth/create-profile');
 	}
 
-	const draftData = await getDraft();
-
 	if (!draftData || !draftData.active_gym) {
-		return {
-			trainerData
-		};
+		return { trainerData };
 	}
 
-	const teamData = await getTeam(draftData.active_gym, trainerData.id);
+	const activeGym = draftData.active_gym;
 
-	if (!teamData) {
-		return {
-			trainerData,
-			draftData
-		};
-	}
-
-	const trainerPokemonData = await getTeamPokemon(teamData.id);
-
-	if (!trainerPokemonData) {
-		return {
-			trainerData,
-			draftData,
-			teamId: teamData.id
-		};
-	}
-
-	const otherTrainerData = await getOtherTrainers(draftData.active_gym, trainerData.id);
-
-	if (!otherTrainerData) {
-		return {
-			trainerData,
-			draftData,
-			teamId: teamData.id,
-			trainerPokemonData
-		};
-	}
+	const [teamData, otherTrainerData] = await Promise.all([
+		getTeam(activeGym, trainerData.id).then(async (team) => ({
+			id: team.id,
+			pokemon: await getTeamPokemon(team.id)
+		})),
+		getOtherTrainers(activeGym, trainerData.id)
+	]);
 
 	return {
 		trainerData,
 		draftData,
 		teamId: teamData.id,
 		otherTrainerData,
-		trainerPokemonData
+		trainerPokemonData: teamData.pokemon
 	};
 };
-
 export const actions: Actions = {
 	previewPokemon: async ({ request }) => {
 		const formData = await request.formData();
@@ -112,10 +87,6 @@ export const actions: Actions = {
 		}
 
 		const teamData = await getTeam(draftData.active_gym, trainerData.id);
-
-		if (!teamData) {
-			return fail(400, fault('Error retrieving team data.'));
-		}
 
 		const { count, error: countError } = await supabase
 			.from('pokemon')

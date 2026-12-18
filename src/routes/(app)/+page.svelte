@@ -41,8 +41,27 @@
 	$effect(() => {
 		const draftChannel = supabase
 			.channel('draft-channel')
-			.on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'drafts' }, (payload) => {
-				draftData = payload.new as IDraft;
+			.on('postgres_changes', { event: '*', schema: 'public', table: 'drafts' }, (payload) => {
+				const changed = payload.new as Partial<IDraft>;
+
+				// Same draft and gym: a new turn or round, so the board itself is still current
+				if (
+					payload.eventType === 'UPDATE' &&
+					changed.is_active &&
+					changed.id === draftData?.id &&
+					changed.active_gym === draftData?.active_gym
+				) {
+					draftData = changed as IDraft;
+					return;
+				}
+
+				// Some other inactive draft changed
+				if (payload.eventType !== 'DELETE' && !changed.is_active && changed.id !== draftData?.id) {
+					return;
+				}
+
+				// A draft started or ended, or the gym changed: reload teams for the new board
+				refreshAll();
 			})
 			.on(
 				'postgres_changes',
