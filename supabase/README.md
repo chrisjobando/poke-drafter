@@ -30,7 +30,6 @@ migration.
 - `drafts` and `gyms` have no write policies: an admin manages them (advancing `active_trainer`
   and `round_number`) in the Supabase dashboard with the service role. Picks are capped at
   `least(6, round_number)` per team by the `check_team_pick_limit` trigger.
-  Supabase dashboard with the service role.
 - Tables the draft board listens to must be added to the `supabase_realtime` publication.
 
 `.temp/` is local CLI state and is not committed.
