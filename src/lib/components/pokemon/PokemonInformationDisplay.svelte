@@ -24,30 +24,21 @@
 			<PokemonPreview pokemon={pokemonSelection.selectedPokemon} size="xl" />
 
 			<div class="ml-16">
-				{#if pokemonSelection.selectedPokemon.type.length > 1}
-					<P>
-						<span class="text-xl font-bold">Types:</span>
-						{pokemonSelection.selectedPokemon.type.join(', ')}
-					</P>
-				{:else}
-					<P>
-						<span class="text-xl font-bold">Type:</span>
-						{pokemonSelection.selectedPokemon.type[0] ?? 'None'}
-					</P>
-				{/if}
+				<P>
+					<span class="text-xl font-bold">
+						{pokemonSelection.selectedPokemon.type.length > 1 ? 'Types' : 'Type'}:
+					</span>
+					{pokemonSelection.selectedPokemon.type.join(', ') || 'None'}
+				</P>
 
-				{#if pokemonSelection.selectedPokemon.weakness.length > 1}
-					<P>
-						<span class="text-xl font-bold">Weakness:</span>
-						{pokemonSelection.selectedPokemon.weakness.join(', ')}
-					</P>
-				{:else}
-					<P>
-						<span class="text-xl font-bold">Weaknesses:</span>
-						{pokemonSelection.selectedPokemon.weakness[0] ?? 'None'}
-					</P>
-				{/if}
-				{#if pokemonSelection.selectedPokemon.evolution_chain}
+				<P>
+					<span class="text-xl font-bold">
+						{pokemonSelection.selectedPokemon.weakness.length > 1 ? 'Weaknesses' : 'Weakness'}:
+					</span>
+					{pokemonSelection.selectedPokemon.weakness.join(', ') || 'None'}
+				</P>
+
+				{#if pokemonSelection.selectedPokemon.evolution_chain.length}
 					<span class="text-xl font-bold">Evolutions:</span>
 					<List tag="ul" class="space-y-1">
 						{#each pokemonSelection.selectedPokemon.evolution_chain as evolutionPokemon (evolutionPokemon)}

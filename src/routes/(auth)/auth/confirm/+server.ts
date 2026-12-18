@@ -2,6 +2,11 @@ import { redirect } from '@sveltejs/kit';
 
 import type { EmailOtpType } from '@supabase/supabase-js';
 
+// Only paths on this site: "//host" and "/\host" are treated as other origins by browsers
+function safeNextPath(next: string | null) {
+	return next?.startsWith('/') && !next.startsWith('//') && !next.startsWith('/\\') ? next : '/';
+}
+
 export const GET = async (event) => {
 	const {
 		url,
@@ -11,7 +16,6 @@ export const GET = async (event) => {
 	const code = url.searchParams.get('code');
 	const token_hash = url.searchParams.get('token_hash');
 	const type = (url.searchParams.get('type') ?? 'email') as EmailOtpType;
-	let next = url.searchParams.get('next') ?? '/';
 
 	if (code || token_hash) {
 		const { error } = code
@@ -19,9 +23,9 @@ export const GET = async (event) => {
 			: await supabase.auth.verifyOtp({ token_hash: token_hash as string, type });
 
 		if (error) {
-			next = `/auth/signin${next ? '?next=' + next : ''}`;
+			throw redirect(303, '/auth/signin');
 		}
 	}
 
-	throw redirect(303, `/${next.slice(1)}`);
+	throw redirect(303, safeNextPath(url.searchParams.get('next')));
 };

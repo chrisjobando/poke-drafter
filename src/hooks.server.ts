@@ -65,27 +65,32 @@ export const handle: Handle = async ({ event, resolve }) => {
 	};
 
 	event.locals.getTeam = async (activeGym: string, trainerId: string) => {
-		const { data: teamData } = await event.locals.supabase
-			.from('teams')
-			.select('*')
-			.eq('trainer_id', trainerId)
-			.eq('gym_id', activeGym)
-			.maybeSingle();
-
-		if (!teamData) {
-			const { data: newTeamData } = await event.locals.supabase
+		const findTeam = () =>
+			event.locals.supabase
 				.from('teams')
-				.insert({
-					gym_id: activeGym,
-					trainer_id: trainerId
-				})
 				.select('*')
-				.single();
+				.eq('trainer_id', trainerId)
+				.eq('gym_id', activeGym)
+				.maybeSingle();
 
-			return newTeamData;
+		const { data: teamData } = await findTeam();
+
+		if (teamData) {
+			return teamData;
 		}
 
-		return teamData;
+		const { data: newTeamData, error: insertError } = await event.locals.supabase
+			.from('teams')
+			.insert({ gym_id: activeGym, trainer_id: trainerId })
+			.select('*')
+			.single();
+
+		// unique_violation: another request (e.g. a second tab) created the team first
+		if (insertError?.code === '23505') {
+			return (await findTeam()).data;
+		}
+
+		return newTeamData;
 	};
 
 	event.locals.getTeamPokemon = async (teamId: string) => {

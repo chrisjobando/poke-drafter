@@ -38,7 +38,7 @@
 					method="POST"
 					use:enhance={({ formData }) => {
 						const pokemon = pokemonSelection.selectedPokemon;
-						formData.set('pokemon_data', JSON.stringify(pokemon));
+						formData.set('pokemon_name', pokemon?.name ?? '');
 						draftError = undefined;
 
 						return async ({ result }) => {

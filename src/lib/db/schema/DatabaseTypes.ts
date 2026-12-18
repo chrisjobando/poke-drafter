@@ -8,6 +8,12 @@ export type IGym = Database['public']['Tables']['gyms']['Row'];
 
 export type IDraft = Database['public']['Tables']['drafts']['Row'];
 
+// A Pokémon as looked up from PokeAPI, before it is drafted
+export type IPokemonDetails = Pick<
+	IPokemon,
+	'avatar_url' | 'name' | 'pokemon_id' | 'type' | 'weakness'
+> & { evolution_chain: string[] };
+
 export interface IOtherTrainer {
 	teamPokemonData: IPokemon[];
 	trainerData: ITrainer;

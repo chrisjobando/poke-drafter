@@ -6,7 +6,12 @@
 	// Stores
 	import { createPokemonSelection } from '#lib/components/store/pokemonSelectionStore.svelte.ts';
 	// Interfaces
-	import type { IDraft, IOtherTrainer, IPokemon } from '#lib/db/schema/DatabaseTypes.ts';
+	import type {
+		IDraft,
+		IOtherTrainer,
+		IPokemon,
+		IPokemonDetails
+	} from '#lib/db/schema/DatabaseTypes.ts';
 	import type { ActionData, PageData } from './$types';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
@@ -26,7 +31,7 @@
 		if (form) {
 			if (form.success) {
 				if ('selectedPokemon' in form) {
-					pokemonSelection.selectedPokemon = form.selectedPokemon as IPokemon;
+					pokemonSelection.selectedPokemon = form.selectedPokemon as IPokemonDetails;
 				}
 			}
 		}

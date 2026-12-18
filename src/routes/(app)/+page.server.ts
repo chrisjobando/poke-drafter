@@ -1,17 +1,10 @@
-import { capitalizeFirstLetter, lowercaseString } from '#lib/utils.ts';
+import { TEAM_SIZE } from '#lib/constants.ts';
+import { getPokemonDetails } from '#lib/server/pokeapi.ts';
 import { fail, redirect } from '@sveltejs/kit';
-import { EvolutionClient, PokemonClient } from 'pokenode-ts';
 
 // Interfaces
-import type {
-	IDraft,
-	INewPokemon,
-	IOtherTrainer,
-	IPokemon,
-	ITrainer
-} from '#lib/db/schema/DatabaseTypes.ts';
+import type { IDraft, IOtherTrainer, IPokemon, ITrainer } from '#lib/db/schema/DatabaseTypes.ts';
 import { fault, success } from '#lib/db/utils.ts';
-import type { Pokemon } from 'pokenode-ts';
 import type { Actions } from './$types.js';
 
 interface IDraftPageLoadData {
@@ -81,62 +74,29 @@ export const load = async ({
 export const actions: Actions = {
 	previewPokemon: async ({ request }) => {
 		const formData = await request.formData();
-		const pokemon_name = formData.get('pokemon_name') as string;
+		const pokemon_name = formData.get('pokemon_name');
 
-		const lower_pokemon_name = lowercaseString(pokemon_name);
-
-		const pokemonApiClient = new PokemonClient();
-		let pokemonData: Pokemon | undefined;
-		const evolutionChain: string[] = [];
+		if (typeof pokemon_name !== 'string' || !pokemon_name.trim()) {
+			return fail(400, fault('Enter a Pokemon name.'));
+		}
 
 		try {
-			pokemonData = await pokemonApiClient.getPokemonByName(lower_pokemon_name);
-			const speciesData = await pokemonApiClient.getPokemonSpeciesByName(lower_pokemon_name);
-			const evolutionChainId = speciesData.evolution_chain.url.split('/').slice(-2)[0];
-
-			if (evolutionChainId) {
-				const evolutionApiClient = new EvolutionClient();
-				const evolutionChainData = await evolutionApiClient.getEvolutionChainById(
-					Number(evolutionChainId)
-				);
-
-				let currentEvolutionLink = evolutionChainData.chain;
-
-				while (currentEvolutionLink) {
-					evolutionChain.push(currentEvolutionLink.species.name);
-					currentEvolutionLink = currentEvolutionLink.evolves_to[0];
-				}
-			}
+			const selectedPokemon = await getPokemonDetails(pokemon_name);
+			return success('', { selectedPokemon });
 		} catch (error) {
 			console.error(error);
 			return fail(400, fault('Error retrieving pokemon data.', { pokemon_name }));
 		}
-
-		let selectedPokemon: IPokemon | undefined;
-
-		if (pokemonData) {
-			selectedPokemon = {
-				avatar_url: pokemonData.sprites.front_default,
-				created_at: '',
-				evolution_chain: evolutionChain,
-				id: pokemonData.id.toString(),
-				gym_id: '',
-				name: pokemonData.name,
-				pokemon_id: pokemonData.id.toString(),
-				team_id: null,
-				type: pokemonData.types.map((type) => capitalizeFirstLetter(type.type.name)),
-				weakness: [] // TODO: calculate
-			};
-		}
-
-		return success('', { selectedPokemon });
 	},
 	draftPokemon: async ({ request, locals: { getDraft, getTeam, getTrainer, supabase } }) => {
 		const formData = await request.formData();
-		const pokemon_data = JSON.parse(formData.get('pokemon_data') as string) as IPokemon;
+		const pokemon_name = formData.get('pokemon_name');
 
-		const trainerData = await getTrainer();
-		const draftData = await getDraft();
+		if (typeof pokemon_name !== 'string' || !pokemon_name.trim()) {
+			return fail(400, fault('Choose a Pokemon to draft.'));
+		}
+
+		const [trainerData, draftData] = await Promise.all([getTrainer(), getDraft()]);
 
 		if (!trainerData) {
 			return fail(400, fault('Error retrieving trainer data.'));
@@ -145,32 +105,56 @@ export const actions: Actions = {
 		if (!draftData || !draftData.active_gym) {
 			return fail(400, fault('Error retrieving draft data.'));
 		}
+
+		// Also enforced by the pokemon insert policy; checked here for a clear message
+		if (draftData.active_trainer !== trainerData.id) {
+			return fail(403, fault('It is not your turn.'));
+		}
+
 		const teamData = await getTeam(draftData.active_gym, trainerData.id);
 
 		if (!teamData) {
 			return fail(400, fault('Error retrieving team data.'));
 		}
 
-		const draftPokemonData: INewPokemon = {
-			avatar_url: pokemon_data.avatar_url,
-			evolution_chain: pokemon_data.evolution_chain,
-			gym_id: draftData.active_gym,
-			name: pokemon_data.name,
-			pokemon_id: pokemon_data.pokemon_id,
-			team_id: teamData.id,
-			type: pokemon_data.type,
-			weakness: pokemon_data.weakness
-		};
-
-		const { error: draftPokemonError } = await supabase
+		const { count, error: countError } = await supabase
 			.from('pokemon')
-			.insert(draftPokemonData)
-			.single();
+			.select('id', { count: 'exact', head: true })
+			.eq('team_id', teamData.id);
+
+		if (countError) {
+			return fail(500, fault(countError.message));
+		}
+
+		if ((count ?? 0) >= TEAM_SIZE) {
+			return fail(409, fault('Your team is full.'));
+		}
+
+		// Look the Pokémon up again rather than trusting data from the browser
+		let pokemonDetails;
+
+		try {
+			pokemonDetails = await getPokemonDetails(pokemon_name);
+		} catch (error) {
+			console.error(error);
+			return fail(502, fault('Error retrieving pokemon data.'));
+		}
+
+		const { error: draftPokemonError } = await supabase.from('pokemon').insert({
+			...pokemonDetails,
+			gym_id: draftData.active_gym,
+			team_id: teamData.id
+		});
 
 		if (draftPokemonError) {
 			// Postgres unique_violation: the unique constraint on drafted Pokémon rejected the insert
 			if (draftPokemonError.code === '23505') {
 				return fail(409, fault('Pokemon already drafted.'));
+			}
+
+			// insufficient_privilege: the insert policy rejected it (e.g. the turn just moved on)
+			if (draftPokemonError.code === '42501') {
+				return fail(403, fault('It is not your turn.'));
 			}
 
 			return fail(500, fault(draftPokemonError.message));
