@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { refreshAll } from '$app/navigation';
+	import { TEAM_SIZE } from '#lib/constants.ts';
 	// Components
 	import { DraftDisplay, PokedexDisplay, TeamDisplay } from '#lib/components/draft/index.ts';
 	import { Button, Heading, P } from 'flowbite-svelte';
@@ -17,7 +18,11 @@
 	let otherTrainerData = $derived<IOtherTrainer[]>(data.otherTrainerData ?? []);
 
 	const supabase = $derived(data.supabase);
-	const userActive = $derived(draftData?.active_trainer === data.trainerData.id);
+	// Your turn and you haven't picked yet this round (the realtime insert of your pick ends it)
+	const userActive = $derived(
+		draftData?.active_trainer === data.trainerData.id &&
+			trainerPokemonData.length < Math.min(TEAM_SIZE, draftData.round_number)
+	);
 	const activeTrainerName = $derived(
 		otherTrainerData.find((t) => t.trainerData.id === draftData?.active_trainer)?.trainerData
 			.display_name

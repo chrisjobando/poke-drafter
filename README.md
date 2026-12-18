@@ -73,11 +73,15 @@ supabase/
 `src/hooks.server.ts` creates a Supabase server client per request and verifies the session JWT
 once with `getClaims()`. All tables have row level security: signed-in users can read everything,
 and trainers can only create their own profile and team. A pick is accepted only for the trainer's
-own team, on their turn in the active draft's gym, while the team has fewer than six Pokémon; RLS
-enforces this and the draft action re-checks it, re-fetching Pokémon data from PokeAPI rather than
-trusting the client. Drafts and gyms
-(which draft is active, whose turn it is, which gym) are managed by an admin in the Supabase
-dashboard, including advancing turns.
+own team, on their turn in the active draft's gym, and only once per round: a team may hold at most
+`round_number` Pokémon, up to six. An RLS policy and a locking trigger
+(`check_team_pick_limit`) enforce this, and the draft action re-checks it, re-fetching Pokémon data
+from PokeAPI rather than trusting the client.
+
+Drafts and gyms are managed by an admin in the Supabase dashboard: which draft is active, which gym,
+whose turn it is (`active_trainer`) and the round. Bump `round_number` after every trainer has
+picked, and reset it to 1 when the gym changes; until it is bumped, trainers who already picked
+this round can't pick again. Inserts made in the dashboard aren't limited.
 
 ## Deployment
 

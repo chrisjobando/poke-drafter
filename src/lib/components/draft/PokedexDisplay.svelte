@@ -75,7 +75,7 @@
 		>
 			<Spinner class="me-3 fill-white" size="8" />
 			<Heading class="w-min whitespace-nowrap text-white" tag="h2">
-				{activeTrainerName ? `Waiting for ${activeTrainerName}...` : 'Please wait...'}
+				{activeTrainerName ? `Waiting for ${activeTrainerName}...` : 'Waiting for the next turn...'}
 			</Heading>
 		</div>
 		<div

@@ -18,6 +18,7 @@ const insert = vi.fn();
 
 function draft({
 	activeTrainer = 'trainer-1',
+	roundNumber = 1,
 	teamSize = 0,
 	insertError = null as { code: string; message: string } | null
 } = {}) {
@@ -32,7 +33,11 @@ function draft({
 		request: new Request('http://localhost/?/draftPokemon', { method: 'POST', body }),
 		locals: {
 			getTrainer: async () => ({ id: 'trainer-1' }),
-			getDraft: async () => ({ active_gym: 'gym-1', active_trainer: activeTrainer }),
+			getDraft: async () => ({
+				active_gym: 'gym-1',
+				active_trainer: activeTrainer,
+				round_number: roundNumber
+			}),
 			getTeam: async () => ({ id: 'team-1' }),
 			supabase: {
 				from: () => ({
@@ -72,10 +77,32 @@ describe('draftPokemon action', () => {
 	});
 
 	it('rejects a pick when the team is full', async () => {
-		const result = await draft({ teamSize: 6 });
+		const result = await draft({ roundNumber: 7, teamSize: 6 });
 
 		expect(result).toMatchObject({ status: 409, data: { message: 'Your team is full.' } });
 		expect(insert).not.toHaveBeenCalled();
+	});
+
+	it('allows one pick per round', async () => {
+		expect(await draft({ roundNumber: 2, teamSize: 1 })).toBeUndefined();
+
+		const result = await draft({ roundNumber: 2, teamSize: 2 });
+
+		expect(result).toMatchObject({
+			status: 409,
+			data: { message: 'You have already picked this round.' }
+		});
+	});
+
+	it('reports a pick the pick-limit trigger rejected as already picked', async () => {
+		const result = await draft({
+			insertError: { code: '23514', message: 'This team has already picked this round' }
+		});
+
+		expect(result).toMatchObject({
+			status: 409,
+			data: { message: 'You have already picked this round.' }
+		});
 	});
 
 	it('reports a duplicate pick as already drafted', async () => {

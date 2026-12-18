@@ -101,6 +101,11 @@ export const actions: Actions = {
 			return fail(409, fault('Your team is full.'));
 		}
 
+		// One pick per round; also enforced by a trigger on pokemon
+		if ((count ?? 0) >= draftData.round_number) {
+			return fail(409, fault('You have already picked this round.'));
+		}
+
 		// Look the Pokémon up again rather than trusting data from the browser
 		let pokemonDetails;
 
@@ -126,6 +131,11 @@ export const actions: Actions = {
 			// insufficient_privilege: the insert policy rejected it (e.g. the turn just moved on)
 			if (draftPokemonError.code === '42501') {
 				return fail(403, fault('It is not your turn.'));
+			}
+
+			// check_violation: the pick-limit trigger saw another pick land first
+			if (draftPokemonError.code === '23514') {
+				return fail(409, fault('You have already picked this round.'));
 			}
 
 			return fail(500, fault(draftPokemonError.message));
