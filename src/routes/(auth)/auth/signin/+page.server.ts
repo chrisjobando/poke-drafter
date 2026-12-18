@@ -2,36 +2,31 @@ import { LoginSchema } from '#lib/db/schema/UserSchema.ts';
 import { fault, formatError } from '#lib/db/utils.ts';
 import { AuthApiError } from '@supabase/supabase-js';
 import { fail, redirect } from '@sveltejs/kit';
-import { ZodError } from 'zod';
 
 import type { Actions } from './$types';
 
 export const actions: Actions = {
 	default: async ({ request, locals: { supabase } }) => {
 		const formData = await request.formData();
-		const email = formData.get('email') as string;
-		const password = formData.get('password') as string;
+		const email = formData.get('email');
 
-		try {
-			LoginSchema.parse({ email, password });
-		} catch (err) {
-			if (err instanceof ZodError) {
-				const errors = formatError(err);
-				return fail(400, fault('', { errors, email }));
-			}
+		const parsed = LoginSchema.safeParse({ email, password: formData.get('password') });
+
+		if (!parsed.success) {
+			return fail(
+				400,
+				fault('', { errors: formatError(parsed.error), email: String(email ?? '') })
+			);
 		}
 
-		const { error: signInError } = await supabase.auth.signInWithPassword({
-			email,
-			password
-		});
+		const { error: signInError } = await supabase.auth.signInWithPassword(parsed.data);
 
 		if (signInError) {
 			if (signInError instanceof AuthApiError && signInError.status === 400) {
-				return fail(400, fault('Email or Password is incorrect.', { email }));
+				return fail(400, fault('Email or Password is incorrect.', { email: parsed.data.email }));
 			}
 
-			return fail(500, fault(signInError.message, { email }));
+			return fail(500, fault(signInError.message, { email: parsed.data.email }));
 		}
 
 		throw redirect(303, '/');

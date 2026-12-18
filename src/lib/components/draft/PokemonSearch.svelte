@@ -30,7 +30,7 @@
 		}
 	}
 
-	function onSearchInputKeyup(event: Event) {
+	function onSearchInput(event: Event) {
 		const inputEl = event.target as HTMLInputElement;
 		const inputVal = inputEl.value;
 		pokemonSelection.pokemonName = inputVal;
@@ -48,12 +48,12 @@
 	}
 
 	// Debounce Logic
-	let debounceTimer: number;
+	let debounceTimer: ReturnType<typeof setTimeout>;
 
 	function onDebounceSearch(searchEvent: Event) {
 		clearTimeout(debounceTimer);
 		debounceTimer = setTimeout(() => {
-			onSearchInputKeyup(searchEvent);
+			onSearchInput(searchEvent);
 		}, 300);
 	}
 </script>
@@ -79,7 +79,7 @@
 		placeholder="Search for Pokemon"
 		type="text"
 		value={pokemonSelection.pokemonName}
-		onkeyup={onDebounceSearch}
+		oninput={onDebounceSearch}
 	/>
 
 	{#if filteredNames.length}

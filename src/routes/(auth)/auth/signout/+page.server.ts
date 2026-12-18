@@ -3,11 +3,10 @@ import type { Actions } from './$types';
 
 export const actions: Actions = {
 	default: async ({ locals: { supabase, getClaims } }) => {
-		const claims = await getClaims();
-
-		if (claims) {
+		if (await getClaims()) {
 			await supabase.auth.signOut();
-			throw redirect(303, '/auth/signin');
 		}
+
+		throw redirect(303, '/auth/signin');
 	}
 };

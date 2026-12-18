@@ -9,15 +9,32 @@
 		placeholder: string;
 		required?: boolean;
 		textError?: string;
+		value?: string;
 	}
 
-	const { id, label, name, placeholder, required = false, textError }: ITextInputProps = $props();
+	const {
+		id,
+		label,
+		name,
+		placeholder,
+		required = false,
+		textError,
+		value
+	}: ITextInputProps = $props();
 </script>
 
 <Label color={textError ? 'red' : undefined} class="space-y-2" for={id}>
 	<span>{label}</span>
 
-	<Input color={textError ? 'red' : undefined} type="text" {id} {name} {placeholder} {required} />
+	<Input
+		color={textError ? 'red' : undefined}
+		type="text"
+		{id}
+		{name}
+		{placeholder}
+		{required}
+		{value}
+	/>
 
 	{#if textError}
 		<Helper class="mt-2" color="red">

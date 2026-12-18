@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { TEAM_SIZE } from '#lib/constants.ts';
 	import PokemonPreview from '../pokemon/PokemonPreview.svelte';
 
 	// Interfaces
@@ -8,18 +9,13 @@
 		trainerPokemonData?: IPokemon[];
 	}
 
-	const { trainerPokemonData: trainerPokemonDataProp }: ITeamDisplayProps = $props();
-
-	const trainerPokemonData = $derived(trainerPokemonDataProp ?? []);
+	const { trainerPokemonData = [] }: ITeamDisplayProps = $props();
 </script>
 
 <div class="col-span-2 flex h-full items-center justify-center">
 	<div class="flex flex-col gap-6">
-		<PokemonPreview pokemon={trainerPokemonData[0]} size="lg" />
-		<PokemonPreview pokemon={trainerPokemonData[1]} size="lg" />
-		<PokemonPreview pokemon={trainerPokemonData[2]} size="lg" />
-		<PokemonPreview pokemon={trainerPokemonData[3]} size="lg" />
-		<PokemonPreview pokemon={trainerPokemonData[4]} size="lg" />
-		<PokemonPreview pokemon={trainerPokemonData[5]} size="lg" />
+		{#each { length: TEAM_SIZE }, slot (slot)}
+			<PokemonPreview pokemon={trainerPokemonData[slot]} size="lg" />
+		{/each}
 	</div>
 </div>

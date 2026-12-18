@@ -1,30 +1,25 @@
+import { flattenError } from 'zod';
 import type { ZodError } from 'zod';
 
-export const success = <T extends Record<string, unknown> | undefined>(
+export const success = <T extends Record<string, unknown> = Record<never, never>>(
 	message: string,
 	data?: T
-): { success: boolean; message: string; data?: T } => ({
-	success: true,
-	message,
-	...data
-});
+) => ({ success: true as const, message, ...data }) as { success: true; message: string } & T;
 
-export const fault = <T extends Record<string, unknown> | undefined>(
+// `errors?: undefined` keeps faults with and without field errors distinct; otherwise TypeScript
+// merges them into the narrower type and `form.errors` disappears from the generated ActionData
+type Fault<T> = Omit<{ errors?: undefined }, keyof T> & { success: false; message: string } & T;
+
+export const fault = <T extends Record<string, unknown> = Record<never, never>>(
 	message: string,
 	data?: T
-): { success: boolean; message: string; data?: T } => ({
-	success: false,
-	message,
-	...data
-});
+) => ({ success: false as const, message, ...data }) as Fault<T>;
 
-export const formatError = (zodError: ZodError) => {
-	const formattedErrors: Record<string, string> = {};
-	zodError.issues.forEach((err) => {
-		const k = err.path.pop() as string;
-		if (formattedErrors[k] == null) {
-			formattedErrors[k] = err.message;
-		}
-	});
-	return formattedErrors;
+/** The first error message for each invalid field */
+export const formatError = <T>(zodError: ZodError<T>) => {
+	const { fieldErrors } = flattenError(zodError);
+
+	return Object.fromEntries(
+		Object.entries(fieldErrors).map(([field, messages]) => [field, (messages as string[])[0]])
+	) as { [K in keyof T]?: string };
 };

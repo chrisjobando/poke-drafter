@@ -33,19 +33,3 @@ export const LoginSchema = z.object({
 	email: email(),
 	password: password()
 });
-
-// Form Error Schemas
-export interface IRegisterErrors {
-	email?: string;
-	password?: string;
-	confirm_password?: string;
-}
-
-export interface ICreateTrainerErrors {
-	name?: string;
-}
-
-export interface ILoginErrors {
-	email?: string;
-	password?: string;
-}

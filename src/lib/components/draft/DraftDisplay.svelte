@@ -5,7 +5,7 @@
 	import type { IDraft, IOtherTrainer } from '#lib/db/schema/DatabaseTypes.ts';
 
 	interface IDraftDisplayProps {
-		draftData: Pick<IDraft, 'round_number'>;
+		draftData: Pick<IDraft, 'active_trainer' | 'round_number'>;
 		otherTrainerData?: IOtherTrainer[];
 	}
 
@@ -18,7 +18,10 @@
 
 	{#if otherTrainerData && otherTrainerData.length}
 		{#each otherTrainerData as trainerData (trainerData.trainerData.id)}
-			<OtherTrainerDisplay {trainerData} />
+			<OtherTrainerDisplay
+				active={trainerData.trainerData.id === draftData.active_trainer}
+				{trainerData}
+			/>
 		{/each}
 	{:else}
 		<P class="text-bold ml-4">No other trainers</P>

@@ -2,16 +2,11 @@
 	import { refreshAll } from '$app/navigation';
 	// Components
 	import { DraftDisplay, PokedexDisplay, TeamDisplay } from '#lib/components/draft/index.ts';
-	import { Button } from 'flowbite-svelte';
+	import { Button, Heading, P } from 'flowbite-svelte';
 	// Stores
 	import { createPokemonSelection } from '#lib/components/store/pokemonSelectionStore.svelte.ts';
 	// Interfaces
-	import type {
-		IDraft,
-		IOtherTrainer,
-		IPokemon,
-		IPokemonDetails
-	} from '#lib/db/schema/DatabaseTypes.ts';
+	import type { IDraft, IOtherTrainer, IPokemon } from '#lib/db/schema/DatabaseTypes.ts';
 	import type { ActionData, PageData } from './$types';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
@@ -23,17 +18,17 @@
 
 	const supabase = $derived(data.supabase);
 	const userActive = $derived(draftData?.active_trainer === data.trainerData.id);
+	const activeTrainerName = $derived(
+		otherTrainerData.find((t) => t.trainerData.id === draftData?.active_trainer)?.trainerData
+			.display_name
+	);
 
 	const pokemonSelection = createPokemonSelection();
 
 	// Search Results
 	$effect(() => {
-		if (form) {
-			if (form.success) {
-				if ('selectedPokemon' in form) {
-					pokemonSelection.selectedPokemon = form.selectedPokemon as IPokemonDetails;
-				}
-			}
+		if (form?.success && 'selectedPokemon' in form) {
+			pokemonSelection.selectedPokemon = form.selectedPokemon;
 		}
 	});
 
@@ -104,11 +99,12 @@
 	{#if draftData}
 		<DraftDisplay {draftData} {otherTrainerData} />
 		<TeamDisplay {trainerPokemonData} />
-		<PokedexDisplay {pokemonSelection} {userActive} />
+		<PokedexDisplay {activeTrainerName} {pokemonSelection} {userActive} />
 	{:else}
-		<div></div>
-		<div></div>
-		<div></div>
+		<div class="col-span-10 flex flex-col items-center justify-center gap-2">
+			<Heading class="w-auto" tag="h2">No active draft</Heading>
+			<P>The board appears here as soon as an admin starts a draft.</P>
+		</div>
 	{/if}
 
 	<div></div>

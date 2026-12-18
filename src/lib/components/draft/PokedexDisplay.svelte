@@ -11,9 +11,11 @@
 	interface IPokedexDisplayProps {
 		userActive: boolean;
 		pokemonSelection: IPokemonSelection;
+		/** Who is picking, when it's another trainer */
+		activeTrainerName?: string;
 	}
 
-	const { pokemonSelection, userActive }: IPokedexDisplayProps = $props();
+	const { activeTrainerName, pokemonSelection, userActive }: IPokedexDisplayProps = $props();
 
 	// Tied to the Pokémon it was reported for, so it disappears when the selection changes
 	let draftError = $state<{ pokemonName: string; message: string }>();
@@ -72,7 +74,9 @@
 			class="flex h-[200px] w-full items-center justify-center rounded-t-3xl border-2 border-black bg-primary-700"
 		>
 			<Spinner class="me-3 fill-white" size="8" />
-			<Heading class="w-min whitespace-nowrap text-white" tag="h2">Please wait...</Heading>
+			<Heading class="w-min whitespace-nowrap text-white" tag="h2">
+				{activeTrainerName ? `Waiting for ${activeTrainerName}...` : 'Please wait...'}
+			</Heading>
 		</div>
 		<div
 			class="h-[200px] w-full rounded-b-3xl border-x-2 border-b-2 border-black bg-primary-700"

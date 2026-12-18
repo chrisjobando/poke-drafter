@@ -1,29 +1,13 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	// Components
-	import { EmailInput, PasswordInput } from '#lib/components/forms/index.ts';
+	import { EmailInput, FormMessage, PasswordInput } from '#lib/components/forms/index.ts';
 	import { Button, Heading } from 'flowbite-svelte';
-	// Interfaces
-	import type { IRegisterErrors } from '#lib/db/schema/UserSchema.ts';
 
 	// Form Data
 	const { form } = $props();
 
-	// Form Validation
-	let formErrors = $state<IRegisterErrors>();
-
-	$effect(() => {
-		if (form) {
-			if (form.success) {
-				// Clear loading
-				formErrors = undefined;
-			} else {
-				if ('errors' in form && form.errors) {
-					formErrors = form.errors as IRegisterErrors;
-				}
-			}
-		}
-	});
+	const formErrors = $derived(form && 'errors' in form ? form.errors : undefined);
 </script>
 
 <svelte:head>
@@ -34,8 +18,10 @@
 <form class="flex flex-col space-y-6" method="post">
 	<Heading class="text-gray-900 dark:text-white" tag="h3">Sign up</Heading>
 
+	<FormMessage {form} />
+
 	<div class="mb-6">
-		<EmailInput emailError={formErrors?.email} />
+		<EmailInput emailError={formErrors?.email} value={form?.email} />
 	</div>
 
 	<div class="mb-6">

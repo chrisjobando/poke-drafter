@@ -1,28 +1,12 @@
 <script lang="ts">
 	// Components
-	import { TextInput } from '#lib/components/forms/index.ts';
+	import { FormMessage, TextInput } from '#lib/components/forms/index.ts';
 	import { Button, Heading } from 'flowbite-svelte';
-	// Interfaces
-	import type { ICreateTrainerErrors } from '#lib/db/schema/UserSchema.ts';
 
 	// Form Data
 	const { form } = $props();
 
-	// Form Validation
-	let formErrors = $state<ICreateTrainerErrors>();
-
-	$effect(() => {
-		if (form) {
-			if (form.success) {
-				// Clear loading
-				formErrors = undefined;
-			} else {
-				if ('errors' in form && form.errors) {
-					formErrors = form.errors as ICreateTrainerErrors;
-				}
-			}
-		}
-	});
+	const formErrors = $derived(form && 'errors' in form ? form.errors : undefined);
 </script>
 
 <svelte:head>
@@ -33,6 +17,8 @@
 <form class="flex flex-col space-y-6" method="post">
 	<Heading class="text-gray-900 dark:text-white" tag="h3">Create Profile</Heading>
 
+	<FormMessage {form} />
+
 	<div class="mb-6">
 		<TextInput
 			required
@@ -41,6 +27,7 @@
 			name="name"
 			placeholder="Ash Ketchum"
 			textError={formErrors?.name}
+			value={form?.name}
 		/>
 	</div>
 

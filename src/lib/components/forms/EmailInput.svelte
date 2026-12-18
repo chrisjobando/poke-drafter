@@ -4,9 +4,10 @@
 	// Interfaces
 	interface IEmailInputProps {
 		emailError?: string;
+		value?: string;
 	}
 
-	const { emailError }: IEmailInputProps = $props();
+	const { emailError, value }: IEmailInputProps = $props();
 </script>
 
 <Label color={emailError ? 'red' : undefined} class="space-y-2" for="email">
@@ -19,6 +20,7 @@
 		name="email"
 		placeholder="askketchum@pokemon.com"
 		type="email"
+		{value}
 	/>
 
 	{#if emailError}
