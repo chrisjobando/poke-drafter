@@ -1,17 +1,17 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	// Components
-	import { Listgroup, Search } from 'flowbite-svelte';
+	import { Listgroup, ListgroupItem, Search } from 'flowbite-svelte';
 	// Interfaces
 	import type { IPokemonSelection } from '../store/pokemonSelectionStore.svelte';
 	// Data
-	import pokemonNames from '$lib/names.json';
+	import pokemonNames from '#lib/names.json';
 
 	interface IPokemonSearchProps {
 		pokemonSelection: Pick<IPokemonSelection, 'pokemonName'>;
 	}
 
-	let { pokemonSelection } = $props<IPokemonSearchProps>();
+	let { pokemonSelection }: IPokemonSearchProps = $props();
 
 	let filteredNames = $state<string[]>([]);
 	let formRef = $state<HTMLFormElement | null>(null);
@@ -79,14 +79,21 @@
 		placeholder="Search for Pokemon"
 		type="text"
 		value={pokemonSelection.pokemonName}
-		on:keyup={onDebounceSearch}
+		onkeyup={onDebounceSearch}
 	/>
 
 	{#if filteredNames.length}
-		<Listgroup active class="absolute z-10 mt-1 w-48" items={filteredNames} let:item>
-			<button class="h-full w-full text-left" on:click={() => onSelectAutoComplete(item)}>
-				{item}
-			</button>
+		<Listgroup active class="absolute z-10 mt-1 w-48" items={filteredNames}>
+			{#snippet children(item)}
+				<!-- `active` must be set here: ListgroupItem only renders a clickable button when its own prop is set -->
+				<ListgroupItem
+					active
+					class="text-left"
+					onclick={() => onSelectAutoComplete(item as string)}
+				>
+					{item}
+				</ListgroupItem>
+			{/snippet}
 		</Listgroup>
 	{/if}
 </form>

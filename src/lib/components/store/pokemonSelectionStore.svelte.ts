@@ -1,4 +1,4 @@
-import type { IPokemon } from '$lib/db/schema/DatabaseTypes';
+import type { IPokemon } from '#lib/db/schema/DatabaseTypes.ts';
 
 export interface IPokemonSelection {
 	pokemonName: string;

@@ -1,5 +1,5 @@
-import { LoginSchema } from '$lib/db/schema/UserSchema';
-import { fault, formatError } from '$lib/db/utils';
+import { LoginSchema } from '#lib/db/schema/UserSchema.ts';
+import { fault, formatError } from '#lib/db/utils.ts';
 import { AuthApiError } from '@supabase/supabase-js';
 import { fail, redirect } from '@sveltejs/kit';
 import { ZodError } from 'zod';

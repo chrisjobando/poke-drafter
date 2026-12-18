@@ -2,17 +2,17 @@
 	import { invalidate } from '$app/navigation';
 	import { onMount } from 'svelte';
 	// Styling
-	import '../app.postcss';
+	import '../app.css';
 
-	const { data } = $props();
+	const { data, children } = $props();
 
-	let { supabase, session } = data;
+	const { supabase, claims } = $derived(data);
 
 	onMount(() => {
 		const {
 			data: { subscription }
 		} = supabase.auth.onAuthStateChange((_event, _session) => {
-			if (_session?.expires_at !== session?.expires_at) {
+			if (_session?.expires_at !== claims?.exp) {
 				invalidate('supabase:auth');
 			}
 		});
@@ -21,4 +21,4 @@
 	});
 </script>
 
-<slot />
+{@render children()}

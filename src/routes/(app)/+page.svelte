@@ -1,40 +1,25 @@
 <script lang="ts">
+	import { refreshAll } from '$app/navigation';
 	// Components
-	import { DraftDisplay, PokedexDisplay, TeamDisplay } from '$lib/components/draft';
+	import { DraftDisplay, PokedexDisplay, TeamDisplay } from '#lib/components/draft/index.ts';
 	import { Button } from 'flowbite-svelte';
 	// Stores
-	import { createPokemonSelection } from '$lib/components/store/pokemonSelectionStore.svelte';
+	import { createPokemonSelection } from '#lib/components/store/pokemonSelectionStore.svelte.ts';
 	// Interfaces
-	import type { IDraft, IOtherTrainer, IPokemon } from '$lib/db/schema/DatabaseTypes';
+	import type { IDraft, IOtherTrainer, IPokemon } from '#lib/db/schema/DatabaseTypes.ts';
 	import type { ActionData, PageData } from './$types';
 
-	let { data, form } = $props<{ data: PageData; form: ActionData }>();
+	let { data, form }: { data: PageData; form: ActionData } = $props();
 
-	let {
-		supabase,
-		trainerData,
-		draftData: initialDraftData,
-		otherTrainerData: initialOtherTrainerData,
-		teamId,
-		trainerPokemonData: initialTrainerPokemonData
-	} = data;
+	// Seeded from the server load, then kept current by realtime events until the data reloads
+	let draftData = $derived<IDraft | undefined>(data.draftData);
+	let trainerPokemonData = $derived<IPokemon[]>(data.trainerPokemonData ?? []);
+	let otherTrainerData = $derived<IOtherTrainer[]>(data.otherTrainerData ?? []);
 
-	// State
-	let draftData = $state<IDraft | undefined>(initialDraftData);
-
-	let trainerPokemonData = $state<IPokemon[]>(initialTrainerPokemonData ?? []);
-	let otherTrainerData = $state<IOtherTrainer[]>(initialOtherTrainerData ?? []);
-
-	let userActive = $state<boolean>(false);
+	const supabase = $derived(data.supabase);
+	const userActive = $derived(draftData?.active_trainer === data.trainerData.id);
 
 	const pokemonSelection = createPokemonSelection();
-
-	// Active user check
-	$effect(() => {
-		if (draftData) {
-			userActive = draftData.active_trainer === trainerData.id;
-		}
-	});
 
 	// Search Results
 	$effect(() => {
@@ -48,40 +33,43 @@
 	});
 
 	// Subscriptions
-	const draftChannel = supabase.channel('draft-channel');
+	$effect(() => {
+		const draftChannel = supabase
+			.channel('draft-channel')
+			.on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'drafts' }, (payload) => {
+				draftData = payload.new as IDraft;
+			})
+			.on(
+				'postgres_changes',
+				{ event: 'INSERT', schema: 'public', table: 'pokemon' },
+				(payload) => {
+					const newPokemon = payload.new as IPokemon;
 
-	draftChannel.on(
-		'postgres_changes',
-		{ event: 'UPDATE', schema: 'public', table: 'drafts' },
-		async (payload) => {
-			draftData = payload.new as IDraft;
-		}
-	);
+					// Picks from other gyms don't belong on this board
+					if (newPokemon.gym_id !== draftData?.active_gym) return;
 
-	draftChannel.on(
-		'postgres_changes',
-		{ event: 'INSERT', schema: 'public', table: 'pokemon' },
-		async (payload) => {
-			const newPokemon = payload.new as IPokemon;
-
-			if (newPokemon.team_id === teamId) {
-				// Update own team
-				trainerPokemonData.push(newPokemon);
-			} else if (otherTrainerData) {
-				// Find and update other team
-				for (let i = 0; i < otherTrainerData.length; i++) {
-					const trainer = otherTrainerData[i];
-
-					if (trainer.trainerTeamId === newPokemon.team_id) {
-						trainer.teamPokemonData.push(newPokemon);
-						break;
+					if (newPokemon.team_id === data.teamId) {
+						// Update own team
+						trainerPokemonData = [...trainerPokemonData, newPokemon];
+					} else if (otherTrainerData.some((t) => t.trainerTeamId === newPokemon.team_id)) {
+						// Update the other team that drafted it
+						otherTrainerData = otherTrainerData.map((trainer) =>
+							trainer.trainerTeamId === newPokemon.team_id
+								? { ...trainer, teamPokemonData: [...trainer.teamPokemonData, newPokemon] }
+								: trainer
+						);
+					} else {
+						// A trainer whose team didn't exist yet when this page loaded
+						refreshAll();
 					}
 				}
-			}
-		}
-	);
+			)
+			.subscribe();
 
-	draftChannel.subscribe();
+		return () => {
+			supabase.removeChannel(draftChannel);
+		};
+	});
 </script>
 
 <svelte:head>
@@ -94,12 +82,12 @@
 		<TeamDisplay {trainerPokemonData} />
 		<PokedexDisplay {pokemonSelection} {userActive} />
 	{:else}
-		<div />
-		<div />
-		<div />
+		<div></div>
+		<div></div>
+		<div></div>
 	{/if}
 
-	<div />
+	<div></div>
 
 	<form action="/auth/signout" class="self-end" method="POST">
 		<Button class="w-full rounded-none rounded-tl-lg" type="submit">Sign out</Button>

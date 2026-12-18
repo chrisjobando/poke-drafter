@@ -11,7 +11,7 @@
 		textError?: string;
 	}
 
-	const { id, label, name, placeholder, required = false, textError } = $props<ITextInputProps>();
+	const { id, label, name, placeholder, required = false, textError }: ITextInputProps = $props();
 </script>
 
 <Label color={textError ? 'red' : undefined} class="space-y-2" for={id}>

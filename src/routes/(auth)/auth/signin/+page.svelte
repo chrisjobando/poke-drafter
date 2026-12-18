@@ -1,9 +1,10 @@
 <script lang="ts">
+	import { resolve } from '$app/paths';
 	// Component
-	import { EmailInput, PasswordInput } from '$lib/components/forms/index.js';
+	import { EmailInput, PasswordInput } from '#lib/components/forms/index.ts';
 	import { Button, Heading } from 'flowbite-svelte';
 	// Interfaces
-	import type { ILoginErrors } from '$lib/db/schema/UserSchema.js';
+	import type { ILoginErrors } from '#lib/db/schema/UserSchema.ts';
 
 	// Form Data
 	const { form } = $props();
@@ -50,8 +51,8 @@
 
 	<div class="text-sm font-medium text-gray-500 dark:text-gray-300">
 		Not registered? <a
-			href="/auth/signup"
-			class="text-primary-700 dark:text-primary-500 hover:underline"
+			href={resolve('auth/signup')}
+			class="text-primary-700 hover:underline dark:text-primary-500"
 		>
 			Create account
 		</a>

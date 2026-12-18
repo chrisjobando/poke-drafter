@@ -1,9 +1,9 @@
 <script lang="ts">
 	// Components
-	import { TextInput } from '$lib/components/forms/index.js';
+	import { TextInput } from '#lib/components/forms/index.ts';
 	import { Button, Heading } from 'flowbite-svelte';
 	// Interfaces
-	import type { ICreateTrainerErrors } from '$lib/db/schema/UserSchema.js';
+	import type { ICreateTrainerErrors } from '#lib/db/schema/UserSchema.ts';
 
 	// Form Data
 	const { form } = $props();

@@ -1,5 +1,5 @@
-import { CreateTrainerSchema } from '$lib/db/schema/UserSchema.js';
-import { fault, formatError } from '$lib/db/utils.js';
+import { CreateTrainerSchema } from '#lib/db/schema/UserSchema.ts';
+import { fault, formatError } from '#lib/db/utils.ts';
 import { AuthApiError } from '@supabase/supabase-js';
 import { fail, redirect } from '@sveltejs/kit';
 import { ZodError } from 'zod';
@@ -15,26 +15,26 @@ export const load = async ({ locals: { getTrainer } }) => {
 };
 
 export const actions: Actions = {
-	default: async ({ request, locals: { supabase, getSession } }) => {
+	default: async ({ request, locals: { supabase, getClaims } }) => {
 		const formData = await request.formData();
 		const display_name = formData.get('name') as string;
 
 		try {
-			CreateTrainerSchema.parse({ name });
+			CreateTrainerSchema.parse({ name: display_name });
 		} catch (err) {
 			if (err instanceof ZodError) {
 				const errors = formatError(err);
-				return fail(400, fault('', { errors, name }));
+				return fail(400, fault('', { errors, display_name }));
 			}
 		}
 
-		const session = await getSession();
+		const claims = await getClaims();
 
-		if (!session) {
-			throw redirect(307, '/auth/signup');
+		if (!claims) {
+			throw redirect(303, '/auth/signup');
 		}
 
-		const auth_id = session.user.id;
+		const auth_id = claims.sub;
 
 		const { error: createTrainerError } = await supabase
 			.from('trainers')
@@ -48,6 +48,6 @@ export const actions: Actions = {
 			return fail(500, fault(createTrainerError.message, { display_name }));
 		}
 
-		return redirect(307, '/');
+		throw redirect(303, '/');
 	}
 };

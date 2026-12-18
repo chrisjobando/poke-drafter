@@ -2,16 +2,15 @@
 	import PokemonPreview from '../pokemon/PokemonPreview.svelte';
 
 	// Interfaces
-	import type { IPokemon } from '$lib/db/schema/DatabaseTypes';
+	import type { IPokemon } from '#lib/db/schema/DatabaseTypes.ts';
 
 	interface ITeamDisplayProps {
 		trainerPokemonData?: IPokemon[];
 	}
 
-	const { trainerPokemonData: trainerPokemonDataProp } = $props<ITeamDisplayProps>();
+	const { trainerPokemonData: trainerPokemonDataProp }: ITeamDisplayProps = $props();
 
-	// State
-	let trainerPokemonData = $state<IPokemon[]>(trainerPokemonDataProp ?? []);
+	const trainerPokemonData = $derived(trainerPokemonDataProp ?? []);
 </script>
 
 <div class="col-span-2 flex h-full items-center justify-center">

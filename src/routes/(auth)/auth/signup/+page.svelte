@@ -1,9 +1,10 @@
 <script lang="ts">
+	import { resolve } from '$app/paths';
 	// Components
-	import { EmailInput, PasswordInput } from '$lib/components/forms/index.js';
+	import { EmailInput, PasswordInput } from '#lib/components/forms/index.ts';
 	import { Button, Heading } from 'flowbite-svelte';
 	// Interfaces
-	import type { IRegisterErrors } from '$lib/db/schema/UserSchema.js';
+	import type { IRegisterErrors } from '#lib/db/schema/UserSchema.ts';
 
 	// Form Data
 	const { form } = $props();
@@ -59,8 +60,8 @@
 
 	<div class="text-sm font-medium text-gray-500 dark:text-gray-300">
 		Have an account? <a
-			href="/auth/signin"
-			class="text-primary-700 dark:text-primary-500 hover:underline"
+			href={resolve('auth/signin')}
+			class="text-primary-700 hover:underline dark:text-primary-500"
 		>
 			Sign in
 		</a>

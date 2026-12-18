@@ -1,4 +1,4 @@
-import { capitalizeFirstLetter, lowercaseString } from '$lib/utils.js';
+import { capitalizeFirstLetter, lowercaseString } from '#lib/utils.ts';
 import { fail, redirect } from '@sveltejs/kit';
 import { EvolutionClient, PokemonClient } from 'pokenode-ts';
 
@@ -9,9 +9,8 @@ import type {
 	IOtherTrainer,
 	IPokemon,
 	ITrainer
-} from '$lib/db/schema/DatabaseTypes.js';
-import { fault, success } from '$lib/db/utils.js';
-import { AuthApiError } from '@supabase/supabase-js';
+} from '#lib/db/schema/DatabaseTypes.ts';
+import { fault, success } from '#lib/db/utils.ts';
 import type { Pokemon } from 'pokenode-ts';
 import type { Actions } from './$types.js';
 
@@ -121,6 +120,7 @@ export const actions: Actions = {
 				created_at: '',
 				evolution_chain: evolutionChain,
 				id: pokemonData.id.toString(),
+				gym_id: '',
 				name: pokemonData.name,
 				pokemon_id: pokemonData.id.toString(),
 				team_id: null,
@@ -154,6 +154,7 @@ export const actions: Actions = {
 		const draftPokemonData: INewPokemon = {
 			avatar_url: pokemon_data.avatar_url,
 			evolution_chain: pokemon_data.evolution_chain,
+			gym_id: draftData.active_gym,
 			name: pokemon_data.name,
 			pokemon_id: pokemon_data.pokemon_id,
 			team_id: teamData.id,
@@ -167,8 +168,9 @@ export const actions: Actions = {
 			.single();
 
 		if (draftPokemonError) {
-			if (draftPokemonError instanceof AuthApiError && draftPokemonError.status === 400) {
-				return fail(400, fault('Pokemon already drafted.'));
+			// Postgres unique_violation: the unique constraint on drafted Pokémon rejected the insert
+			if (draftPokemonError.code === '23505') {
+				return fail(409, fault('Pokemon already drafted.'));
 			}
 
 			return fail(500, fault(draftPokemonError.message));

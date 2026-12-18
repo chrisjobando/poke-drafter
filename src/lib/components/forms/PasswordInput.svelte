@@ -9,7 +9,7 @@
 		passwordError?: string;
 	}
 
-	const { id, label, name, passwordError } = $props<IPasswordInputProps>();
+	const { id, label, name, passwordError }: IPasswordInputProps = $props();
 </script>
 
 <Label color={passwordError ? 'red' : undefined} class="space-y-2" for={id}>

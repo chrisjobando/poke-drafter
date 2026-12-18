@@ -7,12 +7,17 @@ export const GET = async (event) => {
 		url,
 		locals: { supabase }
 	} = event;
-	const token_hash = url.searchParams.get('token_hash') as string;
+	// Supabase's default email link returns a PKCE `code`; a customized template can send `token_hash`
+	const code = url.searchParams.get('code');
+	const token_hash = url.searchParams.get('token_hash');
 	const type = (url.searchParams.get('type') ?? 'email') as EmailOtpType;
 	let next = url.searchParams.get('next') ?? '/';
 
-	if (token_hash && type) {
-		const { error } = await supabase.auth.verifyOtp({ token_hash, type });
+	if (code || token_hash) {
+		const { error } = code
+			? await supabase.auth.exchangeCodeForSession(code)
+			: await supabase.auth.verifyOtp({ token_hash: token_hash as string, type });
+
 		if (error) {
 			next = `/auth/signin${next ? '?next=' + next : ''}`;
 		}

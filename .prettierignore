@@ -4,3 +4,7 @@ package-lock.json
 yarn.lock
 
 /src/lib/db/types.ts
+
+# Generated and managed by the Supabase CLI
+/supabase/.temp
+/supabase/config.jsonc

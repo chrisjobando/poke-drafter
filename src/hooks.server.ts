@@ -1,42 +1,54 @@
-import { PUBLIC_SUPABASE_ANON_KEY, PUBLIC_SUPABASE_URL } from '$env/static/public';
-import { createServerClient } from '@supabase/ssr';
 import { redirect } from '@sveltejs/kit';
+import type { Handle } from '@sveltejs/kit/hooks';
+import { PUBLIC_SUPABASE_ANON_KEY, PUBLIC_SUPABASE_URL } from '$app/env/public';
+import { createServerClient } from '@supabase/ssr';
 
 // Interfaces
-import type { IOtherTrainer } from '$lib/db/schema/DatabaseTypes';
-import type { Handle } from '@sveltejs/kit';
+import type { IOtherTrainer } from '#lib/db/schema/DatabaseTypes.ts';
+import type { Database } from '#lib/db/types.ts';
 
 export const handle: Handle = async ({ event, resolve }) => {
-	event.locals.supabase = createServerClient(PUBLIC_SUPABASE_URL, PUBLIC_SUPABASE_ANON_KEY, {
-		cookies: {
-			get: (key) => event.cookies.get(key),
-			set: (key, value, options) => {
-				event.cookies.set(key, value, { ...options, path: '/' });
-			},
-			remove: (key, options) => {
-				event.cookies.delete(key, { ...options, path: '/' });
+	event.locals.supabase = createServerClient<Database>(
+		PUBLIC_SUPABASE_URL,
+		PUBLIC_SUPABASE_ANON_KEY,
+		{
+			cookies: {
+				getAll: () => event.cookies.getAll(),
+				setAll: (cookiesToSet, headers) => {
+					// SvelteKit requires an explicit path; '/' matches the previous behavior
+					cookiesToSet.forEach(({ name, value, options }) => {
+						event.cookies.set(name, value, { ...options, path: '/' });
+					});
+
+					if (Object.keys(headers).length > 0) {
+						event.setHeaders(headers);
+					}
+				}
 			}
 		}
-	});
+	);
 
-	event.locals.getSession = async () => {
-		const {
-			data: { session }
-		} = await event.locals.supabase.auth.getSession();
-		return session;
-	};
+	// Unlike getSession(), getClaims() verifies the JWT instead of trusting the cookie.
+	// Resolve it once, up front: an expired session is refreshed here, while the refreshed cookies
+	// can still be written. Root +layout.server.ts then hands those fresh cookies to +layout.ts,
+	// whose server-side client can't write cookies and must never refresh a token itself.
+	const claimsResult = await event.locals.supabase.auth.getClaims();
+	const claims = claimsResult.error || !claimsResult.data ? null : claimsResult.data.claims;
+
+	event.locals.getClaims = async () => claims;
 
 	event.locals.getTrainer = async () => {
-		const session = await event.locals.getSession();
+		const claims = await event.locals.getClaims();
 
-		if (!session) {
-			throw redirect(307, '/auth/signin');
+		if (!claims) {
+			// 303 so a signed-out form submission isn't re-POSTed to the sign-in action
+			throw redirect(303, '/auth/signin');
 		}
 
 		const { data: trainerData } = await event.locals.supabase
 			.from('trainers')
 			.select('*')
-			.eq('auth_id', session.user.id)
+			.eq('auth_id', claims.sub)
 			.maybeSingle();
 
 		return trainerData;
@@ -100,7 +112,13 @@ export const handle: Handle = async ({ event, resolve }) => {
 		const otherTrainersDataArr: IOtherTrainer[] = [];
 
 		for (const otherTrainer of otherTrainersData) {
-			const otherTrainerTeamData = await event.locals.getTeam(activeGymId, otherTrainer.id);
+			// Look up only: trainers create their own team when they first load the draft
+			const { data: otherTrainerTeamData } = await event.locals.supabase
+				.from('teams')
+				.select('*')
+				.eq('trainer_id', otherTrainer.id)
+				.eq('gym_id', activeGymId)
+				.maybeSingle();
 
 			if (!otherTrainerTeamData) {
 				otherTrainersDataArr.push({
@@ -127,7 +145,7 @@ export const handle: Handle = async ({ event, resolve }) => {
 
 	return resolve(event, {
 		filterSerializedResponseHeaders(name) {
-			return name === 'content-range';
+			return name === 'content-range' || name === 'x-supabase-api-version';
 		}
 	});
 };
