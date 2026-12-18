@@ -1,0 +1,2103 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width,initial-scale=1" />
+		<title>PokeDrafter · Summit Circuit</title>
+		<style>
+			* {
+				box-sizing: border-box;
+			}
+			:root {
+				--ink: #17243a;
+				--dim: #5b687e;
+				--line: #e0e5ed;
+				--accent: #d93836;
+				--green: #137358;
+				--soft: #f4f6fa;
+				--navy: #172945;
+			}
+			body {
+				margin: 0;
+				background: var(--soft);
+				color: var(--ink);
+				font:
+					15px/1.45 'Segoe UI',
+					system-ui,
+					sans-serif;
+			}
+			button,
+			select,
+			input {
+				font: inherit;
+				color: inherit;
+			}
+			button,
+			select {
+				cursor: pointer;
+			}
+			button {
+				background: none;
+				border: 0;
+				font-weight: 650;
+				padding: 0;
+			}
+			button:hover:not(:disabled) {
+				filter: brightness(0.94);
+			}
+			button:active:not(:disabled) {
+				transform: translateY(1px);
+			}
+			button:disabled {
+				cursor: default;
+				opacity: 0.55;
+			}
+			input,
+			select {
+				min-width: 0;
+			}
+			button:focus-visible,
+			input:focus-visible,
+			select:focus-visible {
+				outline: 3px solid #5995eb;
+				outline-offset: 3px;
+			}
+			h1,
+			h2,
+			h3,
+			p {
+				margin: 0;
+			}
+			h1,
+			h2,
+			h3 {
+				line-height: 1.15;
+				letter-spacing: -0.035em;
+			}
+			h2 {
+				font-size: 21px;
+			}
+			h3 {
+				font-size: 17px;
+			}
+			small,
+			.sub {
+				font-size: 13px;
+				color: var(--dim);
+			}
+			.sub {
+				line-height: 1.55;
+			}
+			.muted {
+				color: var(--dim);
+			}
+			.bold {
+				font-weight: 700;
+			}
+			.ico {
+				width: 18px;
+				height: 18px;
+				flex: none;
+				vertical-align: middle;
+				fill: none;
+				stroke: currentColor;
+				stroke-width: 1.85;
+				stroke-linecap: round;
+				stroke-linejoin: round;
+			}
+			.row,
+			.between,
+			.btn,
+			.meta,
+			.brand,
+			.nav,
+			.status,
+			.chip,
+			.slot,
+			.play,
+			.tab,
+			.person,
+			.badge,
+			.type,
+			.tools,
+			.example {
+				display: flex;
+				align-items: center;
+				gap: 9px;
+			}
+			.between {
+				justify-content: space-between;
+			}
+			.wrap {
+				flex-wrap: wrap;
+			}
+			.grow {
+				flex: 1;
+				min-width: 0;
+			}
+			.stack {
+				display: grid;
+				gap: 15px;
+			}
+			.break {
+				overflow-wrap: anywhere;
+			}
+			.shell {
+				width: min(1136px, calc(100% - 64px));
+				margin: auto;
+			}
+			header {
+				background: white;
+				border-bottom: 1px solid var(--line);
+			}
+			.top {
+				min-height: 72px;
+			}
+			.brand {
+				font-weight: 850;
+				letter-spacing: -0.055em;
+				font-size: 22px;
+				gap: 10px;
+			}
+			.logo {
+				width: 34px;
+				height: 36px;
+			}
+			.tools {
+				gap: 14px;
+			}
+			.mock {
+				font-size: 11px;
+				font-weight: 750;
+				letter-spacing: 0.075em;
+				text-transform: uppercase;
+				background: #eef2f8;
+				color: #4b5d77;
+				border-radius: 6px;
+				padding: 5px 8px;
+			}
+			.profile {
+				display: flex;
+				align-items: center;
+				gap: 7px;
+				position: relative;
+				padding-left: 15px;
+				border-left: 1px solid var(--line);
+			}
+			.profile select {
+				font-weight: 680;
+				background: transparent;
+				border: 0;
+				appearance: none;
+				padding: 6px 20px 6px 1px;
+				font-size: 14px;
+				max-width: 170px;
+				text-overflow: ellipsis;
+			}
+			.profile .ico {
+				width: 15px;
+				position: absolute;
+				right: 0;
+				pointer-events: none;
+			}
+			.hero {
+				position: relative;
+				isolation: isolate;
+				overflow: hidden;
+				border-radius: 21px;
+				padding: 36px 39px;
+				margin: 28px 0 0;
+				background: #193153;
+				color: white;
+				min-height: 202px;
+				display: flex;
+				align-items: center;
+			}
+			.hero canvas,
+			.hero:after {
+				position: absolute;
+				inset: 0;
+				width: 100%;
+				height: 100%;
+				z-index: -2;
+				image-rendering: pixelated;
+			}
+			.hero:after {
+				content: '';
+				z-index: -1;
+				background: linear-gradient(
+					90deg,
+					#102747 1%,
+					#162c50f5 18%,
+					#172c50bd 36%,
+					#172d5130 55%,
+					transparent 75%
+				);
+			}
+			.hero h1 {
+				font-size: clamp(34px, 4.3vw, 52px);
+				font-weight: 800;
+				margin: 11px 0 17px;
+				letter-spacing: -0.05em;
+				text-shadow: 0 1px 8px #14234124;
+			}
+			.eyebrow {
+				display: flex;
+				align-items: center;
+				gap: 7px;
+				font-size: 11px;
+				font-weight: 800;
+				text-transform: uppercase;
+				letter-spacing: 0.145em;
+				color: #c7d9f4;
+			}
+			.eyebrow .ico {
+				width: 14px;
+				height: 14px;
+			}
+			.meta {
+				column-gap: 18px;
+				row-gap: 7px;
+				flex-wrap: wrap;
+				color: #f4f8ff;
+				font-size: 14px;
+				font-weight: 550;
+			}
+			.meta .row {
+				gap: 7px;
+			}
+			.meta .ico {
+				width: 17px;
+			}
+			.hero.compact {
+				min-height: 130px;
+				padding: 23px 32px;
+			}
+			.compact h1 {
+				font-size: 33px;
+				margin: 6px 0 0;
+			}
+			.nav {
+				gap: 28px;
+				border-bottom: 1px solid #d6dce7;
+				margin: 6px 0 23px;
+			}
+			.tab {
+				font-size: 14px;
+				padding: 17px 4px 15px;
+				color: var(--dim);
+				border-bottom: 3px solid transparent;
+				margin-bottom: -1px;
+			}
+			.tab[aria-current] {
+				border-color: var(--accent);
+				color: var(--ink);
+				font-weight: 750;
+			}
+			.tab[aria-current] .ico {
+				color: var(--accent);
+			}
+			.grid {
+				display: grid;
+				grid-template-columns: 1.35fr 1fr;
+				gap: 22px;
+				align-items: start;
+			}
+			.card {
+				background: #fff;
+				border: 1px solid var(--line);
+				box-shadow: 0 3px 5px #142a4804;
+				border-radius: 17px;
+				min-width: 0;
+				overflow: hidden;
+			}
+			.pad {
+				padding: 24px;
+			}
+			.cardhead {
+				padding: 21px 24px;
+				min-height: 78px;
+				border-bottom: 1px solid var(--line);
+			}
+			.count {
+				display: inline-grid;
+				place-items: center;
+				color: #4d607a;
+				background: #eef2f8;
+				min-width: 26px;
+				height: 25px;
+				padding: 2px 7px;
+				border-radius: 8px;
+				font-size: 14px;
+				font-weight: 700;
+			}
+			.btn {
+				justify-content: center;
+				gap: 8px;
+				padding: 10px 15px;
+				font-size: 14px;
+				line-height: 1.3;
+				border: 1px solid #d6deea;
+				border-radius: 10px;
+				background: white;
+				min-height: 40px;
+				box-shadow: 0 1px 2px #132d4a08;
+			}
+			.btn.primary {
+				background: var(--accent);
+				color: white;
+				border-color: #c93533;
+				box-shadow: 0 2px 3px #95252017;
+			}
+			.btn.dark {
+				background: var(--navy);
+				color: white;
+				border-color: var(--navy);
+			}
+			.btn.large {
+				font-size: 16px;
+				width: 100%;
+				padding: 14px 20px;
+				min-height: 50px;
+			}
+			.btn.bare {
+				box-shadow: none;
+				background: none;
+				border-color: transparent;
+				color: var(--dim);
+			}
+			.btn.small {
+				padding: 7px 10px;
+				min-height: 34px;
+				font-size: 13px;
+			}
+			.person {
+				margin: 0 24px;
+				padding: 16px 0;
+				gap: 14px;
+			}
+			.person + .person {
+				border-top: 1px solid #edf0f5;
+			}
+			.person b {
+				font-size: 16px;
+				font-weight: 700;
+			}
+			.avatar {
+				width: 46px;
+				height: 46px;
+				flex: none;
+				image-rendering: pixelated;
+				display: block;
+				border-radius: 13px;
+			}
+			.avatar.mini {
+				width: 32px;
+				height: 32px;
+				border-radius: 9px;
+			}
+			.avatar.tiny {
+				width: 26px;
+				height: 26px;
+				border-radius: 7px;
+			}
+			.chip {
+				display: inline-flex;
+				padding: 3px 8px;
+				font-weight: 680;
+				font-size: 12px;
+				line-height: 1.35;
+				gap: 4px;
+				border-radius: 6px;
+				color: #875210;
+				background: #fff2ce;
+			}
+			.chip .ico {
+				width: 14px;
+				height: 14px;
+			}
+			.green {
+				background: #e3f7ef;
+				color: var(--green);
+			}
+			.blue {
+				color: #275ea1;
+				background: #e7f1ff;
+			}
+			.red {
+				background: #ffeded;
+				color: #b62d2e;
+			}
+			.status {
+				font-size: 13px;
+				color: var(--green);
+				gap: 7px;
+				font-weight: 600;
+			}
+			.dot {
+				display: inline-block;
+				width: 7px;
+				height: 7px;
+				border-radius: 50%;
+				background: #18a67b;
+				flex: none;
+			}
+			.hint {
+				display: flex;
+				align-items: flex-start;
+				gap: 9px;
+				color: var(--dim);
+				font-size: 13px;
+				line-height: 1.6;
+			}
+			.hint .ico {
+				margin-top: 2px;
+				color: #7386a2;
+				width: 16px;
+				height: 16px;
+			}
+			.bottom {
+				padding: 16px 24px;
+				background: #f9fafc;
+				border-top: 1px solid #ebeff4;
+			}
+			.gym {
+				width: 50px;
+				height: 50px;
+				flex: none;
+			}
+			.label {
+				display: block;
+				font-size: 13px;
+				font-weight: 700;
+				margin: 0 0 7px;
+			}
+			.field {
+				border: 1px solid #cfd8e5;
+				border-radius: 10px;
+				background: white;
+				padding: 11px 13px;
+				width: 100%;
+				font-weight: 500;
+				min-height: 44px;
+			}
+			.rule {
+				padding: 14px;
+				border-radius: 11px;
+				background: #eff5fd;
+				display: flex;
+				gap: 12px;
+				color: #3a567c;
+				font-size: 13px;
+			}
+			.rule .ico {
+				margin-top: 2px;
+				color: #386eae;
+			}
+			.rule b {
+				display: block;
+				color: #223e64;
+				margin-bottom: 3px;
+			}
+			.setup {
+				gap: 19px;
+			}
+			.setup h2 {
+				margin-bottom: 4px;
+			}
+			.foot {
+				margin: 22px 0 26px;
+				font-size: 13px;
+				color: #64758b;
+				flex-wrap: wrap;
+				gap: 12px;
+			}
+			.link {
+				display: inline-flex;
+				align-items: center;
+				gap: 6px;
+				color: #385b8c;
+				font-weight: 650;
+				font-size: 13px;
+			}
+			.link .ico {
+				width: 15px;
+			}
+			.link:hover {
+				text-decoration: underline;
+			}
+			.foot .link {
+				color: var(--dim);
+			}
+			.tools .avatar {
+				border-radius: 50%;
+			}
+			.turn {
+				background: var(--navy);
+				color: white;
+				padding: 19px 22px;
+				display: flex;
+				align-items: center;
+				gap: 16px;
+				flex-wrap: wrap;
+				border-radius: 15px;
+				margin-bottom: 18px;
+			}
+			.turn .sub,
+			.turn .eyebrow {
+				color: #c1d1e5;
+			}
+			.turn h2 {
+				margin: 5px 0;
+				font-size: 23px;
+			}
+			.turn .btn:not(.primary) {
+				color: var(--navy);
+			}
+			.turn .grow {
+				min-width: 195px;
+			}
+			.turn .dot {
+				background: #58dda5;
+			}
+			.turn .avatar {
+				height: 54px;
+				width: 54px;
+			}
+			.order {
+				display: flex;
+				align-items: center;
+				gap: 7px;
+				flex-wrap: wrap;
+				margin: 0 0 18px;
+			}
+			.order .chip {
+				background: white;
+				color: #4e6078;
+				padding: 6px 10px;
+				border: 1px solid #dae1ec;
+				border-radius: 9px;
+				font-size: 13px;
+				max-width: 100%;
+				overflow-wrap: anywhere;
+			}
+			.order .now {
+				background: #fff0ed;
+				border-color: #eea299;
+				color: #b42e2b;
+			}
+			.order .ico {
+				width: 15px;
+				color: #8091aa;
+			}
+			.order .bold {
+				font-size: 13px;
+				margin-right: 4px;
+			}
+			.board {
+				grid-template-columns: 1.05fr 1fr;
+				gap: 18px;
+				align-items: start;
+			}
+			.board .cardhead {
+				padding: 17px 20px;
+				min-height: 64px;
+			}
+			.board h2 {
+				font-size: 19px;
+			}
+			.team {
+				padding: 17px 20px;
+				border-bottom: 1px solid #e7ecf3;
+			}
+			.team:last-child {
+				border: 0;
+			}
+			.team.active {
+				background: #fff9f7;
+				box-shadow: inset 3px 0 var(--accent);
+			}
+			.slots {
+				display: grid;
+				grid-template-columns: repeat(6, minmax(0, 1fr));
+				gap: 6px;
+				margin-top: 10px;
+			}
+			.slot {
+				min-width: 0;
+				height: 61px;
+				justify-content: center;
+				flex-direction: column;
+				gap: 3px;
+				border: 1px dashed #d2dae6;
+				border-radius: 9px;
+				background: #f7f9fc;
+				color: #91a0b4;
+				font-size: 12px;
+			}
+			.slot.filled {
+				border: 1px solid #e1e6ee;
+				background: white;
+				color: var(--ink);
+				padding: 3px;
+			}
+			.slot.next {
+				background: #fff0ee;
+				color: var(--accent);
+				border-color: #e78276;
+			}
+			.slot span {
+				width: 100%;
+				text-overflow: ellipsis;
+				white-space: nowrap;
+				overflow: hidden;
+				text-align: center;
+				font-size: 11px;
+			}
+			.orb {
+				width: 32px;
+				height: 32px;
+				border-radius: 50%;
+				display: inline-grid;
+				place-items: center;
+				flex: none;
+				color: var(--t);
+				background: var(--bg);
+			}
+			.orb .ico {
+				width: 19px;
+				height: 19px;
+				stroke-width: 2.1;
+			}
+			.orb.big {
+				width: 49px;
+				height: 49px;
+			}
+			.orb.big .ico {
+				width: 29px;
+				height: 29px;
+			}
+			.search {
+				position: relative;
+			}
+			.search .ico {
+				position: absolute;
+				left: 13px;
+				top: 14px;
+				color: #657790;
+			}
+			.search input {
+				padding-left: 39px;
+			}
+			.catalog {
+				padding: 16px 20px 12px;
+			}
+			.filters {
+				display: flex;
+				gap: 5px;
+				margin-top: 12px;
+			}
+			.filter {
+				font-size: 13px;
+				color: var(--dim);
+				border: 1px solid transparent;
+				padding: 5px 11px;
+				border-radius: 8px;
+			}
+			.filter[aria-pressed='true'] {
+				color: var(--ink);
+				background: #eaf0f8;
+			}
+			.options {
+				overflow-y: auto;
+				max-height: 340px;
+				scrollbar-width: thin;
+				border-top: 1px solid var(--line);
+			}
+			.option {
+				padding: 12px 20px;
+				width: 100%;
+				display: flex;
+				align-items: center;
+				gap: 12px;
+				text-align: left;
+				border-bottom: 1px solid #edf0f5;
+			}
+			.option:hover,
+			.option.chosen {
+				background: #f3f7fd;
+			}
+			.option .sub {
+				font-weight: 500;
+				font-size: 12px;
+			}
+			.option .ico:last-child {
+				color: #7e8fa5;
+			}
+			.option .orb .ico {
+				color: var(--t);
+			}
+			.option .grow {
+				display: grid;
+				gap: 1px;
+			}
+			.option .status {
+				font-size: 12px;
+			}
+			.option.taken {
+				background: #f7f8fb;
+				color: #65758d;
+			}
+			.option.taken small {
+				font-size: 12px;
+				text-align: right;
+				max-width: 45%;
+				overflow-wrap: anywhere;
+			}
+			.empty {
+				text-align: center;
+				padding: 38px 20px;
+				color: var(--dim);
+			}
+			.empty h2 {
+				margin: 10px 0;
+				color: var(--ink);
+			}
+			.empty .btn {
+				margin: 20px auto 0;
+			}
+			.empty .gym {
+				margin: auto;
+			}
+			.example {
+				border-top: 1px solid var(--line);
+				justify-content: space-between;
+				font-size: 12px;
+				color: var(--dim);
+				padding: 13px 20px;
+				flex-wrap: wrap;
+			}
+			.example .link {
+				font-size: 12px;
+			}
+			.actions {
+				display: flex;
+				gap: 8px;
+				flex-wrap: wrap;
+			}
+			.history {
+				padding: 18px 20px;
+				border-bottom: 1px solid var(--line);
+			}
+			.history:last-child {
+				border: 0;
+			}
+			.history .btn {
+				flex: none;
+			}
+			.end {
+				display: grid;
+				gap: 16px;
+			}
+			.end .row {
+				align-items: flex-start;
+			}
+			dialog {
+				width: min(430px, calc(100% - 32px));
+				border-radius: 18px;
+				border: 1px solid var(--line);
+				color: var(--ink);
+				padding: 24px;
+				box-shadow: 0 20px 80px #0c1e4235;
+			}
+			dialog::backdrop {
+				background: #101f3d70;
+				backdrop-filter: blur(3px);
+			}
+			dialog .close {
+				width: 32px;
+				height: 32px;
+				border-radius: 9px;
+				background: var(--soft);
+			}
+			dialog .stack {
+				gap: 18px;
+			}
+			.invite {
+				display: flex;
+				gap: 8px;
+			}
+			.invite .field {
+				background: #f7f9fc;
+				font-size: 13px;
+			}
+			.types {
+				display: flex;
+				gap: 7px;
+				flex-wrap: wrap;
+				margin-top: 7px;
+			}
+			.types .type {
+				font-size: 12px;
+				font-weight: 700;
+				border-radius: 7px;
+				padding: 4px 9px;
+				color: var(--t);
+				background: var(--bg);
+			}
+			.toast {
+				position: fixed;
+				bottom: 24px;
+				left: 50%;
+				transform: translateX(-50%);
+				background: #142642;
+				color: white;
+				max-width: 90vw;
+				min-width: 220px;
+				border-radius: 11px;
+				padding: 13px 18px;
+				box-shadow: 0 5px 30px #13294c26;
+				text-align: center;
+				z-index: 10;
+				font-size: 14px;
+			}
+			.toast:empty {
+				display: none;
+			}
+			.trainer-name {
+				overflow-wrap: anywhere;
+				min-width: 0;
+			}
+			.notice {
+				margin-bottom: 16px;
+			}
+			@media (max-width: 940px) {
+				.shell {
+					width: calc(100% - 40px);
+				}
+				.grid {
+					gap: 16px;
+					grid-template-columns: 1fr 1fr;
+				}
+				.board {
+					grid-template-columns: 1fr;
+				}
+				.board .teams {
+					order: 2;
+				}
+				.board .catalog-card {
+					order: 1;
+				}
+				.board .options {
+					max-height: 247px;
+				}
+				.cardhead,
+				.pad {
+					padding: 19px;
+				}
+				.person {
+					margin: 0 19px;
+				}
+				.bottom {
+					padding: 14px 19px;
+				}
+				.hero {
+					padding: 30px;
+					min-height: 183px;
+				}
+				.hero.compact {
+					min-height: 117px;
+				}
+				.turn {
+					gap: 12px;
+				}
+				.meta {
+					font-size: 13px;
+					column-gap: 13px;
+				}
+				.grid:not(.board) {
+					align-items: stretch;
+				}
+				.brand {
+					font-size: 21px;
+				}
+				.tools {
+					gap: 10px;
+				}
+				.profile {
+					padding-left: 11px;
+				}
+				.profile select {
+					max-width: 125px;
+				}
+			}
+			@media (max-width: 740px) {
+				.grid {
+					grid-template-columns: 1fr;
+				}
+				.shell {
+					width: calc(100% - 32px);
+				}
+				.top {
+					min-height: 62px;
+				}
+				.hero {
+					margin-top: 17px;
+					min-height: 176px;
+					padding: 23px;
+					border-radius: 16px;
+				}
+				.hero h1 {
+					font-size: 35px;
+					margin: 8px 0 14px;
+				}
+				.hero:after {
+					background:
+						linear-gradient(90deg, #122945fb, #122945bc 37%, #12294512 85%),
+						linear-gradient(0deg, #12294596, transparent 42%);
+				}
+				.hero.compact {
+					min-height: 105px;
+					padding: 20px;
+				}
+				.hero.compact h1 {
+					font-size: 27px;
+				}
+				.nav {
+					margin: 2px 0 16px;
+					gap: 23px;
+				}
+				.tab {
+					padding: 14px 1px 12px;
+				}
+				.cardhead {
+					min-height: 62px;
+					padding: 14px 18px;
+				}
+				.person {
+					padding: 12px 0;
+					gap: 11px;
+				}
+				.person .avatar {
+					width: 39px;
+					height: 39px;
+				}
+				.bottom {
+					padding: 12px 18px;
+				}
+				.setup {
+					gap: 15px;
+				}
+				.rule {
+					padding: 12px;
+				}
+				.foot {
+					margin-top: 17px;
+				}
+				.profile select {
+					max-width: 115px;
+				}
+				.mock {
+					font-size: 10px;
+				}
+				.tools .profile .sub {
+					display: none;
+				}
+				.grid:not(.board) .card {
+					align-self: start;
+				}
+				.turn {
+					padding: 16px;
+				}
+				.turn h2 {
+					font-size: 20px;
+				}
+				.turn .avatar {
+					width: 44px;
+					height: 44px;
+				}
+				.turn .btn {
+					flex: auto;
+				}
+				.top .profile .avatar {
+					display: none;
+				}
+				.brand {
+					font-size: 19px;
+					gap: 7px;
+				}
+				.logo {
+					width: 28px;
+					height: 31px;
+				}
+				.eyebrow {
+					font-size: 10px;
+				}
+				.slot span {
+					font-size: 10px;
+				}
+				.board .cardhead,
+				.team,
+				.catalog,
+				.option,
+				.example {
+					padding-left: 15px;
+					padding-right: 15px;
+				}
+			}
+			@media (max-width: 480px) {
+				.shell {
+					width: calc(100% - 24px);
+				}
+				.top {
+					min-height: 58px;
+				}
+				.mock {
+					padding: 4px 5px;
+					letter-spacing: 0.02em;
+				}
+				.profile {
+					border: 0;
+					padding-left: 0;
+				}
+				.profile select {
+					font-size: 13px;
+					max-width: 97px;
+				}
+				.hero {
+					padding: 17px;
+					min-height: 162px;
+				}
+				.hero h1 {
+					font-size: 30px;
+					max-width: 235px;
+				}
+				.hero.compact h1 {
+					font-size: 24px;
+				}
+				.meta {
+					font-size: 12px;
+					gap: 11px;
+				}
+				.meta .row {
+					gap: 4px;
+				}
+				.meta .ico {
+					width: 14px;
+				}
+				.tab {
+					font-size: 13px;
+					gap: 6px;
+				}
+				.tab .ico {
+					width: 16px;
+				}
+				.nav {
+					justify-content: space-between;
+					gap: 6px;
+				}
+				.btn {
+					font-size: 13px;
+					padding: 9px 12px;
+				}
+				.cardhead h2,
+				h2 {
+					font-size: 19px;
+				}
+				.person b {
+					font-size: 15px;
+				}
+				.status {
+					font-size: 12px;
+				}
+				.chip {
+					font-size: 11px;
+				}
+				.slots {
+					gap: 4px;
+				}
+				.slot {
+					height: 54px;
+				}
+				.slot .orb {
+					width: 26px;
+					height: 26px;
+				}
+				.slot .orb .ico {
+					width: 16px;
+				}
+				.order .chip {
+					padding: 5px 7px;
+				}
+				.order {
+					gap: 5px;
+				}
+				.brand {
+					font-size: 18px;
+				}
+				.tools {
+					gap: 6px;
+				}
+				.foot {
+					font-size: 12px;
+				}
+				.turn .grow {
+					min-width: 148px;
+				}
+				.turn .sub {
+					font-size: 12px;
+				}
+				.person {
+					margin: 0 15px;
+				}
+				.hero:after {
+					background:
+						linear-gradient(90deg, #122945f5, #122945a8 49%, #12294505 95%),
+						linear-gradient(0deg, #122945bb, transparent 55%);
+				}
+			}
+			@media (max-width: 360px) {
+				.mock {
+					display: none;
+				}
+				.tab .ico {
+					display: none;
+				}
+				.meta .ico {
+					display: none;
+				}
+				.hero h1 {
+					font-size: 26px;
+				}
+				.status {
+					gap: 4px;
+				}
+				.cardhead {
+					padding: 12px;
+				}
+				.slot span {
+					font-size: 9px;
+				}
+			}
+			@media (min-width: 741px) and (max-height: 810px) {
+				.top {
+					min-height: 58px;
+				}
+				.hero {
+					margin-top: 17px;
+					min-height: 164px;
+					padding: 24px 32px;
+				}
+				.hero h1 {
+					font-size: 43px;
+					margin: 8px 0 12px;
+				}
+				.hero.compact {
+					min-height: 92px;
+					padding: 15px 26px;
+				}
+				.hero.compact h1 {
+					font-size: 29px;
+					margin: 5px 0 0;
+				}
+				.nav {
+					margin: 3px 0 16px;
+				}
+				.tab {
+					padding: 13px 3px 12px;
+				}
+				.pad {
+					padding: 20px;
+				}
+				.cardhead {
+					min-height: 68px;
+					padding: 15px 21px;
+				}
+				.setup {
+					gap: 15px;
+				}
+				.person {
+					padding: 13px 0;
+				}
+				.foot {
+					margin: 15px 0;
+				}
+				.turn {
+					padding: 12px 19px;
+					margin-bottom: 12px;
+				}
+				.turn h2 {
+					font-size: 21px;
+					margin: 3px 0;
+				}
+				.order {
+					margin-bottom: 12px;
+				}
+				.team {
+					padding: 12px 17px;
+				}
+				.board .cardhead {
+					min-height: 54px;
+					padding: 12px 17px;
+				}
+				.catalog {
+					padding: 12px 17px 9px;
+				}
+				.filters {
+					margin-top: 8px;
+				}
+				.option {
+					padding: 9px 17px;
+				}
+				.options {
+					max-height: 278px;
+				}
+			}
+			.hero h1 {
+				font-weight: 760;
+			}
+			.gym {
+				border-radius: 11px;
+			}
+		</style>
+	</head>
+	<body>
+		<header>
+			<div class="shell top between">
+				<div class="brand">
+					<svg viewBox="0 0 36 38" class="logo" aria-hidden="true">
+						<path fill="#df3935" d="M18 0 35 9v15L18 38 1 24V9z" />
+						<path fill="#ad2928" d="M18 38 1 24V9l17 10z" />
+						<path fill="white" d="M19 5 8 21h8l-1 11 13-18h-9l3-9z" /></svg
+					>PokeDrafter
+				</div>
+				<div class="tools">
+					<span class="mock">Prototype</span>
+					<div id="viewer" class="profile"></div>
+				</div>
+			</div>
+		</header>
+		<main class="shell" id="app"></main>
+		<dialog id="modal" aria-labelledby="dialogTitle"></dialog>
+		<div class="toast" id="toast" role="status"></div>
+		<script>
+			'use strict';
+			const $ = (s) => document.querySelector(s);
+			const esc = (v) =>
+				String(v).replace(
+					/[&<>"']/g,
+					(c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]
+				);
+			const icons = {
+				lock: '<rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 5v2"/>',
+				users:
+					'<circle cx="9" cy="8" r="3.5"/><path d="M2 21v-2a7 5 0 0 1 14 0v2M16 5a3.5 3.5 0 0 1 0 7m2 3q4 1 4 5"/>',
+				snake: '<path d="M3 5h14a3.5 3.5 0 0 1 0 7H7a3.5 3.5 0 1 0 0 7h14m-3-3 3 3-3 3"/>',
+				layers: '<path d="m12 3 10 5-10 5L2 8zM2 12l10 5 10-5M2 16l10 5 10-5"/>',
+				board: '<rect x="3" y="3" width="18" height="18" rx="3"/><path d="M3 10h18M11 10v11"/>',
+				cup: '<path d="M7 3h10v6a5 5 0 0 1-10 0zM7 5H3v2q0 5 5 5m9-7h4v2q0 5-5 5m-4 2v6m-5 1h10"/>',
+				crown: '<path d="m3 6 5 5 4-7 4 7 5-5-2 12H5zM6 21h12"/>',
+				arrow: '<path d="M4 12h16m-6-6 6 6-6 6"/>',
+				down: '<path d="m6 9 6 6 6-6"/>',
+				close: '<path d="m6 6 12 12M6 18 18 6"/>',
+				link: '<path d="m10 14 4-4m-6 1-3 3a4 4 0 1 0 6 6l3-3m-4-10 3-3a4 4 0 1 1 6 6l-3 3"/>',
+				info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.5"/>',
+				shuffle:
+					'<path d="M3 6h2c6 0 8 12 14 12h2m-3-3 3 3-3 3M3 18h2c2 0 3-2 5-4m4-5c2-2 3-3 5-3h2m-3-3 3 3-3 3"/>',
+				reset: '<path d="M3 10a9 9 0 1 1 2 8M3 4v6h6"/>',
+				check: '<path d="m5 12 5 5L20 7"/>',
+				back: '<path d="M20 12H4m6-6-6 6 6 6"/>',
+				next: '<path d="m9 6 6 6-6 6"/>',
+				search: '<circle cx="10" cy="10" r="7"/><path d="m16 16 5 5"/>',
+				plus: '<path d="M12 5v14M5 12h14"/>',
+				fast: '<path d="m3 5 9 7-9 7zm9 0 9 7-9 7z"/>',
+				grass: '<path d="M20 3c-1 4 2 13-6 16S2 16 5 10 14 6 20 3ZM4 21l11-11"/>',
+				fire: '<path d="M12 2c0 7-6 7-6 12a6 6 0 0 0 12 0c0-2 0-4-2-6l-1 4c1-4-1-8-3-10z"/>',
+				water: '<path d="M12 2C9 7 5 11 5 15a7 7 0 0 0 14 0c0-4-4-8-7-13zM9 15q0 3 3 3"/>',
+				electric: '<path d="m14 2-10 12h7l-1 8 10-13h-7z"/>',
+				gem: '<path d="M7 4h10l5 6-10 11L2 10zM2 10h20M8 10l4 11 4-11-4-6z"/>',
+				star: '<path d="m12 2 3 7 7 3-7 3-3 7-3-7-7-3 7-3z"/>',
+				ghost: '<path d="M4 21V11a8 8 0 1 1 16 0v10l-4-3-4 3-4-3zM9 10v2m6-2v2"/>',
+				wing: '<path d="M3 20 18 5M6 17Q2 7 21 3q-1 10-6 11h-3l1 2q-4 3-7 1z"/>',
+				bug: '<rect x="6" y="6" width="12" height="15" rx="6"/><path d="m7 3 2 3m8-3-2 3M6 12h12m-6 0v9M3 9l3 2m12 0 3-2M3 18l3-2m12 0 3 2"/>'
+			};
+			function icon(k) {
+				return `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${icons[k] || icons.star}</svg>`;
+			}
+			const gymBadge = `<svg class="gym" aria-hidden="true" viewBox="0 0 48 48" shape-rendering="crispEdges"><path fill="#fef2d8" d="M0 0h48v48H0z"/><path fill="#9c5926" d="M16 6h16v4h6v6h4v16h-5v5h-5v5H16v-5h-5v-5H6V16h4v-6h6z"/><path fill="#ffca47" d="M16 9h16v4h4v5h3v11h-5v5h-5v4H18v-4h-5v-5H9V18h4v-5h3z"/><path fill="#ed8b27" d="M23 10h6v5h5v5h4v9h-5v5h-5v3h-5z"/><path fill="#fffae4" d="M21 13h6v6h6v5h-6v7h-6v-7h-6v-5h6z"/></svg>`;
+			function avatar(i, size = '') {
+				const [bg, hair, skin, shirt] = [
+					['#fce2d4', '#392d3a', '#f3b084', '#d34236'],
+					['#d1ebfc', '#26314a', '#ac6646', '#3c73ba'],
+					['#d9f2e6', '#643a30', '#ffca99', '#298673'],
+					['#ece0fb', '#4f345a', '#b87850', '#8854bb']
+				][i % 4];
+				const pixels = [
+					'......hhhhhh......',
+					'....hhhhhhhhhh....',
+					'...hhhhhhhhhhhh...',
+					'..hhhhhhhhhhhhhh..',
+					'..hhhhhhssssshhh..',
+					'..hhhssshssssshh..',
+					'..hhsssssssssshh..',
+					'..hhsssssssssshh..',
+					'..ssssksssssksss..',
+					'..ssssksssssksss..',
+					'...ssssssssssss...',
+					'....ssssssssss....',
+					'.....sssddsss.....',
+					'......ssssss......',
+					'....cccissiccc....',
+					'...cccccwwccccc...',
+					'..ccccccwwcccccc..',
+					'.cccccccwwccccccc.'
+				];
+				if (i === 0)
+					pixels.splice(
+						0,
+						6,
+						'.....cccccc.......',
+						'...cccccccccc.....',
+						'..cccccwwccccc....',
+						'..cccccwwcccccc...',
+						'..ccccccccccccccc.',
+						'..hhhhhsssssshhh..'
+					);
+				if (i === 1)
+					pixels.splice(
+						0,
+						6,
+						'....hh..hhhh......',
+						'...hhhhhhhhhhh....',
+						'..hhhhhhhhhhhhh...',
+						'.hhhhhhhhhhhhhhh..',
+						'..hhhsssssshhhhh..',
+						'..hhsssssssssshh..'
+					);
+				if (i === 2)
+					pixels.splice(
+						0,
+						6,
+						'......hhhhhh......',
+						'....hhhhhhhhhh....',
+						'...hhhhhhhhhhhh...',
+						'..hhiihhhhhhiihh..',
+						'..hhiiiiiiiiiihh..',
+						'..hhhsssssssshhh..'
+					);
+				if (i === 3)
+					pixels.splice(
+						0,
+						6,
+						'.......ccc........',
+						'.....ccccccc......',
+						'....cccccccccc....',
+						'...cccccccccccc...',
+						'..iiiiiiiiiiiiii..',
+						'..hhhhsssssshhhh..'
+					);
+				const colors = {
+					h: hair,
+					s: skin,
+					k: '#222942',
+					c: shirt,
+					w: '#fff',
+					i: '#ffe4a4',
+					d: '#a55345'
+				};
+				return `<svg class="avatar ${size}" aria-hidden="true" viewBox="0 0 20 20" shape-rendering="crispEdges"><path fill="${bg}" d="M0 0h20v20H0z"/>${pixels.map((r, y) => [...r].map((k, x) => (colors[k] ? `<rect x="${x + 1}" y="${y + 2}" height="1" width="1" fill="${colors[k]}"/>` : '')).join('')).join('')}</svg>`;
+			}
+			// Original pixel panorama, redrawn to the banner's actual aspect ratio.
+			function panorama() {
+				const c = $('#view');
+				if (!c) return;
+				const h = 88,
+					w = Math.max(140, Math.round((c.clientWidth * h) / c.clientHeight));
+				c.width = w;
+				c.height = h;
+				const g = c.getContext('2d');
+				let seed = 5323;
+				const rand = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296;
+				function box(x, y, a, b, col) {
+					g.fillStyle = col;
+					g.fillRect(Math.round(x), Math.round(y), Math.round(a), Math.round(b));
+				}
+				const x = Math.floor(w * (w < 240 ? 0.818 : 0.786)),
+					y = 56;
+				const grad = g.createLinearGradient(0, 0, 0, 64);
+				['#5caacb', '#8cd4db', '#fcd397', '#ffab71'].forEach((v, i) => grad.addColorStop(i / 3, v));
+				box(0, 0, w, 88, grad);
+				function circle(x, y, r, col) {
+					for (let i = -r; i <= r; i++) {
+						let a = Math.round(Math.sqrt(r * r - i * i));
+						box(x - a, y + i, a * 2, 1, col);
+					}
+				}
+				circle(x - 48, 29, 15, '#fff1b0');
+				circle(x - 48, 29, 12, '#fff8ce');
+				for (let i = 0; i < w / 28; i++) {
+					const a = rand() * w,
+						b = 5 + rand() * 29;
+					for (let j = 0; j < 6; j++)
+						box(a + rand() * 23, b - (j % 3) * 2, 6 + rand() * 20, 2, '#fff4dba1');
+				}
+				for (let i = 0; i < 3; i++) {
+					const col = ['#799bb2', '#537fa0', '#376383'][i],
+						shadow = ['#668aa7', '#467094', '#2a5375'][i];
+					for (let a = 0; a < w; a++) {
+						const t = a + i * 47;
+						const b =
+							42 +
+							i * 10 +
+							Math.sin(t / 10) * 3 +
+							Math.cos(t / 22) * 6 +
+							Math.sin(t / 37) * 6 +
+							rand() * 2;
+						box(a, b, 1, 90, Math.sin(t / 12) < -0.3 ? shadow : col);
+					}
+				}
+				function pine(a, b, s, col, lit) {
+					box(a - 1, b - s, 2, s, col);
+					for (let i = 0; i < s; i++) {
+						const r = Math.floor(i * 0.26 + (i % 6) * 0.45);
+						box(a - r, b - s + i, 2 * r + 1, 1, col);
+						if (lit) box(a - r, b - s + i, Math.max(1, r * 0.5), 1, lit);
+					}
+				}
+				for (let a = 0; a < w; a += 3)
+					pine(a, 71 + rand() * 5, 14 + rand() * 19, '#20536a', '#327881');
+				for (let a = 0; a < w; a++)
+					box(a, 76 - Math.cos((a - x) / 28) * 12 + rand() * 2, 1, 90, '#183b54');
+				for (let i = 0; i < 120; i++)
+					box(
+						x - 50 + rand() * 100,
+						64 + rand() * 24,
+						2 + rand() * 6,
+						2,
+						rand() < 0.5 ? '#295166' : '#112e48'
+					);
+				for (let i = 0; i < 7; i++) {
+					box(x - 8 - i * 2, 63 + i * 4, 16 + i * 4, 4, '#6f6770');
+					box(x - 8 - i * 2, 63 + i * 4, 16 + i * 4, 1, '#ffcea0');
+				}
+				function roof(xx, yy, r) {
+					for (let i = 0; i < 9; i++) {
+						let a = Math.floor(r * (0.24 + i * 0.089));
+						box(xx - a, yy + i, a * 2, 1, '#24354e');
+						box(xx - a, yy + i, a, 1, '#464e68');
+						box(xx - a, yy + i, 2, 1, '#ffb468');
+					}
+					box(xx - r, yy + 8, 2 * r, 2, '#182844');
+					box(xx - r + 2, yy + 10, 2 * r - 4, 2, '#9e3433');
+					box(xx - r, yy + 7, 2, 2, '#182844');
+					box(xx + r - 2, yy + 7, 2, 2, '#182844');
+				}
+				box(x - 31, y + 5, 62, 4, '#152940');
+				box(x - 29, y + 5, 58, 1, '#f9b566');
+				box(x - 24, 40, 48, 21, '#aa403b');
+				box(x - 13, 27, 26, 17, '#ec7046');
+				box(x - 9, 31, 18, 9, '#ffd784');
+				for (let i = -9; i <= 9; i += 6) box(x + i, 31, 2, 9, '#9a3331');
+				box(x - 1, 9, 2, 13, '#2c364a');
+				box(x, 9, 11, 6, '#e74332');
+				box(x + 9, 10, 5, 3, '#f96f39');
+				box(x + 3, 10, 3, 3, '#ffda81');
+				roof(x, 18, 20);
+				roof(x, 34, 30);
+				for (let i = -22; i < 23; i += 11) {
+					box(x + i - 2, 46, 4, 15, '#e75b39');
+					box(x + i - 2, 46, 1, 15, '#ff9556');
+				}
+				for (let i of [-18, -13, 13, 18]) box(x + i - 1, 49, 3, 8, '#ffd98d');
+				box(x - 8, 46, 16, 15, '#222c44');
+				box(x - 5, 48, 10, 13, '#85413a');
+				box(x - 1, 48, 2, 13, '#382c3a');
+				circle(x, 43, 5, '#1b2940');
+				circle(x, 43, 3, '#ffd767');
+				box(x - 1, 42, 2, 3, '#b74631');
+				for (let side of [-1, 1]) {
+					box(x + side * 27, 45, 1, 16, '#292d3c');
+					box(x + side * 27 - 2, 47, 5, 7, '#ffb24e');
+					box(x + side * 27 - 1, 48, 3, 5, '#ffe88e');
+					for (let i = 0; i < 12; i++)
+						pine(
+							x + side * (36 + rand() * 63),
+							70 + rand() * 21,
+							22 + rand() * 35,
+							'#112f49',
+							'#1d5360'
+						);
+				}
+				for (let i = 0; i < 48; i++) {
+					const a = rand() * w;
+					if (Math.abs(a - x) > 49) pine(a, 95, 12 + rand() * 30, '#102942', '#183d51');
+				}
+				for (let i = 0; i < 5; i++) {
+					const a = x - 85 + rand() * 37,
+						b = 11 + rand() * 9;
+					box(a, b, 2, 1, '#2f5470');
+					box(a + 2, b + 1, 1, 1, '#2f5470');
+					box(a + 3, b, 2, 1, '#2f5470');
+				}
+			}
+			const palette = {
+				Grass: ['#197350', '#d8f3e3', 'grass'],
+				Water: ['#2064a7', '#dceeff', 'water'],
+				Fire: ['#bb4222', '#ffe5d9', 'fire'],
+				Electric: ['#916309', '#fff1bc', 'electric'],
+				Flying: ['#476592', '#e5edff', 'wing'],
+				Bug: ['#54721d', '#eaf4ce', 'bug'],
+				Poison: ['#8c4396', '#f2dff7', 'ghost'],
+				Normal: ['#695a4d', '#f1eae4', 'star'],
+				Psychic: ['#ae375e', '#ffe0eb', 'star'],
+				Fighting: ['#ad3c29', '#fee4db', 'electric'],
+				Ground: ['#8b5128', '#fbe9d7', 'layers'],
+				Rock: ['#775729', '#f4eacd', 'gem'],
+				Ghost: ['#62459a', '#eae2ff', 'ghost'],
+				Dragon: ['#414ab3', '#e3e7ff', 'wing'],
+				Fairy: ['#a14385', '#f9e1f1', 'star'],
+				Ice: ['#146d80', '#d6f7fb', 'gem'],
+				Steel: ['#4c6480', '#e1e9f1', 'layers'],
+				Dark: ['#4a495f', '#e7e6f1', 'ghost']
+			};
+			const pool = [
+				['Pikachu', 'Electric'],
+				['Bulbasaur', 'Grass Poison'],
+				['Charmander', 'Fire'],
+				['Squirtle', 'Water'],
+				['Eevee', 'Normal'],
+				['Gengar', 'Ghost Poison'],
+				['Snorlax', 'Normal'],
+				['Psyduck', 'Water'],
+				['Dragonite', 'Dragon Flying'],
+				['Jigglypuff', 'Normal Fairy'],
+				['Arcanine', 'Fire'],
+				['Lapras', 'Water Ice'],
+				['Raichu', 'Electric'],
+				['Pichu', 'Electric'],
+				['Vaporeon', 'Water'],
+				['Jolteon', 'Electric'],
+				['Flareon', 'Fire'],
+				['Abra', 'Psychic'],
+				['Ivysaur', 'Grass Poison'],
+				['Venusaur', 'Grass Poison'],
+				['Charmeleon', 'Fire'],
+				['Charizard', 'Fire Flying'],
+				['Wartortle', 'Water'],
+				['Blastoise', 'Water'],
+				['Caterpie', 'Bug'],
+				['Butterfree', 'Bug Flying'],
+				['Pidgey', 'Normal Flying'],
+				['Rattata', 'Normal'],
+				['Ekans', 'Poison'],
+				['Sandshrew', 'Ground'],
+				['Vulpix', 'Fire'],
+				['Ninetales', 'Fire'],
+				['Zubat', 'Poison Flying'],
+				['Oddish', 'Grass Poison'],
+				['Diglett', 'Ground'],
+				['Meowth', 'Normal'],
+				['Machop', 'Fighting'],
+				['Growlithe', 'Fire'],
+				['Poliwag', 'Water'],
+				['Alakazam', 'Psychic'],
+				['Bellsprout', 'Grass Poison'],
+				['Geodude', 'Rock Ground'],
+				['Ponyta', 'Fire'],
+				['Slowpoke', 'Water Psychic'],
+				['Magnemite', 'Electric Steel'],
+				['Gastly', 'Ghost Poison'],
+				['Onix', 'Rock Ground'],
+				['Cubone', 'Ground'],
+				['Staryu', 'Water'],
+				['Starmie', 'Water Psychic'],
+				['Scyther', 'Bug Flying'],
+				['Magikarp', 'Water'],
+				['Gyarados', 'Water Flying'],
+				['Ditto', 'Normal'],
+				['Aerodactyl', 'Rock Flying'],
+				['Articuno', 'Ice Flying'],
+				['Zapdos', 'Electric Flying'],
+				['Moltres', 'Fire Flying'],
+				['Dratini', 'Dragon'],
+				['Mew', 'Psychic']
+			].map(([name, types], id) => ({ name, types: types.split(' '), id }));
+			function color(t) {
+				return `--t:${palette[t][0]};--bg:${palette[t][1]}`;
+			}
+			function orb(p, big = '') {
+				const t = p.types[0];
+				return `<i class="orb ${big}" style="${color(t)}">${icon(palette[t][2])}</i>`;
+			}
+			function typePills(list) {
+				return `<div class="types">${list.map((t) => `<span class="type" style="${color(t)}">${t}</span>`).join('')}</div>`;
+			}
+			const family = [
+				['Pichu', 'Pikachu', 'Raichu'],
+				['Bulbasaur', 'Ivysaur', 'Venusaur'],
+				['Charmander', 'Charmeleon', 'Charizard'],
+				['Squirtle', 'Wartortle', 'Blastoise'],
+				['Gastly', 'Haunter', 'Gengar'],
+				['Magikarp', 'Gyarados'],
+				['Growlithe', 'Arcanine'],
+				['Vulpix', 'Ninetales'],
+				['Dratini', 'Dragonair', 'Dragonite']
+			];
+			const store = 'series-studio-v1';
+			function initial() {
+				return {
+					name: 'Summit Circuit',
+					people: ['Ada', 'Ben', 'Cam'],
+					gyms: [],
+					next: 'Sunrise Gym',
+					ended: false,
+					rev: 0
+				};
+			}
+			let db = JSON.parse(localStorage.getItem(store) || 'null') || initial();
+			let viewer = Number(sessionStorage.getItem(store) || 0),
+				query = '',
+				filter = 'Available',
+				detail = null;
+			const current = () => db.gyms.at(-1);
+			function schedule(g) {
+				return Array.from({ length: 6 }, (_, i) =>
+					i % 2 ? [...g.order].reverse() : g.order
+				).flat();
+			}
+			const full = (g) => !!g && g.picks.length === g.order.length * 6;
+			const owner = (g) => schedule(g)[g.picks.length];
+			const actualName = (i) => esc(db.people[i]);
+			const who = (i) => actualName(i) + (viewer === i ? ' (you)' : '');
+			const host = () => viewer === 0;
+			const rosterTitle = () =>
+				`<div class="row"><h2>Trainers</h2><span class="count">${db.people.length}</span></div>`;
+			function used() {
+				const map = new Map();
+				for (const [index, g] of db.gyms.entries()) {
+					const turn = schedule(g);
+					g.picks.forEach((v, i) =>
+						map.set(v, { gym: g.name, number: index + 1, person: turn[i] })
+					);
+				}
+				return map;
+			}
+			const completed = () => db.gyms.filter(full);
+			let tab = current() ? (full(current()) ? 'Results' : 'Draft board') : 'Lobby';
+			const dialog = $('#modal');
+			let toastTimer;
+			function toast(text) {
+				clearTimeout(toastTimer);
+				$('#toast').textContent = text;
+				toastTimer = setTimeout(() => ($('#toast').textContent = ''), 3100);
+			}
+			function save() {
+				db.rev++;
+				localStorage.setItem(store, JSON.stringify(db));
+			}
+			function go(to) {
+				tab = to;
+				query = '';
+				filter = 'Available';
+				detail = null;
+				render();
+				window.scrollTo(0, 0);
+			}
+			function show(title, body) {
+				dialog.innerHTML = `<div class="stack"><div class="between"><h2 id="dialogTitle">${title}</h2><button class="close" aria-label="Close" data-do="close">${icon('close')}</button></div>${body}</div>`;
+				if (!dialog.open) dialog.showModal();
+			}
+			function render() {
+				if (!db.people[viewer]) viewer = 0;
+				const g = current(),
+					isLobby = tab === 'Lobby';
+				$('#viewer').innerHTML =
+					`<span class="sub">View as</span>${avatar(viewer, 'mini')}<select id="viewAs" aria-label="Preview as trainer">${db.people.map((n, i) => `<option value="${i}" ${i === viewer ? 'selected' : ''}>${esc(n)}${i === 0 ? ' · Host' : ''}</option>`).join('')}</select>${icon('down')}`;
+				const hero = `<section class="hero ${isLobby ? '' : 'compact'}"><canvas id="view" aria-hidden="true"></canvas><div>
+ <div class="eyebrow">${icon('lock')} Private series</div><h1 class="break">${esc(db.name)}</h1>
+ ${isLobby ? `<div class="meta"><span class="row">${icon('users')}${db.people.length} trainers</span><span class="row">${icon('snake')}Snake draft</span><span class="row">${icon('layers')}6 rounds</span></div>` : ''}</div></section>`;
+				const nav = `<nav class="nav" aria-label="Series">${[
+					['Lobby', 'users'],
+					['Draft board', 'board'],
+					['Results', 'cup']
+				]
+					.map(
+						([t, k]) =>
+							`<button class="tab" data-do="nav" data-value="${t}" ${t === tab ? 'aria-current="page"' : ''}>${icon(k)}${t}${t === 'Results' && completed().length ? `<span class="count">${completed().length}</span>` : ''}</button>`
+					)
+					.join('')}</nav>`;
+				$('#app').innerHTML =
+					hero +
+					nav +
+					(isLobby ? lobby() : tab === 'Draft board' ? board() : results()) +
+					`<footer class="foot between"><div class="row">${icon('info')}<span>Local demo · ${pool.length} sample species · No live data</span></div>
+ <div class="actions">${host() && !db.ended && g && !full(g) && g.picks.length < schedule(g).length - 1 ? `<button class="link" data-do="jump">${icon('fast')}Jump to last pick</button>` : ''}
+ <button class="link" data-do="reset">${icon('reset')}Reset demo</button></div></footer>`;
+				panorama();
+				if ($('#options')) list();
+			}
+			function lobby() {
+				const g = current(),
+					locked = !!g;
+				const invite =
+					host() && !locked
+						? `<button class="btn" data-do="invite">${icon('link')}Invite trainers</button>`
+						: `<span class="chip blue">${icon('lock')}${locked ? 'Roster locked' : 'Invite only'}</span>`;
+				const roster = `<section class="card"><div class="cardhead between">${rosterTitle()}${invite}</div>
+ ${db.people.map((n, i) => `<div class="person">${avatar(i)}<div class="grow row wrap"><b class="trainer-name">${esc(n)}</b>${i === viewer ? '<small>(you)</small>' : ''}${i === 0 ? `<span class="chip">${icon('crown')}Host</span>` : ''}</div><span class="status"><i class="dot"></i>Joined</span></div>`).join('')}
+ <div class="bottom hint">${icon('lock')}<span>${locked ? 'This roster stays together for the entire series.' : 'Only members can see this series. The roster locks when the first gym starts.'}</span></div></section>`;
+				let controls;
+				if (db.ended)
+					controls = `<h2>Series complete</h2><p class="sub">All ${completed().length} gym results are saved in this demo.</p><button class="btn large dark" data-do="nav" data-value="Results">See results ${icon('arrow')}</button>`;
+				else if (g && !full(g))
+					controls = `<div class="row">${gymBadge}<div class="grow"><small>Gym ${db.gyms.length} · In progress</small><h2 class="break">${esc(g.name)}</h2></div></div><p class="sub">Round ${Math.floor(g.picks.length / g.order.length) + 1} of 6 · ${g.picks.length} of ${schedule(g).length} picks made</p><button class="btn large primary" data-do="nav" data-value="Draft board">Return to draft ${icon('arrow')}</button>`;
+				else if (!host())
+					controls = `<div class="row">${gymBadge}<div class="grow"><h2>${g ? 'Between gyms' : 'Waiting to start'}</h2><p class="sub">Ada will start the ${g ? 'next' : 'first'} gym.</p></div></div><div class="rule">${icon('shuffle')}The order is shuffled for each gym. You'll see your spot when the draft starts.</div>`;
+				else controls = setup();
+				return `<div class="grid">${roster}<section class="card pad setup stack">${controls}</section></div>`;
+			}
+			function setup() {
+				const first = !db.gyms.length,
+					free = pool.length - used().size,
+					ready = free >= db.people.length * 6;
+				return `<div class="row">${gymBadge}<div class="grow"><h2>${first ? 'First gym' : 'Next gym'}</h2><p class="sub">${first ? 'Set up your opening draft.' : 'Fresh teams. Previously picked species stay taken.'}</p></div></div>
+ ${
+		ready
+			? `<div><label class="label" for="gymName">Gym name</label><input class="field" id="gymName" maxlength="32" value="${esc(db.next)}" placeholder="Name your gym"></div>
+ <div class="rule">${icon('shuffle')}<div><b>Randomized snake order</b>We’ll shuffle once per gym. Turns advance automatically and reverse each round.</div></div>
+ <button class="btn primary large" data-do="start" ${db.next.trim() ? '' : 'disabled'}>Start draft ${icon('arrow')}</button>`
+			: `<p class="sub">There are ${free} sample species left. Another gym needs ${db.people.length * 6}. Reset the demo to start over.</p>`
+ }
+ ${first ? '' : `<button class="btn" data-do="end">End series</button>`}`;
+			}
+			function teamCard(g) {
+				const turns = schedule(g),
+					done = full(g);
+				return `<section class="card teams"><div class="cardhead between"><h2>${done ? 'Final teams' : 'Teams'}</h2><small>${g.picks.length} / ${turns.length} picks</small></div>
+ ${g.order
+		.map((person) => {
+			const active = !done && owner(g) === person;
+			const slots = g.picks.filter((v, i) => turns[i] === person);
+			return `<div class="team ${active ? 'active' : ''}"><div class="between">${avatar(person, 'mini')}<b class="grow trainer-name">${who(person)}</b>${active ? '<span class="chip red">Picking</span>' : ''}<small>${slots.length}/6</small></div>
+  <div class="slots">${Array.from({ length: 6 }, (_, r) => {
+		const p = pool[slots[r]];
+		return p
+			? `<button class="slot filled" title="${p.name}" aria-label="${p.name}, round ${r + 1}" data-do="inspect" data-value="${p.id}">${orb(p)}<span>${p.name}</span></button>`
+			: `<div class="slot ${active && r === slots.length ? 'next' : ''}">${active && r === slots.length ? icon('plus') : r + 1}</div>`;
+	}).join('')}</div></div>`;
+		})
+		.join('')}</section>`;
+			}
+			function board() {
+				const g = current();
+				if (!g)
+					return empty(
+						'The draw hasn’t happened yet',
+						host()
+							? 'Start the first gym from the lobby to reveal the order.'
+							: 'The board will open when Ada starts the first gym.',
+						'Lobby'
+					);
+				if (full(g))
+					return empty(
+						'This gym is complete',
+						'See the final teams and previous gyms in Results.',
+						'Results'
+					);
+				const turns = schedule(g),
+					i = g.picks.length,
+					player = turns[i],
+					n = g.order.length,
+					r = Math.floor(i / n),
+					next = turns[i + 1];
+				const act = player === viewer,
+					again = player === turns[i - 1];
+				const title = act
+					? again
+						? 'Your pick again'
+						: 'Your pick'
+					: `${actualName(player)} is picking${again ? ' again' : ''}`;
+				const last = i
+					? `Last pick: ${pool[g.picks[i - 1]].name} by ${actualName(turns[i - 1])} · `
+					: '';
+				const note =
+					next === undefined
+						? 'Last pick of this gym'
+						: next === player
+							? `${act ? 'You pick' : actualName(player) + ' picks'} again to start round ${r + 2}`
+							: `Up next: ${who(next)}`;
+				const control = act
+					? '<span class="chip green">Choose a species below</span>'
+					: host()
+						? `<button class="btn" data-do="simulate">${icon('fast')}Simulate ${actualName(player)}’s pick</button>`
+						: '';
+				return `<div class="turn">${avatar(player)}<div class="grow" role="status"><div class="eyebrow break"><i class="dot"></i>Gym ${db.gyms.length} · ${esc(g.name)} · Round ${r + 1}/6</div><h2 class="break">${title}</h2><div class="sub break">${last}${note}</div></div>${control}</div>
+ <div class="order"><span class="bold">Round ${r + 1}</span>${turns
+		.slice(r * n, (r + 1) * n)
+		.map(
+			(i, j) =>
+				`<span class="chip ${i === player ? 'now' : ''}">${r * n + j < g.picks.length ? icon('check') : ''}${actualName(i)}</span>`
+		)
+		.join(
+			icon('arrow')
+		)}<small class="row">${icon('snake')}${r === 5 ? 'Final round' : 'Reverses next round'}</small></div>
+ <div class="grid board">${teamCard(g)}<section class="card catalog-card">
+ <div class="cardhead between"><h2>Pokédex</h2><span class="chip green">${pool.length - used().size} available</span></div>
+ <div class="catalog"><div class="search">${icon('search')}<input id="search" type="search" autocomplete="off" aria-label="Search Pokémon or type" class="field" value="${esc(query)}" placeholder="Search Pokémon or type"></div>
+ <div class="filters">${['Available', 'Taken', 'All'].map((t) => `<button class="filter" data-do="filter" data-value="${t}" aria-pressed="${filter === t}">${t}</button>`).join('')}</div></div>
+ <div class="options" id="options"></div><div class="example">${act ? 'Select a species to review your pick.' : 'Browse while you wait for your turn.'}</div></section></div>`;
+			}
+			function list() {
+				const taken = used();
+				const choices = pool.filter(
+					(p) =>
+						(filter === 'All' || taken.has(p.id) === (filter === 'Taken')) &&
+						[p.name, ...p.types].some((t) => t.toLowerCase().includes(query.trim().toLowerCase()))
+				);
+				$('#options').innerHTML =
+					choices
+						.map((p) => {
+							const hit = taken.get(p.id);
+							return `<button class="option ${hit ? 'taken' : ''}" data-do="inspect" data-value="${p.id}">${orb(p)}<span class="grow">${p.name}<span class="sub">${p.types.join(' · ')}</span></span>${hit ? `<small>Taken · ${actualName(hit.person)}<br>Gym ${hit.number}</small>` : icon('next')}</button>`;
+						})
+						.join('') ||
+					`<div class="empty">${query ? 'No matches in this sample.' : filter === 'Taken' ? 'No picks yet.' : 'No remaining species.'}</div>`;
+				$('#options').scrollTop = 0;
+			}
+			function empty(title, note, dest) {
+				return `<div class="card empty">${gymBadge}<h2>${title}</h2><p class="sub">${note}</p><button class="btn dark" data-do="nav" data-value="${dest}">Go to ${dest.toLowerCase()} ${icon('arrow')}</button></div>`;
+			}
+			function results() {
+				const gyms = completed();
+				if (!gyms.length)
+					return empty(
+						'No completed gyms yet',
+						'Teams will appear here after every trainer has made six picks.',
+						current() ? 'Draft board' : 'Lobby'
+					);
+				const i = detail ?? gyms.length - 1,
+					g = gyms[i];
+				return `<div class="grid">
+ <section class="stack"><div class="between"><div class="grow"><small>Gym ${i + 1} · Complete</small><h2 class="break">${esc(g.name)}</h2></div>${gymBadge}</div>${teamCard(g)}</section>
+ <section class="stack">
+ ${db.ended ? '<div class="card pad"><h2>Series complete</h2><p class="sub">All results are saved for this local demo.</p></div>' : full(current()) && host() ? `<div class="card pad stack">${setup()}</div>` : ''}
+ <div class="card"><div class="cardhead between"><h2>Gym history</h2><span class="count">${gyms.length}</span></div>
+ ${gyms.map((v, j) => `<div class="history between"><div class="grow"><small>Gym ${j + 1} · ${v.picks.length} picks</small><h3 class="break">${esc(v.name)}</h3></div><button class="btn small ${i === j ? 'dark' : ''}" data-do="history" data-value="${j}" ${i === j ? 'disabled' : ''}>${i === j ? 'Viewing' : 'View teams'}</button></div>`).join('')}</div>
+ ${!full(current()) ? '<button class="btn" data-do="nav" data-value="Draft board">Return to live draft</button>' : ''}</section></div>`;
+			}
+			function inspect(id) {
+				const p = pool[id],
+					hit = used().get(id),
+					g = current(),
+					allowed = !hit && !full(g) && owner(g) === viewer;
+				const chain = family.find((f) => f.includes(p.name));
+				show(
+					hit ? 'Series pick' : allowed ? 'Review pick' : 'Species preview',
+					`<div class="row">${orb(p, 'big')}<div><h2>${p.name}</h2>${typePills(p.types)}</div></div>
+ ${chain ? `<div><div class="label">Evolution line</div><div class="sub">${chain.join(' → ')}</div></div>` : ''}
+ <div class="rule">${icon(hit ? 'lock' : 'info')}<span>${hit ? `Picked by ${actualName(hit.person)} in Gym ${hit.number} · ${esc(hit.gym)}. This species is no longer available in this series.` : `${allowed ? 'Your pick will take' : 'A pick takes'} all forms of ${p.name} out of this series. Other species in the evolution line stay eligible.`}</span></div>
+ ${allowed ? `<button class="btn primary large" data-do="pick" data-value="${id}">Draft ${p.name} ${icon('check')}</button>` : `<button class="btn large" data-do="close">Back</button>`}`
+				);
+			}
+			function invite(join = false) {
+				if (db.gyms.length) {
+					toast('The roster is locked.');
+					return;
+				}
+				const url = location.href.split('#')[0] + '#join-summit';
+				show(
+					join ? 'Join Summit Circuit' : 'Invite trainers',
+					`<p class="sub">${join ? 'Choose a mock trainer to join the lobby. No sign-in or real account is used.' : 'This demo link only works in this browser on this device. You can also simulate a trainer joining below.'}</p>
+ ${join ? '' : `<div class="invite"><input class="field" id="inviteLink" readonly value="${esc(url)}" aria-label="Local demo link"><button class="btn" data-do="copy">${icon('link')}Copy</button></div>`}
+ ${
+		db.people.length < 4
+			? `<div><label class="label" for="newName">Trainer name</label><input id="newName" maxlength="16" class="field" value="Drew"></div>
+ <button class="btn primary large" data-do="${join ? 'join' : 'add'}">${join ? 'Join lobby' : 'Simulate join'} ${icon('plus')}</button>`
+			: '<p class="sub">All four sample trainer slots are in use.</p>'
+ }<p class="sub" id="info" role="status"></p>`
+				);
+			}
+			function start() {
+				if (
+					!host() ||
+					db.ended ||
+					(current() && !full(current())) ||
+					!db.next.trim() ||
+					pool.length - used().size < db.people.length * 6
+				)
+					return;
+				const order = db.people.map((_, i) => i);
+				for (let i = order.length - 1; i > 0; i--) {
+					const j = Math.floor(Math.random() * (i + 1));
+					[order[i], order[j]] = [order[j], order[i]];
+				}
+				db.gyms.push({ name: db.next.trim(), order, picks: [] });
+				db.next =
+					['Sunrise Gym', 'Harbor Gym', 'Glacier Gym', 'Canyon Gym'][db.gyms.length] || 'Next Gym';
+				save();
+				go('Draft board');
+				toast('Order shuffled · Gym ' + db.gyms.length + ' started');
+			}
+			function randomPick() {
+				const free = pool.filter((p) => !used().has(p.id));
+				return free[Math.floor(Math.random() * free.length)].id;
+			}
+			function pick(id, simulate = false) {
+				const g = current();
+				if (!g || full(g) || used().has(id) || !pool[id]) return;
+				if (simulate ? !host() || owner(g) === viewer : owner(g) !== viewer) return;
+				const saved = {
+					...db,
+					rev: db.rev + 1,
+					gyms: [...db.gyms.slice(0, -1), { name: g.name, order: g.order, picks: [...g.picks, id] }]
+				};
+				try {
+					localStorage.setItem(store, JSON.stringify(saved));
+				} catch (error) {
+					console.error(error);
+					if (dialog.open) dialog.close();
+					toast('Could not save the pick. The turn has not changed.');
+					return;
+				}
+				db = saved;
+				dialog.close();
+				go(full(current()) ? 'Results' : 'Draft board');
+				if (full(current())) toast('Gym complete · Teams saved');
+			}
+			document.addEventListener('click', async (e) => {
+				const button = e.target.closest('button[data-do]');
+				if (!button) return;
+				const { do: action, value: v } = button.dataset,
+					g = current();
+				switch (action) {
+					case 'nav':
+						go(v);
+						break;
+					case 'start':
+						start();
+						break;
+					case 'close':
+						dialog.close();
+						break;
+					case 'invite':
+						invite();
+						break;
+					case 'copy': {
+						const input = $('#inviteLink');
+						input.select();
+						try {
+							await navigator.clipboard.writeText(input.value);
+							button.textContent = 'Copied';
+							$('#info').textContent = 'Open the link in another tab of this browser.';
+						} catch {
+							$('#info').textContent = 'Use Ctrl+C or ⌘C to copy the selected link.';
+						}
+						break;
+					}
+					case 'join':
+					case 'add': {
+						const text = $('#newName').value.trim();
+						if (!text || db.people.some((x) => x.toLowerCase() === text.toLowerCase())) {
+							$('#info').textContent = 'Enter a different trainer name.';
+							return;
+						}
+						if (db.people.length >= 4 || g) return;
+						db.people.push(text);
+						if (action === 'join') {
+							viewer = db.people.length - 1;
+							sessionStorage.setItem(store, viewer);
+						}
+						dialog.close();
+						save();
+						go('Lobby');
+						toast(`${text} joined the lobby`);
+						break;
+					}
+					case 'simulate':
+						pick(randomPick(), true);
+						break;
+					case 'inspect':
+						inspect(Number(v));
+						break;
+					case 'pick':
+						pick(Number(v));
+						break;
+					case 'filter':
+						filter = v;
+						document
+							.querySelectorAll('.filter')
+							.forEach((b) => b.setAttribute('aria-pressed', b.dataset.value === v));
+						list();
+						break;
+					case 'jump':
+						if (host() && g && !full(g)) {
+							while (g.picks.length < schedule(g).length - 1) g.picks.push(randomPick());
+							save();
+							go('Draft board');
+							toast('Sample picks filled · One pick left');
+						}
+						break;
+					case 'history':
+						detail = Number(v);
+						render();
+						window.scrollTo(0, 0);
+						break;
+					case 'end':
+						if (host() && full(g)) {
+							db.ended = true;
+							save();
+							go('Results');
+						}
+						break;
+					case 'reset':
+						db = initial();
+						viewer = 0;
+						sessionStorage.setItem(store, '0');
+						save();
+						go('Lobby');
+						toast('Demo reset');
+						break;
+				}
+			});
+			document.addEventListener('input', (e) => {
+				if (e.target.id === 'gymName') {
+					db.next = e.target.value;
+					$('[data-do="start"]').disabled = !db.next.trim();
+				}
+				if (e.target.id === 'search') {
+					query = e.target.value;
+					list();
+				}
+			});
+			document.addEventListener('change', (e) => {
+				if (e.target.id === 'viewAs') {
+					viewer = Number(e.target.value);
+					sessionStorage.setItem(store, viewer);
+					render();
+				}
+			});
+			window.addEventListener('storage', (e) => {
+				if (e.key === store && e.newValue) {
+					dialog.close();
+					const previous = current(),
+						count = db.gyms.length;
+					db = JSON.parse(e.newValue);
+					if (!current()) go('Lobby');
+					else if (count !== db.gyms.length) go('Draft board');
+					else if (full(current()) && !full(previous)) go('Results');
+					else render();
+				}
+			});
+			function followInvite() {
+				if (location.hash === '#join-summit') {
+					history.replaceState(null, '', location.pathname);
+					invite(true);
+				}
+			}
+			window.addEventListener('hashchange', followInvite);
+			window.addEventListener('resize', panorama);
+			render();
+			followInvite();
+		</script>
+	</body>
+</html>
