@@ -21,11 +21,10 @@ description: Run PokeDrafter's quality gates — type check, Prettier/ESLint, Vi
    `npx prettier --write <files>` to limit it to the files you changed), then re-run
    `npm run lint`. Fix ESLint errors in code; don't disable rules to silence them.
 
-4. On Linux or macOS, also run `npm run build`. On Windows, `npm run build` finishes the Vite
-   build and then fails with `EPERM` while `@sveltejs/adapter-vercel` creates symlinks. That is a
-   Windows permission issue (fixed by enabling Developer Mode), not a code error: treat the build
-   as passing if the output shows the client and server bundles were built before the adapter
-   step, and say so in your summary.
+4. On Linux or macOS, also run `npm run build`. If a Windows build fails with `EPERM` creating
+   symlinks in `@sveltejs/adapter-vercel`, report that packaging failed even if Vite built both
+   bundles. Recommend enabling Windows Developer Mode or rerunning on Linux. Only report a
+   successful build when the full command exits successfully.
 
 5. If `npm run check` fails on missing or outdated database types, the schema changed without
    regenerating `src/lib/db/types.ts`; see the `add-migration` skill.

@@ -31,7 +31,7 @@ Database changes go through migrations in `supabase/migrations` (see
 ```bash
 npx supabase login       # once, so the CLI can reach the hosted project
 npx supabase link --project-ref fenbegitxegtkfntmodc   # once per clone
-npx supabase db push     # apply new migrations to the linked project
+npx supabase db push --remote --skip-vault   # apply pending migrations to the linked project
 npm run db:pull          # regenerate src/lib/db/types.ts and commit it
 ```
 
@@ -88,9 +88,9 @@ this round can't pick again. Inserts made in the dashboard aren't limited.
 The app deploys to Vercel; set `PUBLIC_SUPABASE_URL` and `PUBLIC_SUPABASE_ANON_KEY` in the
 Vercel project.
 
-On Windows, `npm run build` completes the Vite build but then fails with `EPERM` when
-`adapter-vercel` creates symlinks. Enable Windows Developer Mode (or build on Linux/CI) to get a
-full build; `check`, `lint` and `test` are unaffected.
+On Windows, `npm run build` can fail with `EPERM` when `adapter-vercel` creates symlinks.
+Enable Windows Developer Mode or build on Linux, then rerun the build. This permission issue
+doesn't affect `check`, `lint` or `test`.
 
 ## Copilot and agent tooling
 

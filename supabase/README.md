@@ -12,11 +12,13 @@ timestamp, snake_case name). Never edit a migration that has already been applie
 
 ```bash
 npx supabase migration new add_trade_requests   # creates migrations/<timestamp>_add_trade_requests.sql
-npx supabase db push                            # applies pending migrations to the linked project
+npx supabase db push --remote --skip-vault --dry-run   # preview pending migrations
+npx supabase db push --remote --skip-vault             # apply them to the linked project
 npm run db:pull                                 # regenerates src/lib/db/types.ts
 ```
 
-`db push` changes the live database, so only run it when you mean to. After it succeeds, run
+`db push` defaults to the local database. `--remote` targets the linked project and
+`--skip-vault` leaves Vault secrets unchanged. After applying the hosted migrations, run
 `npm run db:pull`, then `npm run check`, and commit the regenerated `src/lib/db/types.ts` with the
 migration.
 
