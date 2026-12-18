@@ -1,38 +1,98 @@
-# create-svelte
+# PokeDrafter
 
-Everything you need to build a Svelte project, powered by [`create-svelte`](https://github.com/sveltejs/kit/tree/master/packages/create-svelte).
+A Pokémon draft tool. For each gym, trainers take turns picking Pokémon until every team has six;
+a Pokémon can be drafted only once per gym. Picks show up live for everyone in the draft.
 
-## Creating a project
+## Stack
 
-If you're seeing this, you've probably already done this step. Congrats!
+- [SvelteKit 3](https://svelte.dev/docs/kit) with Svelte 5 runes, Vite 8, TypeScript 6
+- Tailwind CSS 4 (`@tailwindcss/vite`) and flowbite-svelte
+- [Supabase](https://supabase.com) for auth, Postgres (with row level security) and realtime
+- [PokeAPI](https://pokeapi.co) via `pokenode-ts`; forms validated with `zod`
+- Vitest, ESLint and Prettier; deployed to Vercel with `@sveltejs/adapter-vercel`
 
-```bash
-# create a new project in the current directory
-npm create svelte@latest
+## Setup
 
-# create a new project in my-app
-npm create svelte@latest my-app
-```
-
-## Developing
-
-Once you've created a project and installed dependencies with `npm install` (or `pnpm install` or `yarn`), start a development server:
+Requires Node.js 22.17 or newer (SvelteKit 3's minimum; CI uses 24) and npm.
 
 ```bash
-npm run dev
-
-# or start the server and open the app in a new browser tab
-npm run dev -- --open
+npm ci
+cp .env.example .env   # then fill in your Supabase project URL and anon (publishable) key
+npm run dev            # http://localhost:5173
 ```
 
-## Building
+`PUBLIC_SUPABASE_URL` and `PUBLIC_SUPABASE_ANON_KEY` are declared in `src/env.ts` and validated
+when Vite starts, so `dev`, `build`, `check` and `test` all need them. Placeholder values are fine
+for `check` and `test`.
 
-To create a production version of your app:
+Database changes go through migrations in `supabase/migrations` (see
+[supabase/README.md](supabase/README.md)):
 
 ```bash
-npm run build
+npx supabase login       # once, so the CLI can reach the hosted project
+npx supabase link --project-ref fenbegitxegtkfntmodc   # once per clone
+npx supabase db push     # apply new migrations to the linked project
+npm run db:pull          # regenerate src/lib/db/types.ts and commit it
 ```
 
-You can preview the production build with `npm run preview`.
+## Scripts
 
-> To deploy your app, you may need to install an [adapter](https://kit.svelte.dev/docs/adapters) for your target environment.
+| Script                | What it does                                                        |
+| --------------------- | ------------------------------------------------------------------- |
+| `npm run dev`         | Start the Vite dev server                                           |
+| `npm run build`       | Production build (Vercel output)                                    |
+| `npm run preview`     | Preview the production build                                        |
+| `npm run check`       | `svelte-kit sync` + `svelte-check` type checking                    |
+| `npm run check:watch` | Type checking in watch mode                                         |
+| `npm run lint`        | `prettier --check` + ESLint                                         |
+| `npm run format`      | Format everything with Prettier                                     |
+| `npm test`            | Run the Vitest suite once                                           |
+| `npm run db:pull`     | Generate `src/lib/db/types.ts` from the hosted schema (needs login) |
+
+Before opening a PR, run `npm run check`, `npm run lint` and `npm test` (CI runs the same).
+
+## Project layout
+
+```text
+src/
+  env.ts               public env var declarations
+  hooks.server.ts      per-request Supabase client, JWT check, data helpers on event.locals
+  lib/                 imported as #lib/... (see package.json "imports")
+    components/        draft, pokemon, trainers and form components
+    db/                generated types.ts, zod schemas, form action helpers
+    server/            server-only helpers (PokeAPI lookups)
+  routes/
+    (app)/             the draft board (form actions + realtime subscriptions)
+    (auth)/auth/       signin, signup, create-profile, signout, email confirm
+supabase/
+  migrations/          SQL migrations (schema + RLS policies)
+```
+
+## Auth and data access
+
+`src/hooks.server.ts` creates a Supabase server client per request and verifies the session JWT
+once with `getClaims()`. All tables have row level security: signed-in users can read everything,
+and trainers can only create their own profile and team. A pick is accepted only for the trainer's
+own team, on their turn in the active draft's gym, while the team has fewer than six Pokémon; RLS
+enforces this and the draft action re-checks it, re-fetching Pokémon data from PokeAPI rather than
+trusting the client. Drafts and gyms
+(which draft is active, whose turn it is, which gym) are managed by an admin in the Supabase
+dashboard, including advancing turns.
+
+## Deployment
+
+The app deploys to Vercel; set `PUBLIC_SUPABASE_URL` and `PUBLIC_SUPABASE_ANON_KEY` in the
+Vercel project.
+
+On Windows, `npm run build` completes the Vite build but then fails with `EPERM` when
+`adapter-vercel` creates symlinks. Enable Windows Developer Mode (or build on Linux/CI) to get a
+full build; `check`, `lint` and `test` are unaffected.
+
+## Copilot and agent tooling
+
+`.github/copilot-instructions.md`, `.github/instructions/` and the skills in `.github/skills/`
+(`add-migration`, `verify`) guide Copilot. `.github/mcp.json` (Copilot CLI/app) and
+`.vscode/mcp.json` (VS Code) add the Svelte MCP server and a read-only Supabase MCP server for
+this project (sign in with OAuth on first use). `.github/github-app.yml` defines Setup/Run/Verify
+scripts for the GitHub Copilot app; Setup runs `npm install` and `scripts/copy-env.mjs`, which
+copies the root checkout's `.env` into new worktrees.

@@ -1,0 +1,13 @@
+scripts:
+  # npm install rather than npm ci, so a session sharing this checkout doesn't wipe node_modules
+  # under a running dev server. New worktrees get the root checkout's .env when they lack one.
+  - name: Setup
+    command: npm install --no-audit --no-fund && node scripts/copy-env.mjs
+    triggers:
+      - session.create
+  - name: Run
+    command: npm run dev
+  - name: Verify
+    command: npm run check && npm run lint && npm test
+
+server_ready_pattern: '(?i)Local:\s+(https?://\S+)'

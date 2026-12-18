@@ -1,7 +1,34 @@
 # Supabase
 
-This directory holds the local configuration for your Supabase project, along with the migrations, functions, and seed data you add over time. Commit it to version control, but leave out local CLI state such as `.temp/` and any file with secrets, like `functions/.env`.
+Schema, row level security (RLS) policies and the CLI config for the hosted PokeDrafter project.
+The Supabase CLI is a dev dependency, so run it with `npx supabase`. Log in once with
+`npx supabase login`, then link each clone with
+`npx supabase link --project-ref fenbegitxegtkfntmodc` so `db push` knows which project to target.
 
-Run `supabase --help` to see what the CLI can do, or read the [local development guide](https://supabase.com/docs/guides/local-development).
+## Migrations
 
-[Supabase](https://supabase.com) is an open source Postgres development platform.
+Every schema change is a new file in `migrations/`, named `YYYYMMDDHHMMSS_short_name.sql` (UTC
+timestamp, snake_case name). Never edit a migration that has already been applied; add a new one.
+
+```bash
+npx supabase migration new add_trade_requests   # creates migrations/<timestamp>_add_trade_requests.sql
+npx supabase db push                            # applies pending migrations to the linked project
+npm run db:pull                                 # regenerates src/lib/db/types.ts
+```
+
+`db push` changes the live database, so only run it when you mean to. After it succeeds, run
+`npm run db:pull`, then `npm run check`, and commit the regenerated `src/lib/db/types.ts` with the
+migration.
+
+## RLS expectations
+
+- Every new table runs `alter table ... enable row level security` and gets explicit policies for
+  each operation the app needs, scoped to the `authenticated` role.
+- Use `(select auth.uid())` in policies and tie writes back to the caller through
+  `trainers.auth_id`.
+- Signed-in users can read draft data; trainers only write their own profile, team and picks.
+- `drafts` and `gyms` have no write policies: an admin manages them (and advances turns) in the
+  Supabase dashboard with the service role.
+- Tables the draft board listens to must be added to the `supabase_realtime` publication.
+
+`.temp/` is local CLI state and is not committed.

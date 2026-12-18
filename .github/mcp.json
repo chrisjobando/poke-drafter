@@ -1,0 +1,14 @@
+{
+	"mcpServers": {
+		"svelte": {
+			"type": "http",
+			"url": "https://mcp.svelte.dev/mcp",
+			"tools": ["*"]
+		},
+		"supabase": {
+			"type": "http",
+			"url": "https://mcp.supabase.com/mcp?project_ref=fenbegitxegtkfntmodc&read_only=true&features=database,docs",
+			"tools": ["*"]
+		}
+	}
+}
