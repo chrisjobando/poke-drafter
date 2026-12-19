@@ -2,8 +2,15 @@
 	import { refreshAll } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { TEAM_SIZE } from '#lib/constants.ts';
-	import { DraftDisplay, PokedexDisplay } from '#lib/components/draft/index.ts';
+	import {
+		DraftDisplay,
+		PickCapture,
+		PokedexDisplay,
+		type Capture
+	} from '#lib/components/draft/index.ts';
 	import type { IDraft, IOtherTrainer, IPokemon } from '#lib/db/schema/DatabaseTypes.ts';
+	import { toPokeApiSlug } from '#lib/utils.ts';
+	import { gymPicks } from './drafted.ts';
 	import type { ActionData, PageData } from './$types';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
@@ -12,6 +19,11 @@
 	let draftData = $derived<IDraft | undefined>(data.draftData);
 	let trainerPokemonData = $derived<IPokemon[]>(data.trainerPokemonData ?? []);
 	let otherTrainerData = $derived<IOtherTrainer[]>(data.otherTrainerData ?? []);
+	const drafted = $derived(
+		gymPicks(data.trainerData.display_name, trainerPokemonData, otherTrainerData)
+	);
+	let capture = $state<Capture>();
+	const arriving = $derived(capture && drafted.get(toPokeApiSlug(capture.name)));
 
 	const supabase = $derived(data.supabase);
 	const teamFull = $derived(trainerPokemonData.length >= TEAM_SIZE);
@@ -49,32 +61,43 @@
 				}
 
 				// A draft started or ended, or the gym changed: reload teams for the new board
+				capture = undefined;
 				refreshAll();
 			})
 			.on(
 				'postgres_changes',
 				{ event: 'INSERT', schema: 'public', table: 'pokemon' },
-				(payload) => {
+				async (payload) => {
 					const newPokemon = payload.new as IPokemon;
 
 					// Picks from other gyms don't belong on this board
-					if (newPokemon.gym_id !== draftData?.active_gym) return;
+					if (newPokemon.gym_id !== draftData?.active_gym || !newPokemon.team_id) return;
 
 					if (newPokemon.team_id === data.teamId) {
 						// A refresh after submitting can beat the realtime notification.
 						if (trainerPokemonData.some((p) => p.id === newPokemon.id)) return;
 						trainerPokemonData = [...trainerPokemonData, newPokemon];
-					} else if (otherTrainerData.some((t) => t.trainerTeamId === newPokemon.team_id)) {
-						// Update the other team that drafted it
+						return;
+					}
+
+					let owner = otherTrainerData.find((t) => t.trainerTeamId === newPokemon.team_id);
+					if (owner) {
+						if (owner.teamPokemonData.some((p) => p.id === newPokemon.id)) return;
 						otherTrainerData = otherTrainerData.map((trainer) =>
-							trainer.trainerTeamId === newPokemon.team_id &&
-							!trainer.teamPokemonData.some((p) => p.id === newPokemon.id)
+							trainer === owner
 								? { ...trainer, teamPokemonData: [...trainer.teamPokemonData, newPokemon] }
 								: trainer
 						);
 					} else {
 						// A trainer whose team didn't exist yet when this page loaded
-						refreshAll();
+						await refreshAll();
+						if (newPokemon.gym_id !== draftData?.active_gym) return;
+						owner = otherTrainerData.find((t) =>
+							t.teamPokemonData.some((p) => p.id === newPokemon.id)
+						);
+					}
+					if (owner && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+						capture = { name: newPokemon.name, trainer: owner.trainerData.display_name };
 					}
 				}
 			)
@@ -96,7 +119,7 @@
 </nav>
 
 {#if draftData}
-	<div class="grid gap-6">
+	<div class="relative grid gap-6">
 		<div
 			class="board-banner grid justify-items-start gap-2 rounded-2xl border border-line p-5 sm:p-7"
 		>
@@ -120,6 +143,9 @@
 		{#key draftData.active_gym}
 			<PokedexDisplay
 				active={userActive}
+				{drafted}
+				onpick={(pick) => (capture = pick)}
+				holdOpen={arriving?.mine}
 				preview={form?.success && 'selectedPokemon' in form ? form.selectedPokemon : undefined}
 				message={form && !form.success ? form.message : undefined}
 			/>
@@ -132,6 +158,11 @@
 			{userActive}
 			{teamFull}
 		/>
+		{#if capture && arriving}
+			{#key capture.name}
+				<PickCapture {capture} onfinish={() => (capture = undefined)} />
+			{/key}
+		{/if}
 	</div>
 {:else}
 	<section class="ob-surface auth-panel m-auto">

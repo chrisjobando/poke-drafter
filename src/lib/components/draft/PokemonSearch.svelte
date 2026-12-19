@@ -4,6 +4,7 @@
 	import type { DraftPick, IPokemonSelection } from '../store/pokemonSelectionStore.svelte.ts';
 	import PickIndicator from '../pokemon/PickIndicator.svelte';
 	import pokemonNames from '#lib/names.json';
+	import { toPokeApiSlug } from '#lib/utils.ts';
 
 	interface Props {
 		selection: IPokemonSelection;
@@ -68,7 +69,8 @@
 		use:enhance={submit}
 	>
 		{#each visible as name, index (name)}
-			{@const pick = drafted?.get(name)}
+			{@const slug = toPokeApiSlug(name)}
+			{@const pick = drafted?.get(name) ?? drafted?.get(slug)}
 			<button
 				class:taken={!!pick}
 				class:mine={pick?.mine}
@@ -76,7 +78,8 @@
 				name="pokemon_name"
 				value={name}
 				{disabled}
-				aria-pressed={selection.selectedPokemon?.name.toLowerCase() === name.toLowerCase()}
+				aria-pressed={!!selection.selectedPokemon &&
+					toPokeApiSlug(selection.selectedPokemon.name) === slug}
 			>
 				{#if pick}
 					<PickIndicator {pick} />

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ChainLink } from 'pokenode-ts';
-import { evolutionFamily, toPokeApiSlug } from './pokeapi.ts';
+import { toPokeApiSlug } from '#lib/utils.ts';
+import { evolutionFamily } from './pokeapi.ts';
 
 describe('toPokeApiSlug', () => {
 	it.each([

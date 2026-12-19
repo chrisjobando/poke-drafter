@@ -1,9 +1,11 @@
 <script module lang="ts">
-	export type Capture = { name: string; portrait: DOMRect } | { name: string; trainer: string };
+	export type PlayerCapture = { name: string; portrait: DOMRect };
+	export type Capture = PlayerCapture | { name: string; trainer: string };
 </script>
 
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { capitalizeFirstLetter } from '#lib/utils.ts';
 
 	interface Props {
 		capture: Capture;
@@ -218,12 +220,14 @@
 >
 	{#if 'portrait' in capture}
 		<div class="display">
-			<div class="mark">{capture.name[0]}</div>
+			<div class="mark">{capture.name[0].toUpperCase()}</div>
 		</div>
 	{:else}
 		<div class="summary">
-			<span>{capture.name[0]}</span>
-			<div>{capture.trainer} picked <strong>{capture.name}</strong></div>
+			<span>{capture.name[0].toUpperCase()}</span>
+			<div class="min-w-0 wrap-anywhere">
+				{capture.trainer} picked <strong>{capitalizeFirstLetter(capture.name)}</strong>
+			</div>
 		</div>
 	{/if}
 	<svg class="capsule" bind:this={capsule} viewBox="0 0 64 64" width="64" height="64">

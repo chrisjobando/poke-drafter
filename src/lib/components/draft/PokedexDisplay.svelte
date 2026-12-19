@@ -9,6 +9,7 @@
 	import PickIndicator from '../pokemon/PickIndicator.svelte';
 	import PokemonInformationDisplay from '../pokemon/PokemonInformationDisplay.svelte';
 	import PokemonSearch from './PokemonSearch.svelte';
+	import type { PlayerCapture } from './PickCapture.svelte';
 	import './pokedex.css';
 
 	interface Props {
@@ -18,7 +19,7 @@
 		message?: string;
 		names?: string[];
 		drafted?: ReadonlyMap<string, DraftPick>;
-		onpick?: (name: string) => void;
+		onpick?: (capture: PlayerCapture) => void;
 		holdOpen?: boolean;
 	}
 	const {
@@ -94,16 +95,22 @@
 			};
 		};
 
-	const submitDraft: SubmitFunction<undefined, { message: string }> = ({ cancel }) => {
+	const submitDraft: SubmitFunction<undefined, { message: string }> = ({ cancel, formElement }) => {
 		const pokemon = selection.selectedPokemon;
 		if (drafting || lookup || !active || !pokemon || drafted?.has(pokemon.name)) return cancel();
+		// A Realtime insert can clear the preview before the form response arrives.
+		const portrait = formElement
+			.closest('.ob-stack')
+			?.querySelector('.dex-portrait')
+			?.getBoundingClientRect();
 		drafting = true;
 		errorMessage = undefined;
 		return async ({ result }) => {
 			try {
 				if (result.type === 'success') {
-					// The preview is still measurable before the new turn replaces it.
-					onpick?.(pokemon.name);
+					if (portrait && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+						onpick?.({ name: pokemon.name, portrait });
+					}
 					await refreshAll();
 					drawer = false;
 					selection.pokemonName = '';
@@ -162,7 +169,7 @@
 <section
 	aria-label="Pokédex"
 	class="dex"
-	class:closed={!active && !holdOpen}
+	class:closed={!active && !holdOpen && !drafting}
 	bind:clientWidth={null, resize}
 >
 	<div class="dex-stage" inert={!active}>

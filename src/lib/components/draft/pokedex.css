@@ -313,8 +313,49 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
+	.dex-entry {
+		position: relative;
+		overflow: clip;
+		overflow-clip-margin: 3px;
+	}
+	.dex-entry::after {
+		content: '';
+		position: absolute;
+		inset: 0;
+		pointer-events: none;
+		background: linear-gradient(transparent 77%, #49dfed38 98%, #48d9de 99%, #defeff);
+		animation: dex-scan 420ms ease-out both;
+	}
+	.dex-portrait > span {
+		animation: dex-resolve 340ms var(--ob-ease);
+	}
 	.closed :is(.dex-controls, .dex-panel) {
 		transition: visibility 0s 320ms;
+	}
+
+	@keyframes dex-scan {
+		from {
+			transform: translateY(-100%);
+		}
+		80% {
+			opacity: 1;
+		}
+		to {
+			transform: translateY(0);
+			opacity: 0;
+		}
+	}
+	@keyframes dex-resolve {
+		from {
+			opacity: 0.3;
+			transform: scale(0.65);
+		}
+		65% {
+			transform: scale(1.1);
+		}
+		to {
+			transform: scale(1);
+		}
 	}
 	.dex-stage {
 		transition: height var(--ob-drawer) var(--ob-ease);
@@ -427,6 +468,7 @@
 	display: flex;
 	align-items: center;
 	justify-content: center;
+	overflow-wrap: anywhere;
 	gap: 8px;
 	width: 100%;
 	min-height: 44px;

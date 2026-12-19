@@ -31,6 +31,8 @@
 <span class:sr-only={!full}>
 	{pick.mine ? 'On your team' : `Already drafted by ${pick.trainer}`}
 	{#if full}
-		<small class="block font-normal">Round {pick.round} · Pick {pick.pick}</small>
+		<small class="block font-normal">
+			{pick.round === undefined ? `Pick ${pick.pick}` : `Round ${pick.round} · Pick ${pick.pick}`}
+		</small>
 	{/if}
 </span>

@@ -2,11 +2,15 @@
 	import { enhance, type SubmitFunction } from '$app/forms';
 	import { Button, Notice, Select, Switch } from '@chrisjobando/obando-ui/svelte';
 	import { AppShell } from '#lib/components/index.ts';
-	import { DraftDisplay, PokedexDisplay } from '#lib/components/draft/index.ts';
+	import {
+		DraftDisplay,
+		PickCapture,
+		PokedexDisplay,
+		type Capture
+	} from '#lib/components/draft/index.ts';
 	import { TEAM_SIZE } from '#lib/constants.ts';
 	import type { IPokemonDetails } from '#lib/db/schema/DatabaseTypes.ts';
 	import { board, names, phases, player, totalPicks, type DemoDraft } from '../../draft.ts';
-	import PickCapture, { type Capture } from './PickCapture.svelte';
 
 	interface Props {
 		data: { draft: DemoDraft; warning?: string };
@@ -27,15 +31,8 @@
 	let phaseForm: HTMLFormElement;
 	let phase = $state('');
 	let scenario = $state(0);
-	let boardElement: HTMLDivElement;
 	let capture = $state<Capture>();
 	const arriving = $derived(capture && game?.lastPick === capture.name);
-
-	function capturePick(name: string) {
-		if (!game || pending || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-		const portrait = boardElement.querySelector('.dex-portrait');
-		if (portrait) capture = { name, portrait: portrait.getBoundingClientRect() };
-	}
 
 	const simulate: SubmitFunction = ({ cancel, formElement }) => {
 		if (pending) return cancel();
@@ -84,7 +81,7 @@
 </svelte:head>
 
 <AppShell>
-	<div class="practice-board relative grid gap-5" bind:this={boardElement}>
+	<div class="relative grid gap-5">
 		<section class="ob-surface flex flex-wrap items-end gap-x-4 gap-y-2" aria-label="Demo controls">
 			<div class="mr-auto">
 				<h2 class="text-lg">Local demo</h2>
@@ -152,7 +149,9 @@
 			</div>
 			<PokedexDisplay
 				active={myTurn}
-				onpick={capturePick}
+				onpick={(pick) => {
+					if (!pending) capture = pick;
+				}}
 				holdOpen={arriving && capture && 'portrait' in capture}
 				resetKey={`${scenario}:${draft.picks.length}`}
 				{names}
@@ -194,48 +193,3 @@
 		{/if}
 	</div>
 </AppShell>
-
-<style>
-	@media (prefers-reduced-motion: no-preference) {
-		.practice-board :global(.dex-entry) {
-			position: relative;
-			overflow: clip;
-			overflow-clip-margin: 3px;
-		}
-		.practice-board :global(.dex-entry)::after {
-			content: '';
-			position: absolute;
-			inset: 0;
-			pointer-events: none;
-			background: linear-gradient(transparent 77%, #49dfed38 98%, #48d9de 99%, #defeff);
-			animation: scan 420ms ease-out both;
-		}
-		.practice-board :global(.dex-portrait > *) {
-			animation: resolve-portrait 340ms var(--ob-ease);
-		}
-	}
-	@keyframes scan {
-		from {
-			transform: translateY(-100%);
-		}
-		80% {
-			opacity: 1;
-		}
-		to {
-			transform: translateY(0);
-			opacity: 0;
-		}
-	}
-	@keyframes resolve-portrait {
-		from {
-			opacity: 0.3;
-			transform: scale(0.65);
-		}
-		65% {
-			transform: scale(1.1);
-		}
-		to {
-			transform: scale(1);
-		}
-	}
-</style>

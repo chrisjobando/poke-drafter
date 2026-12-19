@@ -3,7 +3,7 @@ import type { IPokemonDetails } from '#lib/db/schema/DatabaseTypes.ts';
 export interface DraftPick {
 	trainer: string;
 	mine: boolean;
-	round: number;
+	round?: number;
 	pick: number;
 }
 

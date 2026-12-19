@@ -2,24 +2,11 @@ import { MainClient } from 'pokenode-ts';
 import type { ChainLink } from 'pokenode-ts';
 
 import { getWeaknesses } from '#lib/typeChart.ts';
-import { capitalizeFirstLetter } from '#lib/utils.ts';
+import { capitalizeFirstLetter, toPokeApiSlug } from '#lib/utils.ts';
 import type { EvolutionStage, IPokemonDetails } from '#lib/db/schema/DatabaseTypes.ts';
 
 // Module scope so warm server instances reuse pokenode-ts's response cache
 const api = new MainClient();
-
-/** Converts a display name ("Mr. Mime", "Nidoran♀", "Flabébé") to a PokeAPI species slug */
-export function toPokeApiSlug(name: string) {
-	return name
-		.normalize('NFD')
-		.replace(/[\u0300-\u036f]/g, '')
-		.toLowerCase()
-		.replace(/♀/g, '-f')
-		.replace(/♂/g, '-m')
-		.replace(/['.:]/g, '')
-		.trim()
-		.replace(/\s+/g, '-');
-}
 
 export function evolutionFamily(chain: ChainLink): EvolutionStage {
 	return { name: chain.species.name, next: chain.evolves_to.map(evolutionFamily) };

@@ -41,6 +41,11 @@ lookups. It uses 33 local species with initials instead of remote sprites.
 
 ### Connected app
 
+The standalone board uses the same preview scan and player and opponent pick animations as the
+demo. Availability follows the active gym, including new picks received through Realtime. Taken
+species can still be previewed. The status shows the trainer and chronological pick number;
+standalone picks don't store the round they were made in. An admin still advances the turn.
+
 ```bash
 npm ci
 cp .env.example .env   # then fill in your Supabase project URL and anon (publishable) key
