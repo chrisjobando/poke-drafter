@@ -1,55 +1,52 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
-	// Components
-	import { EmailInput, FormMessage, PasswordInput } from '#lib/components/forms/index.ts';
-	import { Button, Heading } from 'flowbite-svelte';
+	import { Button, TextField } from '@chrisjobando/obando-ui/svelte';
+	import { FormMessage } from '#lib/components/forms/index.ts';
 
-	// Form Data
 	const { form } = $props();
-
-	const formErrors = $derived(form && 'errors' in form ? form.errors : undefined);
+	const errors = $derived(form && !form.success ? form.errors : undefined);
 </script>
 
 <svelte:head>
-	<title>Sign Up</title>
+	<title>Create account | PokeDrafter</title>
 	<meta name="description" content="Sign up for PokeDrafter" />
 </svelte:head>
 
-<form class="flex flex-col space-y-6" method="post">
-	<Heading class="text-gray-900 dark:text-white" tag="h3">Sign up</Heading>
-
+<form class="auth-form" method="post">
+	<h1>Create account</h1>
 	<FormMessage {form} />
-
-	<div class="mb-6">
-		<EmailInput emailError={formErrors?.email} value={form?.email} />
-	</div>
-
-	<div class="mb-6">
-		<PasswordInput
-			id="password"
-			label="Password"
-			name="password"
-			passwordError={formErrors?.password}
-		/>
-	</div>
-
-	<div class="mb-6">
-		<PasswordInput
-			id="confirm_password"
-			label="Confirm Password"
-			name="confirm_password"
-			passwordError={formErrors?.confirm_password}
-		/>
-	</div>
-
-	<Button class="mb-6 w-full" type="submit">Submit</Button>
-
-	<div class="text-sm font-medium text-gray-500 dark:text-gray-300">
-		Have an account? <a
-			href={resolve('auth/signin')}
-			class="text-primary-700 hover:underline dark:text-primary-500"
-		>
-			Sign in
-		</a>
-	</div>
+	<TextField
+		label="Email address"
+		id="email"
+		type="email"
+		name="email"
+		autocomplete="email"
+		placeholder="trainer@example.com"
+		required
+		value={form?.email}
+		error={errors?.email}
+	/>
+	<TextField
+		label="Password"
+		id="password"
+		type="password"
+		name="password"
+		autocomplete="new-password"
+		required
+		hint="Use at least 6 characters."
+		error={errors?.password}
+	/>
+	<TextField
+		label="Confirm password"
+		id="confirm_password"
+		type="password"
+		name="confirm_password"
+		autocomplete="new-password"
+		required
+		error={errors?.confirm_password}
+	/>
+	<Button type="submit">Create account</Button>
+	<p class="text-center text-sm">
+		Already registered? <a href={resolve('auth/signin')}>Sign in</a>
+	</p>
 </form>

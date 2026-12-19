@@ -11,7 +11,8 @@ applyTo: '**/*.svelte,**/*.svelte.ts'
   `{@render children?.()}`.
 - Shared reactive state lives in `*.svelte.ts` modules as factories that return an object with
   getters/setters over `$state` (see `src/lib/components/store/pokemonSelectionStore.svelte.ts`).
-- Use flowbite-svelte components and Tailwind utility classes; avoid `<style>` blocks.
+- Use `@chrisjobando/obando-ui/svelte` components and the shared `--ob-*` theme roles.
+  Use Tailwind utilities for layout; keep product artwork and draft rules local.
 - Re-export new components from their folder's `index.ts`; pages import them from
   `#lib/components/<folder>/index.ts`.
 - Build internal links with `resolve()` from `$app/paths`.

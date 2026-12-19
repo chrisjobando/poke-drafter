@@ -7,7 +7,14 @@ import ts from 'typescript-eslint';
 
 export default defineConfig(
 	{
-		ignores: ['build/', '.svelte-kit/', '.vercel/', 'package/', 'src/lib/db/types.ts']
+		ignores: [
+			'build/',
+			'.svelte-kit/',
+			'.svelte-kit-demo/',
+			'.vercel/',
+			'package/',
+			'src/lib/db/types.ts'
+		]
 	},
 	js.configs.recommended,
 	ts.configs.recommended,

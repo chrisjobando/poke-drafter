@@ -1,14 +1,24 @@
 <script lang="ts">
-	import { Avatar } from 'flowbite-svelte';
-	// Interfaces
 	import type { IPokemon } from '#lib/db/schema/DatabaseTypes.ts';
 
 	interface IPokemonPreviewProps {
-		pokemon?: Pick<IPokemon, 'avatar_url' | 'name'>;
-		size?: 'sm' | 'lg' | 'xl';
+		pokemon: Pick<IPokemon, 'avatar_url' | 'name'>;
+		large?: boolean;
 	}
 
-	const { size = 'sm', pokemon }: IPokemonPreviewProps = $props();
+	const { large = false, pokemon }: IPokemonPreviewProps = $props();
+	let failedUrl = $state<string | null>();
 </script>
 
-<Avatar alt={pokemon?.name ?? 'Empty Slot'} src={pokemon?.avatar_url ?? undefined} {size} />
+{#if pokemon.avatar_url && failedUrl !== pokemon.avatar_url}
+	<img
+		class={['object-contain [image-rendering:pixelated]', large ? 'size-36' : 'size-12']}
+		src={pokemon.avatar_url}
+		alt=""
+		onerror={() => (failedUrl = pokemon.avatar_url)}
+	/>
+{:else}
+	<span class="font-heading text-2xl font-bold text-focus uppercase" aria-hidden="true">
+		{pokemon.name[0]}
+	</span>
+{/if}

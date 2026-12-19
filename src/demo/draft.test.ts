@@ -1,0 +1,68 @@
+import { describe, expect, it } from 'vitest';
+import {
+	board,
+	draftSchema,
+	pick,
+	PickError,
+	player,
+	preset,
+	preview,
+	startDraft
+} from './draft.ts';
+
+describe('practice gym', () => {
+	it('keeps the same trainer for separate picks across a snake reversal', () => {
+		const draft = preset('reverse')!;
+		expect(board(draft)).toMatchObject({ round: 1, current: player, next: player });
+		const second = pick(draft, 'Pikachu');
+		expect(board(second)).toMatchObject({ round: 2, current: player });
+		expect(() => pick(second, 'Pikachu')).toThrow(PickError);
+		expect(() => pick(second)).toThrow(PickError);
+		expect(board(pick(second, 'Bulbasaur')).current).toBe('Ben');
+	});
+
+	it('steps only opponents and stops at the player, without consuming rejected turns', () => {
+		const draft = preset('wait')!;
+		expect(() => pick(draft, 'Pikachu')).toThrow(PickError);
+		const next = pick(draft);
+		expect(next.picks).toHaveLength(2);
+		const after = pick(pick(pick(next)));
+		expect(board(after).current).toBe(player);
+		expect(() => pick(after)).toThrow(PickError);
+		expect(draft.picks).toHaveLength(1);
+	});
+
+	it('distinguishes a full player team from the last turn and completed results', () => {
+		const full = board(preset('full')!);
+		expect(full.mine).toHaveLength(6);
+		expect(full.current).toBe('Ben');
+		const last = preset('last')!;
+		expect(board(last)).toMatchObject({ round: 6, current: player, next: null });
+		const finished = pick(last, 'Pikachu');
+		expect(board(finished).current).toBeNull();
+		expect(() => pick(finished)).toThrow(PickError);
+		expect(() => pick(preset('idle'))).toThrow(PickError);
+	});
+
+	it('plays a shuffled gym to completion with six unique picks per trainer', () => {
+		let draft = draftSchema.parse(startDraft())!;
+		for (let i = 0; i < 18; i++) {
+			const { current, available } = board(draft);
+			draft = pick(draft, current === player ? available[0] : undefined);
+		}
+		const result = board(draft);
+		expect(result.mine).toHaveLength(6);
+		expect(result.others.map((trainer) => trainer.teamPokemonData.length)).toEqual([6, 6]);
+		expect(new Set(draft.picks).size).toBe(18);
+		expect(result.current).toBeNull();
+	});
+
+	it('previews only local species and computes dual-type weaknesses without sprites', () => {
+		expect(preview('  charizard ')).toMatchObject({
+			type: ['Fire', 'Flying'],
+			weakness: ['Water', 'Electric', 'Rock'],
+			avatar_url: null
+		});
+		expect(preview('not in the demo')).toBeUndefined();
+	});
+});

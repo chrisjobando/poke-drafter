@@ -1,99 +1,75 @@
 <script lang="ts">
-	import { enhance } from '$app/forms';
-	// Components
-	import { Listgroup, ListgroupItem, Search } from 'flowbite-svelte';
-	// Interfaces
+	import { Button, SelectableRow, TextField } from '@chrisjobando/obando-ui/svelte';
+	import { enhance, type SubmitFunction } from '$app/forms';
+	import { tick } from 'svelte';
+	import type { IPokemonDetails } from '#lib/db/schema/DatabaseTypes.ts';
 	import type { IPokemonSelection } from '../store/pokemonSelectionStore.svelte';
-	// Data
 	import pokemonNames from '#lib/names.json';
 
-	interface IPokemonSearchProps {
-		pokemonSelection: Pick<IPokemonSelection, 'pokemonName'>;
+	interface Props {
+		selection: IPokemonSelection;
+		names?: string[];
+		submit: SubmitFunction<{ selectedPokemon: IPokemonDetails }, { message: string }>;
+		onclear: () => void;
+		disabled: boolean;
+		loading: boolean;
 	}
 
-	let { pokemonSelection }: IPokemonSearchProps = $props();
+	const { selection, names = pokemonNames, submit, onclear, disabled, loading }: Props = $props();
+	let form: HTMLFormElement;
+	const query = $derived(selection.pokemonName.trim().toLowerCase());
+	const matches = $derived(
+		names.filter((name) => name.toLowerCase().startsWith(query)).slice(0, 6)
+	);
 
-	let filteredNames = $state<string[]>([]);
-	let formRef = $state<HTMLFormElement | null>(null);
-
-	// Methods
-	function onSelectAutoComplete(pokemonName: string) {
-		// Reset Search Results
-		filteredNames = [];
-
-		// Set Selected
-		pokemonSelection.pokemonName = pokemonName;
-
-		// Get Pokemon Data
-		if (formRef) {
-			formRef.requestSubmit();
-		}
-	}
-
-	function onSearchInput(event: Event) {
-		const inputEl = event.target as HTMLInputElement;
-		const inputVal = inputEl.value;
-		pokemonSelection.pokemonName = inputVal;
-		filteredNames = filterNamesFromSearchQuery(inputVal);
-	}
-
-	function filterNamesFromSearchQuery(query: string) {
-		if (query.length < 3) return [];
-		const lowerSearchQuery = query.toLowerCase();
-
-		const filteredNames = pokemonNames.filter(
-			(pokemonName) => pokemonName.toLowerCase().indexOf(lowerSearchQuery) === 0
-		);
-		return filteredNames.slice(0, 6);
-	}
-
-	// Debounce Logic
-	let debounceTimer: ReturnType<typeof setTimeout>;
-
-	function onDebounceSearch(searchEvent: Event) {
-		clearTimeout(debounceTimer);
-		debounceTimer = setTimeout(() => {
-			onSearchInput(searchEvent);
-		}, 300);
+	async function choose(name: string) {
+		selection.pokemonName = name;
+		await tick();
+		form.requestSubmit();
 	}
 </script>
 
 <form
 	action="?/previewPokemon"
 	method="POST"
-	bind:this={formRef}
-	use:enhance={({ formData }) => {
-		formData.set('pokemon_name', pokemonSelection.pokemonName);
-
-		return async ({ update }) => {
-			// Prevent clearing form inputs on submit
-			await update({ reset: false });
-		};
-	}}
+	bind:this={form}
+	use:enhance={submit}
+	class="ob-stack"
 >
-	<Search
-		autocomplete="off"
-		class="w-full"
-		id="pokemon_search"
-		name="pokemon_search"
-		placeholder="Search for Pokemon"
-		type="text"
-		value={pokemonSelection.pokemonName}
-		oninput={onDebounceSearch}
-	/>
-
-	{#if filteredNames.length}
-		<Listgroup active class="absolute z-10 mt-1 w-48" items={filteredNames}>
-			{#snippet children(item)}
-				<!-- `active` must be set here: ListgroupItem only renders a clickable button when its own prop is set -->
-				<ListgroupItem
-					active
-					class="text-left"
-					onclick={() => onSelectAutoComplete(item as string)}
+	<div class="flex flex-wrap items-end gap-3">
+		<div class="min-w-40 flex-1">
+			<TextField
+				label="Search by name"
+				id="pokemon_search"
+				type="search"
+				name="pokemon_name"
+				placeholder="Try Pikachu"
+				autocomplete="off"
+				required
+				{disabled}
+				bind:value={selection.pokemonName}
+				oninput={onclear}
+			/>
+		</div>
+		<Button type="submit" variant="secondary" {disabled} busy={loading}>
+			{loading ? 'Loading…' : 'Preview'}
+		</Button>
+	</div>
+	<div class="@container">
+		<div class="grid gap-3 @min-[19.5rem]:grid-cols-2 @min-[38rem]:grid-cols-3">
+			{#each matches as name (name)}
+				<SelectableRow
+					{disabled}
+					selected={!!selection.selectedPokemon && query === name.toLowerCase()}
+					onclick={() => choose(name)}
 				>
-					{item}
-				</ListgroupItem>
-			{/snippet}
-		</Listgroup>
-	{/if}
+					{name}
+				</SelectableRow>
+			{:else}
+				<p class="col-span-full text-sm text-muted">
+					No suggestions. Try previewing the full name.
+				</p>
+			{/each}
+		</div>
+	</div>
 </form>

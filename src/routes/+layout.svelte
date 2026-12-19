@@ -1,18 +1,16 @@
 <script lang="ts">
 	import { invalidate } from '$app/navigation';
 	import { onMount } from 'svelte';
-	// Styling
-	import '../app.css';
+	import { AppShell } from '#lib/components/index.ts';
 
 	const { data, children } = $props();
-
 	const { supabase, claims } = $derived(data);
 
 	onMount(() => {
 		const {
 			data: { subscription }
-		} = supabase.auth.onAuthStateChange((_event, _session) => {
-			if (_session?.expires_at !== claims?.exp) {
+		} = supabase.auth.onAuthStateChange((_event, session) => {
+			if (session?.expires_at !== claims?.exp) {
 				invalidate('supabase:auth');
 			}
 		});
@@ -21,4 +19,4 @@
 	});
 </script>
 
-{@render children()}
+<AppShell signedIn={!!claims}>{@render children()}</AppShell>

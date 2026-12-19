@@ -5,9 +5,11 @@ export interface IPokemonSelection {
 	selectedPokemon: IPokemonDetails | undefined;
 }
 
-export function createPokemonSelection(): IPokemonSelection {
-	let pokemonName = $state<string>('');
-	let selectedPokemon = $state<IPokemonDetails | undefined>();
+export function createPokemonSelection(
+	preview: () => IPokemonDetails | undefined
+): IPokemonSelection {
+	let pokemonName = $derived(preview()?.name ?? '');
+	let selectedPokemon = $derived(preview());
 
 	return {
 		get pokemonName() {

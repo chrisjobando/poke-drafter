@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Alert } from 'flowbite-svelte';
+	import { Notice } from '@chrisjobando/obando-ui/svelte';
 
 	interface IFormMessageProps {
 		form?: { success: boolean; message: string } | null;
@@ -9,5 +9,5 @@
 </script>
 
 {#if form?.message}
-	<Alert color={form.success ? 'green' : 'red'}>{form.message}</Alert>
+	<Notice kind={form.success ? 'success' : 'error'}>{form.message}</Notice>
 {/if}

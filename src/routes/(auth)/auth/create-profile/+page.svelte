@@ -1,35 +1,31 @@
 <script lang="ts">
-	// Components
-	import { FormMessage, TextInput } from '#lib/components/forms/index.ts';
-	import { Button, Heading } from 'flowbite-svelte';
+	import { Button, TextField } from '@chrisjobando/obando-ui/svelte';
+	import { FormMessage } from '#lib/components/forms/index.ts';
 
-	// Form Data
 	const { form } = $props();
-
-	const formErrors = $derived(form && 'errors' in form ? form.errors : undefined);
 </script>
 
 <svelte:head>
-	<title>Create Profile</title>
+	<title>Trainer profile | PokeDrafter</title>
 	<meta name="description" content="Create your PokeDrafter profile" />
 </svelte:head>
 
-<form class="flex flex-col space-y-6" method="post">
-	<Heading class="text-gray-900 dark:text-white" tag="h3">Create Profile</Heading>
-
-	<FormMessage {form} />
-
-	<div class="mb-6">
-		<TextInput
-			required
-			id="name"
-			label="Trainer Name"
-			name="name"
-			placeholder="Ash Ketchum"
-			textError={formErrors?.name}
-			value={form?.name}
-		/>
+<form class="auth-form" method="post">
+	<div class="grid gap-2">
+		<h1>Trainer profile</h1>
+		<p>Choose the name other trainers will see on the board.</p>
 	</div>
-
-	<Button class="mb-6 w-full" type="submit">Submit</Button>
+	<FormMessage {form} />
+	<TextField
+		label="Trainer name"
+		id="name"
+		name="name"
+		autocomplete="nickname"
+		required
+		maxlength={16}
+		hint="Up to 16 characters."
+		value={form?.name}
+		error={form?.errors?.name}
+	/>
+	<Button type="submit">Create profile</Button>
 </form>

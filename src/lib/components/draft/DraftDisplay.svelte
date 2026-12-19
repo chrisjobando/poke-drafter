@@ -1,29 +1,53 @@
 <script lang="ts">
-	import { Heading, P } from 'flowbite-svelte';
-	import { OtherTrainerDisplay } from '../trainers';
-	// Interfaces
-	import type { IDraft, IOtherTrainer } from '#lib/db/schema/DatabaseTypes.ts';
+	import type { IPokemonDetails } from '#lib/db/schema/DatabaseTypes.ts';
+	import TeamDisplay from './TeamDisplay.svelte';
 
-	interface IDraftDisplayProps {
-		draftData: Pick<IDraft, 'active_trainer' | 'round_number'>;
-		otherTrainerData?: IOtherTrainer[];
+	interface Props {
+		activeTrainer: string | null;
+		trainerName: string;
+		trainerPokemonData: Pick<IPokemonDetails, 'name' | 'avatar_url'>[];
+		otherTrainerData: {
+			trainerData: { id: string; display_name: string };
+			teamPokemonData: Pick<IPokemonDetails, 'name' | 'avatar_url'>[];
+		}[];
+		userActive: boolean;
+		teamFull: boolean;
 	}
 
-	// Props
-	const { draftData, otherTrainerData }: IDraftDisplayProps = $props();
+	const {
+		activeTrainer,
+		trainerName,
+		trainerPokemonData,
+		otherTrainerData,
+		userActive,
+		teamFull
+	}: Props = $props();
 </script>
 
-<div class="col-span-2 h-full border-r border-black py-8">
-	<Heading class="mb-8 ml-4" tag="h3">Round {draftData.round_number}</Heading>
-
-	{#if otherTrainerData && otherTrainerData.length}
-		{#each otherTrainerData as trainerData (trainerData.trainerData.id)}
-			<OtherTrainerDisplay
-				active={trainerData.trainerData.id === draftData.active_trainer}
-				{trainerData}
-			/>
-		{/each}
-	{:else}
-		<P class="text-bold ml-4">No other trainers</P>
+<section class="ob-surface ob-stack" aria-labelledby="teams">
+	<h2 id="teams">Teams</h2>
+	{#if !userActive}
+		<p class="text-muted">
+			{teamFull
+				? 'All six slots are filled. You can still follow the other teams here.'
+				: 'The Pokédex will open here when it’s your turn.'}
+		</p>
 	{/if}
-</div>
+	<div
+		class={[
+			'grid gap-5 sm:grid-cols-2 lg:grid-cols-3',
+			otherTrainerData.length >= 3 && 'xl:grid-cols-4'
+		]}
+	>
+		<TeamDisplay name={`${trainerName} (you)`} team={trainerPokemonData} active={userActive} />
+		{#each otherTrainerData as { trainerData, teamPokemonData } (trainerData.id)}
+			<TeamDisplay
+				name={trainerData.display_name}
+				team={teamPokemonData}
+				active={trainerData.id === activeTrainer}
+			/>
+		{:else}
+			<p class="text-sm text-muted">No other trainers</p>
+		{/each}
+	</div>
+</section>

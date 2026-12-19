@@ -6,7 +6,8 @@ a Pokémon can be drafted only once per gym. Picks show up live for everyone in 
 ## Stack
 
 - [SvelteKit 3](https://svelte.dev/docs/kit) with Svelte 5 runes, Vite 8, TypeScript 6
-- Tailwind CSS 4 (`@tailwindcss/vite`) and flowbite-svelte
+- [Obando UI](https://github.com/chrisjobando/obando-ui) for Svelte controls, themes and typography;
+  Tailwind CSS 4 (`@tailwindcss/vite`) for layout
 - [Supabase](https://supabase.com) for auth, Postgres (with row level security) and realtime
 - [PokeAPI](https://pokeapi.co) via `pokenode-ts`; forms validated with `zod`
 - Vitest, ESLint and Prettier; deployed to Vercel with `@sveltejs/adapter-vercel`
@@ -14,6 +15,24 @@ a Pokémon can be drafted only once per gym. Picks show up live for everyone in 
 ## Setup
 
 Requires Node.js 22.17 or newer (SvelteKit 3's minimum; CI uses 24) and npm.
+
+### Local demo (no Supabase or PokéAPI)
+
+Run `npm ci` once, then `npm run demo` and open [the simulator](http://127.0.0.1:5312/).
+No `.env`, account or database is needed. This separate SvelteKit app in `src/demo` shares the
+board components and styles, not the production hooks, page actions, Realtime client or API
+lookups. It uses 30 local species with initials instead of remote sprites.
+
+- Play as Ada. Choose a Pokémon and draft it. **Simulate** makes one opponent pick;
+  **Autoplay opponents** runs Ben and Cam every 1.5 seconds and waits on your turns.
+- **Draft phase** replaces the current practice gym with a preset. Try **Snake reversal** for
+  two consecutive turns, **Last pick** to reach results, or **No active draft** to start with
+  a shuffled order. Each six-round gym ends after 18 unique picks.
+- Refresh keeps the practice gym in a demo-only session cookie. **Reset** clears picks, puts Ada
+  first and stops autoplay. **Play again** shuffles a fresh gym. This simulates one gym at a time,
+  not the full [private series](docs/private-series.md) or production multiplayer.
+
+### Connected app
 
 ```bash
 npm ci
@@ -24,6 +43,13 @@ npm run dev            # http://localhost:5173
 `PUBLIC_SUPABASE_URL` and `PUBLIC_SUPABASE_ANON_KEY` are declared in `src/env.ts` and validated
 when Vite starts, so `dev`, `build`, `check` and `test` all need them. Placeholder values are fine
 for `check` and `test`.
+
+`npm ci` installs Obando UI from the versioned archive in `vendor/`. To upgrade, copy the
+[verified archive](https://github.com/chrisjobando/obando-ui#local-package-archive) into that
+directory, run `npm install ./vendor/obando-ui-<version>.tgz`, and keep the archive, manifest and
+lockfile together. The package includes the library and font licenses. Import its stylesheet once
+in `src/app.css` and components from `@chrisjobando/obando-ui/svelte`. The theme control defaults
+to the system preference and stores explicit light or dark choices in the browser.
 
 Database changes go through migrations in `supabase/migrations` (see
 [supabase/README.md](supabase/README.md)):
@@ -40,6 +66,7 @@ npm run db:pull          # regenerate src/lib/db/types.ts and commit it
 | Script                | What it does                                                        |
 | --------------------- | ------------------------------------------------------------------- |
 | `npm run dev`         | Start the Vite dev server                                           |
+| `npm run demo`        | Run the isolated local draft simulator on port 5312                 |
 | `npm run build`       | Production build (Vercel output)                                    |
 | `npm run preview`     | Preview the production build                                        |
 | `npm run check`       | `svelte-kit sync` + `svelte-check` type checking                    |
@@ -58,7 +85,7 @@ src/
   env.ts               public env var declarations
   hooks.server.ts      per-request Supabase client, JWT check, data helpers on event.locals
   lib/                 imported as #lib/... (see package.json "imports")
-    components/        draft, pokemon, trainers and form components
+    components/        draft, pokemon and form components
     db/                generated types.ts, zod schemas, form action helpers
     server/            server-only helpers (PokeAPI lookups)
   routes/

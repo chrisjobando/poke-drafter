@@ -5,6 +5,7 @@
 	"type": "module",
 	"scripts": {
 		"dev": "vite dev",
+		"demo": "cd src/demo && vite dev",
 		"build": "vite build",
 		"preview": "vite preview",
 		"db:pull": "npx supabase gen types typescript --remote=fenbegitxegtkfntmodc --schema public > src/lib/db/types.ts",
@@ -23,8 +24,6 @@
 		"eslint": "^10.17.0",
 		"eslint-config-prettier": "^10.2.0",
 		"eslint-plugin-svelte": "^3.24.1",
-		"flowbite": "^3.1.2",
-		"flowbite-svelte": "^1.33.1",
 		"globals": "^17.15.0",
 		"prettier": "^3.10.3",
 		"prettier-plugin-svelte": "^4.2.0",
@@ -39,6 +38,7 @@
 		"vitest": "^5.1.2"
 	},
 	"dependencies": {
+		"@chrisjobando/obando-ui": "file:vendor/obando-ui-0.2.1.tgz",
 		"@supabase/ssr": "^0.12.7",
 		"@supabase/supabase-js": "^2.120.1",
 		"pokenode-ts": "^5.0.3",

@@ -14,7 +14,7 @@ and the auth model are in [README.md](../README.md); database workflow in
   `$app/env/public`. Never read `import.meta.env` or `process.env` for them.
 - **Svelte 5 runes only**: `$props`, `$state`, `$derived`, `$effect`, `{@render children()}`,
   `onclick` attributes. No `export let`, `<slot>`, `$:` or `on:` directives.
-- Tailwind 4 (configured in `src/app.css`, no `tailwind.config`), flowbite-svelte 1, zod 4,
+- Tailwind 4 (configured in `src/app.css`, no `tailwind.config`), Obando UI, zod 4,
   pokenode-ts 5, TypeScript 6, Vite 8, Vitest 5, ESLint 10 flat config.
 - Package manager is **npm** (`package-lock.json`). Don't use bun, pnpm or yarn.
 

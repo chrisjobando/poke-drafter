@@ -1,12 +1,7 @@
 <script lang="ts">
 	import { refreshAll } from '$app/navigation';
 	import { TEAM_SIZE } from '#lib/constants.ts';
-	// Components
-	import { DraftDisplay, PokedexDisplay, TeamDisplay } from '#lib/components/draft/index.ts';
-	import { Button, Heading, P } from 'flowbite-svelte';
-	// Stores
-	import { createPokemonSelection } from '#lib/components/store/pokemonSelectionStore.svelte.ts';
-	// Interfaces
+	import { DraftDisplay, PokedexDisplay } from '#lib/components/draft/index.ts';
 	import type { IDraft, IOtherTrainer, IPokemon } from '#lib/db/schema/DatabaseTypes.ts';
 	import type { ActionData, PageData } from './$types';
 
@@ -18,24 +13,16 @@
 	let otherTrainerData = $derived<IOtherTrainer[]>(data.otherTrainerData ?? []);
 
 	const supabase = $derived(data.supabase);
-	// Your turn and you haven't picked yet this round (the realtime insert of your pick ends it)
+	const teamFull = $derived(trainerPokemonData.length >= TEAM_SIZE);
 	const userActive = $derived(
 		draftData?.active_trainer === data.trainerData.id &&
-			trainerPokemonData.length < Math.min(TEAM_SIZE, draftData.round_number)
+			!teamFull &&
+			trainerPokemonData.length < draftData.round_number
 	);
 	const activeTrainerName = $derived(
 		otherTrainerData.find((t) => t.trainerData.id === draftData?.active_trainer)?.trainerData
 			.display_name
 	);
-
-	const pokemonSelection = createPokemonSelection();
-
-	// Search Results
-	$effect(() => {
-		if (form?.success && 'selectedPokemon' in form) {
-			pokemonSelection.selectedPokemon = form.selectedPokemon;
-		}
-	});
 
 	// Subscriptions
 	$effect(() => {
@@ -73,12 +60,14 @@
 					if (newPokemon.gym_id !== draftData?.active_gym) return;
 
 					if (newPokemon.team_id === data.teamId) {
-						// Update own team
+						// A refresh after submitting can beat the realtime notification.
+						if (trainerPokemonData.some((p) => p.id === newPokemon.id)) return;
 						trainerPokemonData = [...trainerPokemonData, newPokemon];
 					} else if (otherTrainerData.some((t) => t.trainerTeamId === newPokemon.team_id)) {
 						// Update the other team that drafted it
 						otherTrainerData = otherTrainerData.map((trainer) =>
-							trainer.trainerTeamId === newPokemon.team_id
+							trainer.trainerTeamId === newPokemon.team_id &&
+							!trainer.teamPokemonData.some((p) => p.id === newPokemon.id)
 								? { ...trainer, teamPokemonData: [...trainer.teamPokemonData, newPokemon] }
 								: trainer
 						);
@@ -97,24 +86,57 @@
 </script>
 
 <svelte:head>
-	<title>Draft Tool</title>
+	<title>Draft board | PokeDrafter</title>
 </svelte:head>
 
-<div class="grid min-h-screen grid-cols-12 gap-5">
-	{#if draftData}
-		<DraftDisplay {draftData} {otherTrainerData} />
-		<TeamDisplay {trainerPokemonData} />
-		<PokedexDisplay {activeTrainerName} {pokemonSelection} {userActive} />
-	{:else}
-		<div class="col-span-10 flex flex-col items-center justify-center gap-2">
-			<Heading class="w-auto" tag="h2">No active draft</Heading>
-			<P>The board appears here as soon as an admin starts a draft.</P>
+{#if draftData}
+	<div class="grid gap-6">
+		<div
+			class="board-banner grid justify-items-start gap-2 rounded-2xl border border-line p-5 sm:p-7"
+		>
+			<h1 class="ob-title">Draft board</h1>
+			<p
+				class="draft-status max-w-full rounded-md py-1 pr-2 font-medium wrap-anywhere"
+				role="status"
+			>
+				Round {draftData.round_number} ·
+				{#if userActive}
+					Your pick
+				{:else if teamFull}
+					Your team is complete
+				{:else if activeTrainerName}
+					{activeTrainerName} is picking
+				{:else}
+					Waiting for the next turn
+				{/if}
+			</p>
 		</div>
-	{/if}
-
-	<div></div>
-
-	<form action="/auth/signout" class="self-end" method="POST">
-		<Button class="w-full rounded-none rounded-tl-lg" type="submit">Sign out</Button>
-	</form>
-</div>
+		{#if userActive}
+			{#key draftData.active_gym}
+				<PokedexDisplay
+					preview={form?.success && 'selectedPokemon' in form ? form.selectedPokemon : undefined}
+					message={form && !form.success ? form.message : undefined}
+				/>
+			{/key}
+		{/if}
+		<DraftDisplay
+			activeTrainer={draftData.active_trainer}
+			{otherTrainerData}
+			{trainerPokemonData}
+			trainerName={data.trainerData.display_name}
+			{userActive}
+			{teamFull}
+		/>
+	</div>
+{:else}
+	<section class="ob-surface auth-panel m-auto">
+		<div class="summit min-h-32 min-[46rem]:min-h-96" aria-hidden="true"></div>
+		<div class="auth-form">
+			<h1 class="ob-title">No active draft</h1>
+			<p>
+				Welcome, {data.trainerData.display_name}. The board will appear here when an admin starts a
+				draft.
+			</p>
+		</div>
+	</section>
+{/if}
