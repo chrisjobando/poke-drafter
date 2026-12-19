@@ -1,15 +1,15 @@
 import { z } from 'zod';
 import { TEAM_SIZE } from '#lib/constants.ts';
-import type { IPokemonDetails } from '#lib/db/schema/DatabaseTypes.ts';
+import type { EvolutionStage, IPokemonDetails } from '#lib/db/schema/DatabaseTypes.ts';
 import { getWeaknesses } from '#lib/typeChart.ts';
-import { capitalizeFirstLetter } from '#lib/utils.ts';
+import { capitalizeFirstLetter, flattenEvolutionChain } from '#lib/utils.ts';
 
 export const trainers = ['Ada', 'Ben', 'Cam'] as const;
 export const player = trainers[0];
 export const totalPicks = trainers.length * TEAM_SIZE;
 
 // A self-contained sample catalog. The shared preview falls back to initials without sprites.
-const species = {
+const species: Record<string, string> = {
 	Pikachu: 'Electric',
 	Bulbasaur: 'Grass Poison',
 	Charmander: 'Fire',
@@ -22,6 +22,9 @@ const species = {
 	Jigglypuff: 'Normal Fairy',
 	Arcanine: 'Fire',
 	Lapras: 'Water Ice',
+	Dragonair: 'Dragon',
+	Gastly: 'Ghost Poison',
+	Haunter: 'Ghost Poison',
 	Raichu: 'Electric',
 	Pichu: 'Electric',
 	Vaporeon: 'Water',
@@ -41,14 +44,23 @@ const species = {
 	Magnemite: 'Electric Steel',
 	Dratini: 'Dragon'
 };
-const families = [
-	['Pichu', 'Pikachu', 'Raichu'],
-	['Bulbasaur', 'Ivysaur', 'Venusaur'],
-	['Charmander', 'Charmeleon', 'Charizard'],
-	['Squirtle', 'Wartortle', 'Blastoise'],
-	['Dratini', 'Dragonair', 'Dragonite'],
-	['Gastly', 'Haunter', 'Gengar']
-];
+
+function stage(name: string, ...next: EvolutionStage[]): EvolutionStage {
+	return { name, next };
+}
+
+const families = new Map<string, EvolutionStage>();
+for (const family of [
+	stage('Pichu', stage('Pikachu', stage('Raichu'))),
+	stage('Bulbasaur', stage('Ivysaur', stage('Venusaur'))),
+	stage('Charmander', stage('Charmeleon', stage('Charizard'))),
+	stage('Squirtle', stage('Wartortle', stage('Blastoise'))),
+	stage('Dratini', stage('Dragonair', stage('Dragonite'))),
+	stage('Gastly', stage('Haunter', stage('Gengar'))),
+	stage('Eevee', stage('Vaporeon'), stage('Jolteon'), stage('Flareon'))
+]) {
+	for (const name of flattenEvolutionChain(family)) families.set(name, family);
+}
 
 export const names = Object.keys(species);
 
@@ -64,7 +76,7 @@ export function preview(name: string): IPokemonDetails | undefined {
 		pokemon_id: label.toLowerCase(),
 		type,
 		weakness: getWeaknesses(types.toLowerCase().split(' ')).map(capitalizeFirstLetter),
-		evolution_chain: families.find((family) => family.includes(label)) ?? [],
+		evolutionFamily: families.get(label) ?? null,
 		avatar_url: null
 	};
 }
@@ -133,7 +145,13 @@ export function board(draft: NonNullable<DemoDraft>) {
 	const current = turns.at(picks.length) ?? null;
 	const round = Math.min(TEAM_SIZE, Math.floor(picks.length / order.length) + 1);
 	const team = (id: string) =>
-		picks.filter((_, i) => turns[i] === id).map((name) => ({ name, avatar_url: null }));
+		picks
+			.filter((_, i) => turns[i] === id)
+			.map((name) => ({
+				name,
+				avatar_url: null,
+				type: species[name].split(' ')
+			}));
 	return {
 		current,
 		next: turns.at(picks.length + 1) ?? null,

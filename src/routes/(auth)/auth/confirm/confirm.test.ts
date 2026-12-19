@@ -3,10 +3,12 @@ import { GET } from './+server.ts';
 
 type ConfirmEvent = Parameters<typeof GET>[0];
 
-async function redirectFor(query: string) {
+async function redirectFor(query: string, confirmationError: Error | null = null) {
 	const event = {
 		url: new URL(`http://localhost/auth/confirm${query}`),
-		locals: { supabase: { auth: {} } }
+		locals: {
+			supabase: { auth: { exchangeCodeForSession: async () => ({ error: confirmationError }) } }
+		}
 	} as unknown as ConfirmEvent;
 
 	try {
@@ -17,6 +19,14 @@ async function redirectFor(query: string) {
 }
 
 describe('confirm route', () => {
+	it('preserves an invite through confirmation or a return to sign-in', async () => {
+		const code = 'a'.repeat(64);
+		const query = `?code=confirmation&invite=${code}`;
+		expect(await redirectFor(query)).toBe(`/join/${code}`);
+		expect(await redirectFor(query, new Error('Expired'))).toBe(`/auth/signin?invite=${code}`);
+		expect(await redirectFor(`${query}%2Fother`)).toBe('/');
+	});
+
 	it('follows a same-site next path', async () => {
 		expect(await redirectFor('?next=/auth/create-profile')).toBe('/auth/create-profile');
 	});

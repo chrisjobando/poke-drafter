@@ -1,36 +1,39 @@
 <script lang="ts">
 	import { TEAM_SIZE } from '#lib/constants.ts';
-	import PokemonPreview from '../pokemon/PokemonPreview.svelte';
-
-	import type { IPokemonDetails } from '#lib/db/schema/DatabaseTypes.ts';
+	import { PokemonPreview, TypeBadges } from '../pokemon/index.ts';
+	import type { TeamPokemon } from '#lib/db/schema/DatabaseTypes.ts';
+	import './party.css';
 
 	interface ITeamDisplayProps {
 		name: string;
-		team: Pick<IPokemonDetails, 'name' | 'avatar_url'>[];
+		team: TeamPokemon[];
 		active: boolean;
 	}
 
 	const { name, team, active }: ITeamDisplayProps = $props();
 </script>
 
-<div class="min-w-0">
-	<div class="mb-2 flex flex-wrap items-center justify-between gap-1">
-		<h3 class="text-base">{name}</h3>
-		<span class="text-sm text-muted">
-			{#if active}<strong class="text-focus">Picking · </strong>{/if}{team.length}/{TEAM_SIZE}
-		</span>
+<div class="party ob-surface" class:active>
+	<div class="flex flex-wrap items-center gap-2">
+		<h3 class="mr-auto text-lg">{name}</h3>
+		{#if active}<strong class="text-sm text-focus">Picking</strong>{/if}
+		<span class="text-sm text-muted tabular-nums">{team.length}/{TEAM_SIZE}</span>
 	</div>
-	<ol class="grid grid-cols-3 gap-2" aria-label={`${name} team`}>
+	<ol aria-label={`${name} team`}>
 		{#each { length: TEAM_SIZE }, slot (slot)}
 			{@const pokemon = team[slot]}
-			<li
-				class="flex min-h-16 flex-col items-center justify-center rounded-lg border border-line/30 bg-canvas text-xs"
-			>
+			<li class:vacant={!pokemon} class:next={active && slot === team.length}>
 				{#if pokemon}
-					<PokemonPreview {pokemon} />
-					<span class="px-1 pb-1 text-center wrap-anywhere capitalize">{pokemon.name}</span>
+					<div class="party-icon"><PokemonPreview {pokemon} /></div>
+					<div class="min-w-0">
+						<strong class="block wrap-anywhere capitalize">{pokemon.name}</strong>
+						<TypeBadges types={pokemon.type} />
+					</div>
 				{:else}
-					<span class="text-muted"><span class="sr-only">Empty slot </span>{slot + 1}</span>
+					<span class="party-icon">0{slot + 1}</span>
+					<span class:sr-only={!active || slot !== team.length}>
+						{active && slot === team.length ? 'Next pick' : 'Empty slot'}
+					</span>
 				{/if}
 			</li>
 		{/each}

@@ -1,0 +1,73 @@
+import { error, redirect } from '@sveltejs/kit';
+import { z } from 'zod';
+
+export async function requireTrainer(locals: App.Locals, invite?: string) {
+	const suffix = invite ? `?invite=${invite}` : '';
+	if (!(await locals.getClaims())) redirect(303, `/auth/signin${suffix}`);
+	const trainer = await locals.getTrainer();
+	if (!trainer) redirect(303, `/auth/create-profile${suffix}`);
+	return trainer.id;
+}
+
+export async function listSeries(locals: App.Locals) {
+	const viewerId = await requireTrainer(locals);
+	const { data, error: failure } = await locals.supabase
+		.from('series')
+		.select('id, name, host_id, status, series_members(count)')
+		.order('created_at', { ascending: false });
+	if (failure) {
+		console.error('Loading series failed', failure.code);
+		error(500, 'Could not load your series.');
+	}
+	return data.map((item) => ({
+		id: item.id,
+		name: item.name,
+		status: item.status,
+		isHost: item.host_id === viewerId,
+		count: item.series_members[0].count
+	}));
+}
+
+export async function getLobby(locals: App.Locals, id: string, origin: string) {
+	const viewerId = await requireTrainer(locals);
+	if (!z.uuid().safeParse(id).success) error(404, 'Series not found.');
+	const { data, error: failure } = await locals.supabase
+		.from('series')
+		.select(
+			'id, name, host_id, status, revision, series_members(trainer_id, display_name, joined_at)'
+		)
+		.eq('id', id)
+		.maybeSingle();
+	if (failure) {
+		console.error('Loading lobby failed', failure.code);
+		error(500, 'Could not load the lobby.');
+	}
+	if (!data) error(404, 'Series not found.');
+
+	let inviteUrl: string | null = null;
+	if (data.host_id === viewerId && data.status === 'lobby') {
+		const { data: code, error: inviteError } = await locals.supabase.rpc('series_invite_code', {
+			target_id: id
+		});
+		if (inviteError || !code) {
+			console.error('Loading invite failed', inviteError?.code);
+			error(500, 'Could not load your invitation.');
+		}
+		inviteUrl = `${origin}/join/${code}`;
+	}
+	return {
+		id,
+		name: data.name,
+		status: data.status,
+		revision: data.revision,
+		inviteUrl,
+		members: data.series_members
+			.sort((a, b) => a.joined_at.localeCompare(b.joined_at))
+			.map((member) => ({
+				id: member.trainer_id,
+				name: member.display_name,
+				host: member.trainer_id === data.host_id,
+				you: member.trainer_id === viewerId
+			}))
+	};
+}

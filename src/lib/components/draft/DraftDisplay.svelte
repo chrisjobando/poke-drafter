@@ -1,14 +1,14 @@
 <script lang="ts">
-	import type { IPokemonDetails } from '#lib/db/schema/DatabaseTypes.ts';
+	import type { TeamPokemon } from '#lib/db/schema/DatabaseTypes.ts';
 	import TeamDisplay from './TeamDisplay.svelte';
 
 	interface Props {
 		activeTrainer: string | null;
 		trainerName: string;
-		trainerPokemonData: Pick<IPokemonDetails, 'name' | 'avatar_url'>[];
+		trainerPokemonData: TeamPokemon[];
 		otherTrainerData: {
 			trainerData: { id: string; display_name: string };
-			teamPokemonData: Pick<IPokemonDetails, 'name' | 'avatar_url'>[];
+			teamPokemonData: TeamPokemon[];
 		}[];
 		userActive: boolean;
 		teamFull: boolean;
@@ -24,21 +24,14 @@
 	}: Props = $props();
 </script>
 
-<section class="ob-surface ob-stack" aria-labelledby="teams">
-	<h2 id="teams">Teams</h2>
-	{#if !userActive}
-		<p class="text-muted">
-			{teamFull
-				? 'All six slots are filled. You can still follow the other teams here.'
-				: 'The Pokédex will open here when it’s your turn.'}
-		</p>
-	{/if}
-	<div
-		class={[
-			'grid gap-5 sm:grid-cols-2 lg:grid-cols-3',
-			otherTrainerData.length >= 3 && 'xl:grid-cols-4'
-		]}
-	>
+<section class="grid gap-4" aria-labelledby="teams">
+	<div class="ob-cluster justify-between">
+		<h2 id="teams">Teams</h2>
+		{#if !userActive && !teamFull}
+			<p class="text-sm text-muted">The Pokédex opens when it’s your turn.</p>
+		{/if}
+	</div>
+	<div class="grid items-start gap-5 lg:grid-cols-2">
 		<TeamDisplay name={`${trainerName} (you)`} team={trainerPokemonData} active={userActive} />
 		{#each otherTrainerData as { trainerData, teamPokemonData } (trainerData.id)}
 			<TeamDisplay
@@ -46,8 +39,6 @@
 				team={teamPokemonData}
 				active={trainerData.id === activeTrainer}
 			/>
-		{:else}
-			<p class="text-sm text-muted">No other trainers</p>
 		{/each}
 	</div>
 </section>

@@ -34,4 +34,17 @@ migration.
   `least(6, round_number)` per team by the `check_team_pick_limit` trigger.
 - Tables the draft board listens to must be added to the `supabase_realtime` publication.
 
+## Series lobbies
+
+`series` and `series_members` are readable only by members. Authenticated callers use
+`create_series`, `join_series`, `preview_series_invite` and the host-only `series_invite_code`
+function rather than direct writes. Replacing the link rotates its private seed. Only the
+series revision is needed to trigger a roster refresh; invitation seeds are not published.
+
+To check the migration locally, apply the migrations to a disposable Supabase instance and run
+`psql -v ON_ERROR_STOP=1 -f supabase/tests/private_series.sql` from the repo root with `PGHOST`,
+`PGPORT`, `PGUSER` and `PGDATABASE` pointing to that instance. The script rolls back its fixtures.
+Generate local types with `npx supabase gen types typescript --schema public` against that stack;
+`npm run db:pull` instead reads the hosted schema.
+
 `.temp/` is local CLI state and is not committed.

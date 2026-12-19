@@ -7,11 +7,18 @@ export type IPokemon = Tables['pokemon']['Row'];
 export type ITeam = Tables['teams']['Row'];
 export type IDraft = Tables['drafts']['Row'];
 
-// A Pokémon as looked up from PokeAPI, before it is drafted
+export interface EvolutionStage {
+	name: string;
+	next: EvolutionStage[];
+}
+
+// The preview retains the branch structure; drafted rows store the flat list of names.
 export type IPokemonDetails = Pick<
 	IPokemon,
 	'avatar_url' | 'name' | 'pokemon_id' | 'type' | 'weakness'
-> & { evolution_chain: string[] };
+> & { evolutionFamily: EvolutionStage | null };
+
+export type TeamPokemon = Pick<IPokemon, 'name' | 'avatar_url' | 'type'>;
 
 export interface IOtherTrainer {
 	teamPokemonData: IPokemon[];

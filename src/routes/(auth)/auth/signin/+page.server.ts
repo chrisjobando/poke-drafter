@@ -1,4 +1,5 @@
 import { LoginSchema } from '#lib/db/schema/UserSchema.ts';
+import { afterAuth } from '#lib/db/schema/SeriesSchema.ts';
 import { fault, formatError } from '#lib/db/utils.ts';
 import { AuthApiError } from '@supabase/supabase-js';
 import { fail, redirect } from '@sveltejs/kit';
@@ -6,7 +7,7 @@ import { fail, redirect } from '@sveltejs/kit';
 import type { Actions } from './$types';
 
 export const actions: Actions = {
-	default: async ({ request, locals: { supabase } }) => {
+	default: async ({ request, url, locals: { supabase } }) => {
 		const formData = await request.formData();
 		const email = formData.get('email');
 
@@ -29,6 +30,6 @@ export const actions: Actions = {
 			return fail(500, fault(signInError.message, { email: parsed.data.email }));
 		}
 
-		throw redirect(303, '/');
+		throw redirect(303, afterAuth(url));
 	}
 };

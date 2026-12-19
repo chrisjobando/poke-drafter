@@ -16,9 +16,12 @@ describe('practice gym', () => {
 		expect(board(draft)).toMatchObject({ round: 1, current: player, next: player });
 		const second = pick(draft, 'Pikachu');
 		expect(board(second)).toMatchObject({ round: 2, current: player });
+		expect(board(second).mine).toMatchObject([{ name: 'Pikachu', type: ['Electric'] }]);
 		expect(() => pick(second, 'Pikachu')).toThrow(PickError);
 		expect(() => pick(second)).toThrow(PickError);
-		expect(board(pick(second, 'Bulbasaur')).current).toBe('Ben');
+		const next = board(pick(second, 'Bulbasaur'));
+		expect(next.current).toBe('Ben');
+		expect(next.mine[1].type).toEqual(['Grass', 'Poison']);
 	});
 
 	it('steps only opponents and stops at the player, without consuming rejected turns', () => {
@@ -64,5 +67,17 @@ describe('practice gym', () => {
 			avatar_url: null
 		});
 		expect(preview('not in the demo')).toBeUndefined();
+	});
+
+	it('can preview intermediate stages and switch between sibling evolutions locally', () => {
+		expect(preview('Dragonair')?.evolutionFamily?.name).toBe('Dratini');
+		expect(preview('Haunter')?.evolutionFamily?.name).toBe('Gastly');
+		const family = preview('Jolteon')?.evolutionFamily;
+		expect(family?.name).toBe('Eevee');
+		expect(family?.next.map(({ name }) => preview(name)?.name)).toEqual([
+			'Vaporeon',
+			'Jolteon',
+			'Flareon'
+		]);
 	});
 });

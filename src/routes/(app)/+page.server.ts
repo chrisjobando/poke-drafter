@@ -1,5 +1,6 @@
 import { TEAM_SIZE } from '#lib/constants.ts';
 import { getPokemonDetails } from '#lib/server/pokeapi.ts';
+import { flattenEvolutionChain } from '#lib/utils.ts';
 import { fail, redirect } from '@sveltejs/kit';
 
 // Interfaces
@@ -116,8 +117,10 @@ export const actions: Actions = {
 			return fail(502, fault('Error retrieving pokemon data.'));
 		}
 
+		const { evolutionFamily, ...details } = pokemonDetails;
 		const { error: draftPokemonError } = await supabase.from('pokemon').insert({
-			...pokemonDetails,
+			...details,
+			evolution_chain: flattenEvolutionChain(evolutionFamily),
 			gym_id: draftData.active_gym,
 			team_id: teamData.id
 		});

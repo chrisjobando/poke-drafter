@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { refreshAll } from '$app/navigation';
+	import { resolve } from '$app/paths';
 	import { TEAM_SIZE } from '#lib/constants.ts';
 	import { DraftDisplay, PokedexDisplay } from '#lib/components/draft/index.ts';
 	import type { IDraft, IOtherTrainer, IPokemon } from '#lib/db/schema/DatabaseTypes.ts';
@@ -89,6 +90,11 @@
 	<title>Draft board | PokeDrafter</title>
 </svelte:head>
 
+<nav class="mb-4 flex flex-wrap gap-5 text-sm" aria-label="Draft navigation">
+	<strong aria-current="page">Draft board</strong>
+	<a href={resolve('/(app)/series')} data-sveltekit-preload-data="off">My series</a>
+</nav>
+
 {#if draftData}
 	<div class="grid gap-6">
 		<div
@@ -111,14 +117,13 @@
 				{/if}
 			</p>
 		</div>
-		{#if userActive}
-			{#key draftData.active_gym}
-				<PokedexDisplay
-					preview={form?.success && 'selectedPokemon' in form ? form.selectedPokemon : undefined}
-					message={form && !form.success ? form.message : undefined}
-				/>
-			{/key}
-		{/if}
+		{#key draftData.active_gym}
+			<PokedexDisplay
+				active={userActive}
+				preview={form?.success && 'selectedPokemon' in form ? form.selectedPokemon : undefined}
+				message={form && !form.success ? form.message : undefined}
+			/>
+		{/key}
 		<DraftDisplay
 			activeTrainer={draftData.active_trainer}
 			{otherTrainerData}

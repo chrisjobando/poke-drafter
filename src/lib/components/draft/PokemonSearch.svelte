@@ -1,7 +1,5 @@
 <script lang="ts">
-	import { Button, SelectableRow, TextField } from '@chrisjobando/obando-ui/svelte';
 	import { enhance, type SubmitFunction } from '$app/forms';
-	import { tick } from 'svelte';
 	import type { IPokemonDetails } from '#lib/db/schema/DatabaseTypes.ts';
 	import type { IPokemonSelection } from '../store/pokemonSelectionStore.svelte';
 	import pokemonNames from '#lib/names.json';
@@ -16,60 +14,76 @@
 	}
 
 	const { selection, names = pokemonNames, submit, onclear, disabled, loading }: Props = $props();
-	let form: HTMLFormElement;
+	const pageSize = 6;
 	const query = $derived(selection.pokemonName.trim().toLowerCase());
-	const matches = $derived(
-		names.filter((name) => name.toLowerCase().startsWith(query)).slice(0, 6)
-	);
+	const matches = $derived(names.filter((name) => name.toLowerCase().startsWith(query)));
+	const pages = $derived(Math.ceil(matches.length / pageSize));
+	let page = $state(0);
+	const visible = $derived(matches.slice(page * pageSize, (page + 1) * pageSize));
 
-	async function choose(name: string) {
-		selection.pokemonName = name;
-		await tick();
-		form.requestSubmit();
+	function clear() {
+		page = 0;
+		onclear();
 	}
 </script>
 
-<form
-	action="?/previewPokemon"
-	method="POST"
-	bind:this={form}
-	use:enhance={submit}
-	class="ob-stack"
->
-	<div class="flex flex-wrap items-end gap-3">
-		<div class="min-w-40 flex-1">
-			<TextField
-				label="Search by name"
+<div class="dex-search">
+	<form class="dex-terminal" action="?/previewPokemon" method="POST" use:enhance={submit}>
+		<div class="flex items-center justify-between gap-2">
+			<label for="pokemon_search">Search by name</label>
+			<span>{matches.length} {matches.length === 1 ? 'match' : 'matches'}</span>
+		</div>
+		<div class="mt-2 flex items-center gap-2">
+			<input
 				id="pokemon_search"
 				type="search"
 				name="pokemon_name"
-				placeholder="Try Pikachu"
+				placeholder="Enter a name"
 				autocomplete="off"
 				required
 				{disabled}
 				bind:value={selection.pokemonName}
-				oninput={onclear}
+				oninput={clear}
 			/>
+			<button type="submit" class="dex-gold" disabled={disabled || loading}>
+				{loading ? 'Scanning…' : 'Preview'}
+			</button>
 		</div>
-		<Button type="submit" variant="secondary" {disabled} busy={loading}>
-			{loading ? 'Loading…' : 'Preview'}
-		</Button>
+	</form>
+	<form class="dex-keys" action="?/previewPokemon" method="POST" use:enhance={submit}>
+		{#each visible as name, index (name)}
+			<button
+				type="submit"
+				name="pokemon_name"
+				value={name}
+				{disabled}
+				aria-pressed={selection.selectedPokemon?.name.toLowerCase() === name.toLowerCase()}
+			>
+				<span aria-hidden="true">0{index + 1}</span>{name}
+			</button>
+		{:else}
+			<p class="col-span-full self-center p-3 text-sm text-white">
+				No matching keys. Preview a full name or clear the search.
+			</p>
+		{/each}
+	</form>
+	<div class="dex-pager">
+		<button
+			type="button"
+			aria-label="Previous page"
+			disabled={disabled || page === 0}
+			onclick={() => page--}
+		>
+			<svg aria-hidden="true" viewBox="0 0 20 20"><path d="M14 3 5 10l9 7z" /></svg>
+		</button>
+		<output aria-live="polite">{pages ? `Page ${page + 1} / ${pages}` : 'No matches'}</output>
+		<button
+			type="button"
+			aria-label="Next page"
+			disabled={disabled || page + 1 >= pages}
+			onclick={() => page++}
+		>
+			<svg aria-hidden="true" viewBox="0 0 20 20"><path d="m6 3 9 7-9 7z" /></svg>
+		</button>
 	</div>
-	<div class="@container">
-		<div class="grid gap-3 @min-[19.5rem]:grid-cols-2 @min-[38rem]:grid-cols-3">
-			{#each matches as name (name)}
-				<SelectableRow
-					{disabled}
-					selected={!!selection.selectedPokemon && query === name.toLowerCase()}
-					onclick={() => choose(name)}
-				>
-					{name}
-				</SelectableRow>
-			{:else}
-				<p class="col-span-full text-sm text-muted">
-					No suggestions. Try previewing the full name.
-				</p>
-			{/each}
-		</div>
-	</div>
-</form>
+</div>

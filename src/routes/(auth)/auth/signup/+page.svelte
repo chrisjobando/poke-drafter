@@ -3,7 +3,7 @@
 	import { Button, TextField } from '@chrisjobando/obando-ui/svelte';
 	import { FormMessage } from '#lib/components/forms/index.ts';
 
-	const { form } = $props();
+	const { form, data } = $props();
 	const errors = $derived(form && !form.success ? form.errors : undefined);
 </script>
 
@@ -47,6 +47,10 @@
 	/>
 	<Button type="submit">Create account</Button>
 	<p class="text-center text-sm">
-		Already registered? <a href={resolve('auth/signin')}>Sign in</a>
+		Already registered? <a
+			href={resolve(data.invite ? `auth/signin?invite=${data.invite}` : 'auth/signin')}
+		>
+			Sign in
+		</a>
 	</p>
 </form>

@@ -146,9 +146,21 @@ export const handle: Handle = async ({ event, resolve }) => {
 			};
 		});
 	};
-	return resolve(event, {
+	const response = await resolve(event, {
 		filterSerializedResponseHeaders(name) {
 			return name === 'content-range' || name === 'x-supabase-api-version';
 		}
 	});
+	// Supabase may already have set Cache-Control while refreshing the session.
+	if (
+		event.route?.id?.startsWith('/(app)/series') ||
+		event.route?.id === '/(app)/join/[code]' ||
+		event.url?.searchParams.has('invite')
+	) {
+		if (!response.headers.get('cache-control')?.includes('no-store'))
+			response.headers.set('cache-control', 'private, no-store');
+		// Hide invite paths and queries but keep the Origin required for native form posts.
+		response.headers.set('referrer-policy', 'strict-origin');
+	}
+	return response;
 };

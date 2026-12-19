@@ -1,7 +1,8 @@
 import { RegisterSchema } from '#lib/db/schema/UserSchema.ts';
+import { inviteFrom, afterAuth } from '#lib/db/schema/SeriesSchema.ts';
 import { fault, formatError, success } from '#lib/db/utils.ts';
 import { AuthApiError } from '@supabase/supabase-js';
-import { fail } from '@sveltejs/kit';
+import { fail, redirect } from '@sveltejs/kit';
 
 // Interfaces
 import type { Actions } from './$types';
@@ -24,11 +25,16 @@ export const actions: Actions = {
 			);
 		}
 
-		const { error: signUpError } = await supabase.auth.signUp({
+		const invite = inviteFrom(url);
+		const callback = new URL('/auth/confirm', url.origin);
+		if (invite) callback.searchParams.set('invite', invite);
+		else callback.searchParams.set('next', '/auth/create-profile');
+
+		const { data, error: signUpError } = await supabase.auth.signUp({
 			email: parsed.data.email,
 			password: parsed.data.password,
 			options: {
-				emailRedirectTo: `${url.origin}/auth/confirm?next=/auth/create-profile`
+				emailRedirectTo: callback.href
 			}
 		});
 
@@ -40,6 +46,7 @@ export const actions: Actions = {
 			return fail(500, fault(signUpError.message, { email: parsed.data.email }));
 		}
 
+		if (data.session) redirect(303, afterAuth(url, '/auth/create-profile'));
 		return success('Please check your email to confirm account creation.', {
 			email: parsed.data.email
 		});

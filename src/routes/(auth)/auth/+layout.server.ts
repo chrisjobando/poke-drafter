@@ -1,4 +1,5 @@
 import { redirect } from '@sveltejs/kit';
+import { afterAuth, inviteFrom } from '#lib/db/schema/SeriesSchema.ts';
 
 // Interfaces
 import type { LayoutServerLoad } from './$types';
@@ -11,6 +12,7 @@ export const load: LayoutServerLoad = async ({ url, locals: { getClaims } }) => 
 	// If user is signed in and not currently signing out,
 	// do not allow them to access auth pages
 	if (claims && !authRoutes.includes(url.pathname)) {
-		throw redirect(303, '/');
+		throw redirect(303, afterAuth(url));
 	}
+	return { invite: inviteFrom(url) };
 };

@@ -3,7 +3,7 @@
 	import { Button, TextField } from '@chrisjobando/obando-ui/svelte';
 	import { FormMessage } from '#lib/components/forms/index.ts';
 
-	const { form } = $props();
+	const { form, data } = $props();
 </script>
 
 <svelte:head>
@@ -14,7 +14,9 @@
 <form class="auth-form" method="post">
 	<div class="grid gap-2">
 		<h1>Welcome back</h1>
-		<p>Sign in to join your draft.</p>
+		<p>
+			{data.invite ? 'Sign in to accept your series invitation.' : 'Sign in to join your draft.'}
+		</p>
 	</div>
 	<FormMessage {form} />
 	<TextField
@@ -39,6 +41,10 @@
 	/>
 	<Button type="submit" class="mt-1">Sign in</Button>
 	<p class="text-center text-sm">
-		New trainer? <a href={resolve('auth/signup')}>Create an account</a>
+		New trainer? <a
+			href={resolve(data.invite ? `auth/signup?invite=${data.invite}` : 'auth/signup')}
+		>
+			Create an account
+		</a>
 	</p>
 </form>

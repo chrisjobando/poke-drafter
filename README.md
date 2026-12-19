@@ -21,9 +21,10 @@ Requires Node.js 22.17 or newer (SvelteKit 3's minimum; CI uses 24) and npm.
 Run `npm ci` once, then `npm run demo` and open [the simulator](http://127.0.0.1:5312/).
 No `.env`, account or database is needed. This separate SvelteKit app in `src/demo` shares the
 board components and styles, not the production hooks, page actions, Realtime client or API
-lookups. It uses 30 local species with initials instead of remote sprites.
+lookups. It uses 33 local species with initials instead of remote sprites.
 
-- Play as Ada. Choose a Pokémon and draft it. **Simulate** makes one opponent pick;
+- Play as Ada. Select a name in the evolution family to switch previews without making a pick.
+  Use **Draft** to confirm your choice. **Simulate** makes one opponent pick;
   **Autoplay opponents** runs Ben and Cam every 1.5 seconds and waits on your turns.
 - **Draft phase** replaces the current practice gym with a preset. Try **Snake reversal** for
   two consecutive turns, **Last pick** to reach results, or **No active draft** to start with
@@ -87,18 +88,31 @@ src/
   lib/                 imported as #lib/... (see package.json "imports")
     components/        draft, pokemon and form components
     db/                generated types.ts, zod schemas, form action helpers
-    server/            server-only helpers (PokeAPI lookups)
+    server/            server-only Pokémon lookups and private series queries
   routes/
-    (app)/             the draft board (form actions + realtime subscriptions)
+    (app)/             standalone draft board, private series and invites
     (auth)/auth/       signin, signup, create-profile, signout, email confirm
 supabase/
   migrations/          SQL migrations (schema + RLS policies)
 ```
 
+## Private series lobbies
+
+After applying `20261219034127_private_series_lobbies.sql` to your development database, open
+**My series** from the draft board. Create a series to join it as its playing host. Copy the
+group invite into another browser profile, sign in or create a trainer, then select **Join series**.
+Opening the link alone doesn't add a member. Hosts can replace a link without removing members.
+The lobby updates through Realtime; **Refresh** also reloads the roster. Only members can read it.
+
+Allow your app's `/auth/confirm` URL (including the `invite` query parameter) in Supabase Auth
+redirect settings for email confirmation. The invite survives sign-in, signup and profile creation.
+The local simulator does not require this migration. Series gyms and turns are a
+[later milestone](docs/private-series.md); the standalone board is independent.
+
 ## Auth and data access
 
 `src/hooks.server.ts` creates a Supabase server client per request and verifies the session JWT
-once with `getClaims()`. All tables have row level security: signed-in users can read everything,
+once with `getClaims()`. All tables have row level security: signed-in users can read standalone draft data,
 and trainers can only create their own profile and team. A pick is accepted only for the trainer's
 own team, on their turn in the active draft's gym, and only once per round: a team may hold at most
 `round_number` Pokémon, up to six. An RLS policy and a locking trigger

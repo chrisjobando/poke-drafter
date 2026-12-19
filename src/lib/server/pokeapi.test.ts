@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ChainLink } from 'pokenode-ts';
-import { flattenEvolutionChain, toPokeApiSlug } from './pokeapi.ts';
+import { evolutionFamily, toPokeApiSlug } from './pokeapi.ts';
 
 describe('toPokeApiSlug', () => {
 	it.each([
@@ -20,19 +20,29 @@ describe('toPokeApiSlug', () => {
 	});
 });
 
-describe('flattenEvolutionChain', () => {
+describe('evolutionFamily', () => {
 	const link = (name: string, evolves_to: ChainLink[] = []) =>
 		({ species: { name, url: '' }, evolves_to }) as unknown as ChainLink;
 
-	it('includes every branch', () => {
+	it('keeps Eevee evolutions as alternatives, not successive stages', () => {
 		const eevee = link('eevee', [link('vaporeon'), link('jolteon'), link('flareon')]);
 
-		expect(flattenEvolutionChain(eevee)).toEqual(['eevee', 'vaporeon', 'jolteon', 'flareon']);
+		expect(evolutionFamily(eevee)).toEqual({
+			name: 'eevee',
+			next: [
+				{ name: 'vaporeon', next: [] },
+				{ name: 'jolteon', next: [] },
+				{ name: 'flareon', next: [] }
+			]
+		});
 	});
 
-	it('lists stages in order', () => {
+	it('keeps branches attached to the stage they evolve from', () => {
 		const chain = link('oddish', [link('gloom', [link('vileplume'), link('bellossom')])]);
 
-		expect(flattenEvolutionChain(chain)).toEqual(['oddish', 'gloom', 'vileplume', 'bellossom']);
+		expect(evolutionFamily(chain)).toMatchObject({
+			name: 'oddish',
+			next: [{ name: 'gloom', next: [{ name: 'vileplume' }, { name: 'bellossom' }] }]
+		});
 	});
 });

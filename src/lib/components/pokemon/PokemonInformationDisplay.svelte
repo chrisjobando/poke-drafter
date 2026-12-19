@@ -1,65 +1,66 @@
 <script lang="ts">
-	import type { IPokemonDetails } from '#lib/db/schema/DatabaseTypes.ts';
+	import type { EvolutionStage, IPokemonDetails } from '#lib/db/schema/DatabaseTypes.ts';
 	import { capitalizeFirstLetter } from '#lib/utils.ts';
 	import PokemonPreview from './PokemonPreview.svelte';
+	import TypeBadges from './TypeBadges.svelte';
 
 	interface Props {
 		pokemon: IPokemonDetails;
+		disabled: boolean;
 	}
-	const { pokemon }: Props = $props();
-
-	const typeColors: Record<string, string> = {
-		Normal: '#968e85',
-		Fire: '#ed592f',
-		Water: '#3884dd',
-		Electric: '#e3ac10',
-		Grass: '#389d56',
-		Ice: '#55baca',
-		Fighting: '#b42c42',
-		Poison: '#a055ba',
-		Ground: '#bd753e',
-		Flying: '#8592ee',
-		Psychic: '#f25493',
-		Bug: '#89a425',
-		Rock: '#a78d47',
-		Ghost: '#7250a5',
-		Dragon: '#4b5ad5',
-		Dark: '#665460',
-		Steel: '#72889f',
-		Fairy: '#dd73b4'
-	};
+	const { pokemon, disabled }: Props = $props();
 </script>
 
-{#snippet badges(types: string[])}
-	<dd class="flex flex-wrap gap-1">
-		{#each types as type (type)}
-			<span class="type-badge" style:--type-color={typeColors[type]}>{type}</span>
-		{:else}
-			None
-		{/each}
-	</dd>
+{#snippet stage(entry: EvolutionStage, evolved = false)}
+	{@const current = entry.name === pokemon.name}
+	{@const label = capitalizeFirstLetter(entry.name)}
+	<span class="inline-flex items-center gap-1">
+		{#if evolved}<span aria-hidden="true" class="text-muted">→</span>{/if}
+		<button
+			type="submit"
+			name="pokemon_name"
+			value={entry.name}
+			aria-current={current ? 'step' : undefined}
+			aria-disabled={current}
+			aria-label={current ? label : `Preview ${label}`}
+			{disabled}
+		>
+			{label}
+		</button>
+	</span>
+	{#if entry.next.length === 1}
+		{@render stage(entry.next[0], true)}
+	{:else if entry.next.length > 1}
+		<div class="flex flex-[1_1_8rem] items-center gap-1">
+			<span aria-hidden="true" class="text-muted">→</span>
+			<ul class="flex flex-wrap gap-1">
+				{#each entry.next as branch (branch.name)}
+					<li class="flex flex-wrap items-center gap-1">{@render stage(branch)}</li>
+				{/each}
+			</ul>
+		</div>
+	{/if}
 {/snippet}
 
-<div class="ob-stack">
-	<div class="flex min-h-36 items-center justify-center rounded-xl bg-accent/10">
-		<PokemonPreview {pokemon} large />
+<div class="dex-entry">
+	<div class="dex-portrait"><PokemonPreview {pokemon} large /></div>
+	<div class="min-w-0">
+		<h3 class="mb-2 text-2xl">{capitalizeFirstLetter(pokemon.name)}</h3>
+		<TypeBadges types={pokemon.type} />
 	</div>
-	<h3 class="text-2xl">{capitalizeFirstLetter(pokemon.name)}</h3>
-	<dl class="ob-stack text-sm">
-		<div>
-			<dt class="mb-1 font-medium text-muted">{pokemon.type.length === 1 ? 'Type' : 'Types'}</dt>
-			{@render badges(pokemon.type)}
-		</div>
+	<dl class="ob-stack col-span-full text-sm">
 		<div>
 			<dt class="mb-1 font-medium text-muted">
 				{pokemon.weakness.length === 1 ? 'Weakness' : 'Weaknesses'}
 			</dt>
-			{@render badges(pokemon.weakness)}
+			<dd><TypeBadges types={pokemon.weakness} /></dd>
 		</div>
-		{#if pokemon.evolution_chain.length > 1}
+		{#if pokemon.evolutionFamily?.next.length}
 			<div>
-				<dt class="font-medium text-muted">Evolution family</dt>
-				<dd>{pokemon.evolution_chain.map(capitalizeFirstLetter).join(', ')}</dd>
+				<dt class="mb-1 font-medium text-muted">Evolution family</dt>
+				<dd class="dex-family flex flex-wrap items-center gap-1">
+					{@render stage(pokemon.evolutionFamily)}
+				</dd>
 			</div>
 		{/if}
 	</dl>

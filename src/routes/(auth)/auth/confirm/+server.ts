@@ -1,4 +1,5 @@
 import { redirect } from '@sveltejs/kit';
+import { afterAuth, inviteFrom } from '#lib/db/schema/SeriesSchema.ts';
 
 import type { EmailOtpType } from '@supabase/supabase-js';
 
@@ -23,9 +24,10 @@ export const GET = async (event) => {
 			: await supabase.auth.verifyOtp({ token_hash: token_hash as string, type });
 
 		if (error) {
-			throw redirect(303, '/auth/signin');
+			const invite = inviteFrom(url);
+			throw redirect(303, invite ? `/auth/signin?invite=${invite}` : '/auth/signin');
 		}
 	}
 
-	throw redirect(303, safeNextPath(url.searchParams.get('next')));
+	throw redirect(303, afterAuth(url, safeNextPath(url.searchParams.get('next'))));
 };

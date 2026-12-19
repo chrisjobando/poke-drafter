@@ -132,6 +132,79 @@ export type Database = {
           },
         ]
       }
+      series: {
+        Row: {
+          created_at: string
+          host_id: string
+          id: string
+          name: string
+          revision: number
+          status: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          host_id: string
+          id?: string
+          name: string
+          revision?: number
+          status?: string
+        }
+        Update: {
+          created_at?: string
+          host_id?: string
+          id?: string
+          name?: string
+          revision?: number
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "series_host_id_fkey"
+            columns: ["host_id"]
+            isOneToOne: false
+            referencedRelation: "trainers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      series_members: {
+        Row: {
+          display_name: string
+          joined_at: string
+          series_id: string
+          trainer_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          display_name: string
+          joined_at?: string
+          series_id: string
+          trainer_id: string
+        }
+        Update: {
+          display_name?: string
+          joined_at?: string
+          series_id?: string
+          trainer_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "series_members_series_id_fkey"
+            columns: ["series_id"]
+            isOneToOne: false
+            referencedRelation: "series"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "series_members_trainer_id_fkey"
+            columns: ["trainer_id"]
+            isOneToOne: false
+            referencedRelation: "trainers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       teams: {
         Row: {
           gym_id: string
@@ -193,7 +266,13 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      create_series: { Args: { series_name: string }; Returns: string }
+      join_series: { Args: { invite_code: string }; Returns: string }
+      preview_series_invite: { Args: { invite_code: string }; Returns: string }
+      series_invite_code: {
+        Args: { replace_link?: boolean; target_id: string }
+        Returns: string
+      }
     }
     Enums: {
       role: "trainer" | "admin"

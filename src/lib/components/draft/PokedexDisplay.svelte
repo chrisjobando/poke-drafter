@@ -1,29 +1,33 @@
 <script lang="ts">
 	import { applyAction, enhance, type SubmitFunction } from '$app/forms';
 	import { refreshAll } from '$app/navigation';
-	import { Button, Drawer, Notice } from '@chrisjobando/obando-ui/svelte';
-	import { onDestroy } from 'svelte';
+	import { Drawer, Notice } from '@chrisjobando/obando-ui/svelte';
+	import { onDestroy, untrack } from 'svelte';
 	import type { IPokemonDetails } from '#lib/db/schema/DatabaseTypes.ts';
 	import { capitalizeFirstLetter } from '#lib/utils.ts';
 	import { createPokemonSelection } from '../store/pokemonSelectionStore.svelte.ts';
 	import PokemonInformationDisplay from '../pokemon/PokemonInformationDisplay.svelte';
 	import PokemonSearch from './PokemonSearch.svelte';
+	import './pokedex.css';
 
 	interface Props {
+		active: boolean;
+		resetKey?: string;
 		preview?: IPokemonDetails;
 		message?: string;
 		names?: string[];
 	}
-	const { preview, message, names }: Props = $props();
+	const { active, resetKey, preview, message, names }: Props = $props();
 	const selection = createPokemonSelection(() => preview);
 	let lookup = $state<AbortController>();
 	let errorMessage = $derived(message);
 	let drawer = $state(false);
 	let narrow = $state(false);
 	let drafting = $state(false);
+	let lastReset = untrack(() => resetKey);
 
 	function resize(width: number) {
-		narrow = width < 600;
+		narrow = width < 700;
 		if (!narrow) drawer = false;
 	}
 
@@ -36,28 +40,49 @@
 
 	onDestroy(() => lookup?.abort());
 
-	const submitPreview: SubmitFunction<
-		{ selectedPokemon: IPokemonDetails },
-		{ message: string }
-	> = ({ controller }) => {
-		clearPreview();
-		lookup = controller;
-		return async ({ result }) => {
-			if (controller.signal.aborted) return;
-			lookup = undefined;
-			if (result.type === 'success' && result.data) {
-				selection.selectedPokemon = result.data.selectedPokemon;
-				drawer = narrow;
-			} else if (result.type === 'failure') {
-				errorMessage = result.data?.message || 'Could not load this Pokémon.';
+	$effect(() => {
+		// Cancel stale lookups and close the phone dialog when the turn changes.
+		if (!active || resetKey !== lastReset) {
+			lastReset = resetKey;
+			untrack(() => {
+				drawer = false;
+				selection.pokemonName = '';
+				clearPreview();
+			});
+		}
+	});
+
+	type PreviewSubmit = SubmitFunction<{ selectedPokemon: IPokemonDetails }, { message: string }>;
+
+	const submitPreview =
+		(fromFamily: boolean): PreviewSubmit =>
+		({ controller, cancel, formData }) => {
+			if (!active || drafting) return cancel();
+			if (fromFamily) {
+				if (formData.get('pokemon_name') === selection.selectedPokemon?.name) return cancel();
+				// Keep the family and the phone drawer in place while switching stages.
+				lookup?.abort();
+				errorMessage = undefined;
 			} else {
-				await applyAction(result);
+				clearPreview();
 			}
+			lookup = controller;
+			return async ({ result }) => {
+				if (controller.signal.aborted) return;
+				lookup = undefined;
+				if (result.type === 'success' && result.data) {
+					selection.selectedPokemon = result.data.selectedPokemon;
+					if (!fromFamily) drawer = narrow;
+				} else if (result.type === 'failure') {
+					errorMessage = result.data?.message || 'Could not load this Pokémon.';
+				} else {
+					await applyAction(result);
+				}
+			};
 		};
-	};
 
 	const submitDraft: SubmitFunction<undefined, { message: string }> = ({ cancel }) => {
-		if (drafting) return cancel();
+		if (drafting || lookup || !active) return cancel();
 		drafting = true;
 		errorMessage = undefined;
 		return async ({ result }) => {
@@ -82,53 +107,110 @@
 
 {#snippet details(pokemon: IPokemonDetails)}
 	<div class="ob-stack">
-		<PokemonInformationDisplay {pokemon} />
-		{#if errorMessage}<Notice kind="error">{errorMessage}</Notice>{/if}
+		<form
+			class="dex-readout"
+			method="POST"
+			action="?/previewPokemon"
+			use:enhance={submitPreview(true)}
+			aria-busy={!!lookup}
+		>
+			<PokemonInformationDisplay {pokemon} disabled={drafting || !active} />
+		</form>
 		<form method="POST" action="?/draftPokemon" use:enhance={submitDraft}>
+			{#if errorMessage}<Notice kind="error">{errorMessage}</Notice>{/if}
 			<input type="hidden" name="pokemon_name" value={pokemon.name} />
-			<Button class="w-full" type="submit" busy={drafting}>
-				{drafting ? 'Drafting…' : `Draft ${capitalizeFirstLetter(pokemon.name)}`}
-			</Button>
+			<button
+				class="dex-gold w-full"
+				type="submit"
+				disabled={drafting || !!lookup}
+				aria-busy={drafting || !!lookup}
+			>
+				{drafting
+					? 'Drafting…'
+					: lookup
+						? 'Scanning…'
+						: `Draft ${capitalizeFirstLetter(pokemon.name)}`}
+			</button>
 		</form>
 	</div>
 {/snippet}
 
-<section aria-label="Pokédex" class="ob-layout" bind:clientWidth={null, resize}>
-	<div class="ob-split">
-		<div class="ob-stack ob-surface">
-			<h2>Pokédex</h2>
-			<PokemonSearch
-				{selection}
-				{names}
-				submit={submitPreview}
-				onclear={clearPreview}
-				loading={!!lookup}
-				disabled={drafting}
-			/>
-			{#if lookup}
-				<Notice kind="loading">Looking up {selection.pokemonName}…</Notice>
-			{:else if selection.selectedPokemon}
-				<div class="ob-drawer-trigger">
-					<Button onclick={() => (drawer = true)}>
-						Review {capitalizeFirstLetter(selection.selectedPokemon.name)}
-					</Button>
+<section aria-label="Pokédex" class="dex" class:closed={!active} bind:clientWidth={null, resize}>
+	<div class="dex-stage" inert={!active}>
+		<div class="dex-shell">
+			<div class="dex-head">
+				<div class="dex-lights" aria-hidden="true">
+					<span class="dex-lens"></span><i></i><i></i><i></i>
 				</div>
-			{:else if errorMessage}
-				<Notice kind="error">{errorMessage}</Notice>
+				<h2>Pokédex</h2>
+			</div>
+			<div class="dex-lid">
+				<div class="dex-controls">
+					{#key resetKey}
+						<PokemonSearch
+							{selection}
+							{names}
+							submit={submitPreview(false)}
+							onclear={clearPreview}
+							loading={!!lookup}
+							disabled={drafting || !active}
+						/>
+					{/key}
+					{#if narrow && errorMessage && !selection.selectedPokemon}
+						<div class="rounded-lg bg-surface"><Notice kind="error">{errorMessage}</Notice></div>
+					{:else if narrow}
+						<button
+							type="button"
+							class="dex-gold"
+							disabled={!selection.selectedPokemon || drafting || !!lookup}
+							onclick={() => (drawer = true)}
+						>
+							{lookup
+								? 'Scanning…'
+								: selection.selectedPokemon
+									? `Review ${capitalizeFirstLetter(selection.selectedPokemon.name)}`
+									: 'Review selection'}
+						</button>
+					{/if}
+				</div>
+				<div class="dex-cover" aria-hidden="true">
+					<img src="/favicon.png" width="76" height="76" alt="" />
+					<strong>Pokédex</strong>
+					<span></span>
+				</div>
+			</div>
+			<div class="dex-hinge" aria-hidden="true"></div>
+			{#if !narrow}
+				<section class="dex-panel" aria-label="Pokémon details">
+					<div class="dex-bezel">
+						<div class="dex-screen" aria-live="polite">
+							{#if selection.selectedPokemon}
+								{@render details(selection.selectedPokemon)}
+							{:else if errorMessage}
+								<Notice kind="error">{errorMessage}</Notice>
+							{:else}
+								<div class="dex-standby">
+									<svg
+										aria-hidden="true"
+										viewBox="0 0 96 84"
+										fill="none"
+										stroke="currentColor"
+										stroke-width="3"
+									>
+										<path d="M4 20V4h16m56 0h16v16M4 64v16h16m56 0h16V64" />
+										<circle cx="48" cy="42" r="26" stroke-dasharray="3 4" />
+										<path fill="currentColor" stroke="none" d="M46 23h12l-8 14h12L38 63l6-18H33z" />
+									</svg>
+									<h3>{lookup ? 'Scanning…' : 'Ready to scan'}</h3>
+									<p>Search by name or press a blue key to preview a Pokémon.</p>
+								</div>
+							{/if}
+						</div>
+						<div class="dex-speaker" aria-hidden="true"></div>
+					</div>
+				</section>
 			{/if}
 		</div>
-		{#if !narrow}
-			<section class="ob-surface ob-stack" aria-label="Pokémon details">
-				{#if selection.selectedPokemon}
-					{@render details(selection.selectedPokemon)}
-				{:else}
-					<h2>Preview</h2>
-					<p class="text-muted">
-						Choose a Pokémon to see its types, weaknesses and evolution family before drafting.
-					</p>
-				{/if}
-			</section>
-		{/if}
 	</div>
 	<Drawer title="Pokémon details" bind:open={drawer}>
 		{#if narrow && selection.selectedPokemon}

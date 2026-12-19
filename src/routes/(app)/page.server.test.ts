@@ -4,7 +4,10 @@ import { actions } from './+page.server.ts';
 vi.mock('#lib/server/pokeapi.ts', () => ({
 	getPokemonDetails: vi.fn(async (name: string) => ({
 		avatar_url: 'https://example.com/pikachu.png',
-		evolution_chain: ['pichu', 'pikachu', 'raichu'],
+		evolutionFamily: {
+			name: 'pichu',
+			next: [{ name: 'pikachu', next: [{ name: 'raichu', next: [] }] }]
+		},
 		name,
 		pokemon_id: '25',
 		type: ['Electric'],

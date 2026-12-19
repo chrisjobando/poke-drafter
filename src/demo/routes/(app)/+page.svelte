@@ -124,15 +124,13 @@
 					<p>Last pick: <strong>{game.lastTrainer}</strong> picked {game.lastPick}</p>
 				{/if}
 			</div>
-			{#if myTurn}
-				{#key `${scenario}:${draft.picks.length}`}
-					<PokedexDisplay
-						names={game.available}
-						preview={form?.selectedPokemon}
-						message={form && !form.success ? form.message : undefined}
-					/>
-				{/key}
-			{/if}
+			<PokedexDisplay
+				active={myTurn}
+				resetKey={`${scenario}:${draft.picks.length}`}
+				names={game.available}
+				preview={form?.selectedPokemon}
+				message={form && !form.success ? form.message : undefined}
+			/>
 			<DraftDisplay
 				activeTrainer={game.current}
 				trainerName={player}
