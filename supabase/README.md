@@ -34,16 +34,39 @@ migration.
   `least(6, round_number)` per team by the `check_team_pick_limit` trigger.
 - Tables the draft board listens to must be added to the `supabase_realtime` publication.
 
-## Series lobbies
+## Private series
 
 `series` and `series_members` are readable only by members. Authenticated callers use
 `create_series`, `join_series`, `preview_series_invite` and the host-only `series_invite_code`
 function rather than direct writes. Replacing the link rotates its private seed. Only the
 series revision is needed to trigger a roster refresh; invitation seeds are not published.
 
-To check the migration locally, apply the migrations to a disposable Supabase instance and run
-`psql -v ON_ERROR_STOP=1 -f supabase/tests/private_series.sql` from the repo root with `PGHOST`,
-`PGPORT`, `PGUSER` and `PGDATABASE` pointing to that instance. The script rolls back its fixtures.
+`start_series_gym`, `pick_series_species` and `finish_series` lock the series row and check
+the caller and expected revision. App users cannot write gyms or turns directly.
+Starting locks the roster (minimum two trainers); the first unfilled turn is current.
+`series_gym_board` returns one member-scoped snapshot. The client subscribes to the series
+revision rather than individual turn events.
+
+`start_scouted_gym` calls `start_series_gym` and saves up to two distinct specialties, leader, level cap
+and opponent IDs in the same transaction. The board snapshot includes these details in live gyms
+and results. A name-only gym still works. Only the scouting roster accepts the alternate form IDs
+for Heat, Wash and Mow Rotom and Alolan Raichu; draft picks always use the national species ID.
+
+`src/lib/species.json` maps national species IDs to English names and default-form types from
+[PokéAPI's CSV data](https://github.com/PokeAPI/pokeapi/tree/master/data/v2/csv)
+(`pokemon_species`, `pokemon_species_names`, `pokemon`, `pokemon_types`, `types`).
+The supported IDs are 1–1025. Keep IDs stable. Expanding that range requires a new migration
+updating the turn constraint, pick validation and gym capacity check as well as the catalog.
+
+To check the migrations locally, apply them to a disposable Supabase instance and run these
+commands from the repo root with `PGHOST`, `PGPORT`, `PGUSER` and `PGDATABASE` pointing to it.
+Both scripts roll back their fixtures.
+
+```bash
+psql -v ON_ERROR_STOP=1 -f supabase/tests/private_series.sql
+psql -v ON_ERROR_STOP=1 -f supabase/tests/series_gyms.sql
+```
+
 Generate local types with `npx supabase gen types typescript --schema public` against that stack;
 `npm run db:pull` instead reads the hosted schema.
 

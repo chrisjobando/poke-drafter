@@ -2,7 +2,8 @@
 	import { invalidate } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { Button, Notice, TextField } from '@chrisjobando/obando-ui/svelte';
-	import { FormMessage } from '#lib/components/forms/index.ts';
+	import { FormMessage, GymSetup } from '#lib/components/forms/index.ts';
+	import { watchSeries } from '#lib/series/realtime.ts';
 	import type { PageProps } from './$types';
 
 	const { data, form }: PageProps = $props();
@@ -13,6 +14,9 @@
 	let feedback = $state('');
 	let copyFailed = $state(false);
 	let replacing = $state(false);
+	let ending = $state(false);
+	const live = $derived(lobby.gyms.find((gym) => !gym.completed_at));
+	const history = $derived(lobby.gyms.filter((gym) => gym.completed_at));
 
 	async function copy(link: string) {
 		try {
@@ -25,25 +29,14 @@
 		}
 	}
 
-	$effect(() => {
-		const id = seriesId;
-		const supabase = client;
-		const refresh = () => invalidate(`series:${id}`);
-		const channel = supabase
-			.channel(`lobby:${id}`)
-			.on(
-				'postgres_changes',
-				{ event: 'UPDATE', schema: 'public', table: 'series', filter: `id=eq.${id}` },
-				refresh
-			)
-			.subscribe((status) => {
-				disconnected = status !== 'SUBSCRIBED';
-				if (status === 'SUBSCRIBED') refresh();
-			});
-		return () => {
-			supabase.removeChannel(channel);
-		};
-	});
+	$effect(() =>
+		watchSeries(
+			client,
+			seriesId,
+			() => lobby.revision,
+			(offline) => (disconnected = offline)
+		)
+	);
 </script>
 
 <svelte:head><title>{lobby.name} | PokeDrafter</title></svelte:head>
@@ -51,10 +44,28 @@
 <div class="grid gap-5">
 	<a class="justify-self-start text-sm" href={resolve('/(app)/series')}>← My series</a>
 	<div class="board-banner grid justify-items-start gap-2 rounded-2xl border border-line p-6">
-		<p class="draft-status rounded-md py-1 pr-2 text-sm font-semibold">Private series · Lobby</p>
+		<p class="draft-status rounded-md py-1 pr-2 text-sm font-semibold">
+			Private series · {lobby.status === 'lobby'
+				? 'Lobby'
+				: lobby.status === 'complete'
+					? 'Complete'
+					: live
+						? 'Drafting'
+						: 'Between gyms'}
+		</p>
 		<h1 class="ob-title">{lobby.name}</h1>
 	</div>
-	<div class="grid items-start gap-5 md:grid-cols-[1.25fr_1fr]">
+	<FormMessage {form} />
+	{#if live}
+		<a
+			class="ob-surface ob-cluster justify-between"
+			href={resolve('/(app)/series/[seriesId]/gyms/[gymId]', { seriesId, gymId: live.id })}
+		>
+			<strong class="wrap-anywhere">Gym {live.position} · {live.label}</strong>
+			Open live draft →
+		</a>
+	{/if}
+	<div class="grid items-start gap-5 @min-[64rem]/app:grid-cols-[1fr_1.25fr]">
 		<section class="ob-surface ob-stack">
 			<div class="ob-cluster justify-between">
 				<h2>Trainers ({lobby.members.length})</h2>
@@ -85,10 +96,8 @@
 					</li>
 				{/each}
 			</ul>
-		</section>
-		<section class="ob-surface ob-stack">
 			{#if lobby.inviteUrl}
-				<h2>Invite trainers</h2>
+				<h2 class="border-t border-line/30 pt-4">Invite trainers</h2>
 				<p class="text-muted">
 					Anyone with this link can sign in and join. Share it only with your group.
 				</p>
@@ -100,7 +109,6 @@
 				/>
 				<Button onclick={() => lobby.inviteUrl && copy(lobby.inviteUrl)}>Copy invite link</Button>
 				{#if feedback}<Notice kind={copyFailed ? 'error' : 'success'}>{feedback}</Notice>{/if}
-				<FormMessage {form} />
 				{#if data.replaced && !feedback && !replacing}
 					<Notice kind="success">Link replaced. The old link no longer works.</Notice>
 				{/if}
@@ -122,9 +130,57 @@
 						Replace invite link
 					</button>
 				{/if}
-			{:else}
+			{/if}
+		</section>
+		<section class="ob-surface ob-stack">
+			{#if lobby.status === 'lobby' && !lobby.isHost}
 				<h2>Series lobby</h2>
 				<p class="text-muted">You’re on the roster. Only the host can manage the group invite.</p>
+			{:else if history.length}
+				<h2>Gym results</h2>
+				{#each history as gym (gym.id)}
+					<a
+						class="wrap-anywhere"
+						href={resolve('/(app)/series/[seriesId]/gyms/[gymId]', { seriesId, gymId: gym.id })}
+					>
+						Gym {gym.position} · {gym.label}
+					</a>
+				{/each}
+			{:else if live}
+				<h2>Roster locked</h2>
+				<p class="text-muted">All six rounds are saved. Open the live draft to follow each pick.</p>
+			{/if}
+			{#if lobby.isHost && !live && lobby.status !== 'complete'}
+				{#if lobby.members.length < 2}
+					<h2>First gym</h2>
+					<p class="text-muted">
+						At least two trainers are needed. Share the invite to get started.
+					</p>
+				{:else if lobby.remaining < lobby.needed}
+					<Notice kind="info">
+						{lobby.remaining} species remain. A new gym needs {lobby.needed}.
+					</Notice>
+				{:else}
+					<GymSetup revision={lobby.revision} first={!history.length} errors={form?.errors} />
+				{/if}
+				{#if history.length}
+					{#if ending}
+						<form method="POST" action="?/finish" class="ob-stack">
+							<input type="hidden" name="revision" value={lobby.revision} />
+							<p>Results will stay available, but no more gyms can start.</p>
+							<div class="ob-cluster">
+								<Button type="submit">Confirm end</Button>
+								<Button type="button" variant="secondary" onclick={() => (ending = false)}>
+									Cancel
+								</Button>
+							</div>
+						</form>
+					{:else}
+						<Button variant="secondary" onclick={() => (ending = true)}>End series</Button>
+					{/if}
+				{/if}
+			{:else if !live && lobby.status === 'active'}
+				<p class="text-muted">Waiting for the host to start another gym or end the series.</p>
 			{/if}
 		</section>
 	</div>

@@ -12,7 +12,7 @@ export function toPokeApiSlug(name: string) {
 		.toLowerCase()
 		.replace(/♀/g, '-f')
 		.replace(/♂/g, '-m')
-		.replace(/['.:]/g, '')
+		.replace(/['’.:]/g, '')
 		.trim()
 		.replace(/\s+/g, '-');
 }

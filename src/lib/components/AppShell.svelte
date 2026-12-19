@@ -1,5 +1,8 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
+	import { dev } from '$app/env';
+	import { page } from '$app/state';
+	import LocalViewport from './LocalViewport.svelte';
 	import { parallax } from '@chrisjobando/obando-ui/parallax';
 	import { Button } from '@chrisjobando/obando-ui/svelte';
 	import { onMount, type Snippet } from 'svelte';
@@ -38,75 +41,89 @@
 	});
 </script>
 
-<div class="ob-depth flex min-h-dvh flex-col">
-	<div class="ob-dots" aria-hidden="true" use:parallax></div>
-	<header class="border-b border-line bg-surface">
-		<div class="page-width flex flex-wrap items-center justify-between gap-3 py-3">
-			<a
-				href={resolve('/(app)')}
-				class="flex items-center gap-2 font-heading text-xl font-bold tracking-tight text-ink no-underline sm:text-2xl"
-			>
-				<img src="/favicon.png" width="36" height="36" alt="" class="[image-rendering:pixelated]" />
-				<span class={signedIn ? 'max-[23rem]:sr-only' : undefined}>PokeDrafter</span>
-			</a>
-			<div class="ob-cluster">
-				<fieldset class="flex rounded-xl border border-line bg-canvas p-0.5">
-					<legend class="sr-only">Color theme</legend>
-					{#each modes as mode (mode.name)}
-						<label title={mode.label} class="relative cursor-pointer">
-							<input
-								type="radio"
-								name="theme"
-								class="peer sr-only"
-								checked={theme === mode.name}
-								onchange={() => setTheme(mode.name)}
-							/>
-							<span
-								class="flex size-9 items-center justify-center rounded-lg text-muted peer-checked:bg-accent peer-checked:text-[var(--ob-on-accent)] peer-focus-visible:outline-2 peer-focus-visible:outline-focus sm:size-10"
-							>
-								<span class="sr-only">{mode.label}</span>
+{#snippet app()}
+	<div class="ob-depth @container/app flex min-h-[var(--view-height,100dvh)] flex-col">
+		<div class="ob-dots" aria-hidden="true" use:parallax></div>
+		<header class="border-b border-line bg-surface">
+			<div class="page-width flex flex-wrap items-center justify-between gap-3 py-3">
+				<a
+					href={resolve('/(app)')}
+					class="flex items-center gap-2 font-heading text-xl font-bold tracking-tight text-ink no-underline @min-[40rem]/app:text-2xl"
+				>
+					<img
+						src="/favicon.png"
+						width="36"
+						height="36"
+						alt=""
+						class="[image-rendering:pixelated]"
+					/>
+					<span class={signedIn ? '@max-[23rem]/app:sr-only' : undefined}>PokeDrafter</span>
+				</a>
+				<div class="ob-cluster">
+					<fieldset class="flex rounded-xl border border-line bg-canvas p-0.5">
+						<legend class="sr-only">Color theme</legend>
+						{#each modes as mode (mode.name)}
+							<label title={mode.label} class="relative cursor-pointer">
+								<input
+									type="radio"
+									name="theme"
+									class="peer sr-only"
+									checked={theme === mode.name}
+									onchange={() => setTheme(mode.name)}
+								/>
+								<span
+									class="flex size-9 items-center justify-center rounded-lg text-muted peer-checked:bg-accent peer-checked:text-[var(--ob-on-accent)] peer-focus-visible:outline-2 peer-focus-visible:outline-focus @min-[40rem]/app:size-10"
+								>
+									<span class="sr-only">{mode.label}</span>
+									<svg
+										aria-hidden="true"
+										viewBox="0 0 24 24"
+										width="19"
+										height="19"
+										fill="none"
+										stroke="currentColor"
+										stroke-width="1.8"
+										stroke-linejoin="round"
+										stroke-linecap="round"
+									>
+										<path d={mode.path} />
+									</svg>
+								</span>
+							</label>
+						{/each}
+					</fieldset>
+					{#if signedIn}
+						<form action="/auth/signout" method="POST">
+							<Button variant="secondary" type="submit" title="Sign out">
+								<span class="@max-[40rem]/app:sr-only">Sign out</span>
 								<svg
+									class="@min-[40rem]/app:hidden"
 									aria-hidden="true"
 									viewBox="0 0 24 24"
-									width="19"
-									height="19"
+									width="18"
+									height="18"
 									fill="none"
 									stroke="currentColor"
-									stroke-width="1.8"
-									stroke-linejoin="round"
+									stroke-width="2"
 									stroke-linecap="round"
+									stroke-linejoin="round"
 								>
-									<path d={mode.path} />
+									<path d="M10 4H4v16h6m0-8h11m-5-5 5 5-5 5" />
 								</svg>
-							</span>
-						</label>
-					{/each}
-				</fieldset>
-				{#if signedIn}
-					<form action="/auth/signout" method="POST">
-						<Button variant="secondary" type="submit" title="Sign out">
-							<span class="max-sm:sr-only">Sign out</span>
-							<svg
-								class="sm:hidden"
-								aria-hidden="true"
-								viewBox="0 0 24 24"
-								width="18"
-								height="18"
-								fill="none"
-								stroke="currentColor"
-								stroke-width="2"
-								stroke-linecap="round"
-								stroke-linejoin="round"
-							>
-								<path d="M10 4H4v16h6m0-8h11m-5-5 5 5-5 5" />
-							</svg>
-						</Button>
-					</form>
-				{/if}
+							</Button>
+						</form>
+					{/if}
+				</div>
 			</div>
-		</div>
-	</header>
-	<main class="page-width flex flex-1 flex-col py-6 sm:py-10">
-		{@render children()}
-	</main>
-</div>
+		</header>
+		<main class="page-width flex flex-1 flex-col py-6 @min-[40rem]/app:py-10">
+			{@render children()}
+		</main>
+	</div>
+{/snippet}
+
+{#if dev && ['localhost', '127.0.0.1', '[::1]'].includes(page.url.hostname)}
+	<LocalViewport>{@render app()}</LocalViewport>
+{:else}
+	{@render app()}
+{/if}

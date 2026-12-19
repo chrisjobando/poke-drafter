@@ -1,9 +1,5 @@
-<script lang="ts">
-	interface Props {
-		types: string[];
-	}
-	const { types }: Props = $props();
-	const colors: Record<string, string> = {
+<script module lang="ts">
+	export const typeColors: Record<string, string> = {
 		Normal: '#968e85',
 		Fire: '#ed592f',
 		Water: '#3884dd',
@@ -25,9 +21,16 @@
 	};
 </script>
 
+<script lang="ts">
+	interface Props {
+		types: string[];
+	}
+	const { types }: Props = $props();
+</script>
+
 <span class="flex flex-wrap gap-1">
 	{#each types as type (type)}
-		<span class="type-badge" style:--type-color={colors[type]}>{type}</span>
+		<span class="type-badge" style:--type-color={typeColors[type]}>{type}</span>
 	{:else}
 		None
 	{/each}

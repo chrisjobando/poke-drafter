@@ -168,6 +168,51 @@ export type Database = {
           },
         ]
       }
+      series_gyms: {
+        Row: {
+          completed_at: string | null
+          gym_types: string[]
+          id: string
+          label: string
+          leader_name: string | null
+          leader_team: number[]
+          level_cap: number | null
+          position: number
+          series_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          completed_at?: string | null
+          gym_types?: string[]
+          id?: string
+          label: string
+          leader_name?: string | null
+          leader_team?: number[]
+          level_cap?: number | null
+          position: number
+          series_id: string
+        }
+        Update: {
+          completed_at?: string | null
+          gym_types?: string[]
+          id?: string
+          label?: string
+          leader_name?: string | null
+          leader_team?: number[]
+          level_cap?: number | null
+          position?: number
+          series_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "series_gyms_series_id_fkey"
+            columns: ["series_id"]
+            isOneToOne: false
+            referencedRelation: "series"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       series_members: {
         Row: {
           display_name: string
@@ -202,6 +247,52 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "trainers"
             referencedColumns: ["id"]
+          },
+        ]
+      }
+      series_turns: {
+        Row: {
+          gym_id: string
+          picked_at: string | null
+          round_number: number
+          series_id: string
+          species_id: number | null
+          trainer_id: string
+          turn_number: number
+        }
+        ComputedFields: never
+        Insert: {
+          gym_id: string
+          picked_at?: string | null
+          round_number: number
+          series_id: string
+          species_id?: number | null
+          trainer_id: string
+          turn_number: number
+        }
+        Update: {
+          gym_id?: string
+          picked_at?: string | null
+          round_number?: number
+          series_id?: string
+          species_id?: number | null
+          trainer_id?: string
+          turn_number?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "series_turns_series_id_gym_id_fkey"
+            columns: ["series_id", "gym_id"]
+            isOneToOne: false
+            referencedRelation: "series_gyms"
+            referencedColumns: ["series_id", "id"]
+          },
+          {
+            foreignKeyName: "series_turns_series_id_trainer_id_fkey"
+            columns: ["series_id", "trainer_id"]
+            isOneToOne: false
+            referencedRelation: "series_members"
+            referencedColumns: ["series_id", "trainer_id"]
           },
         ]
       }
@@ -267,10 +358,48 @@ export type Database = {
     }
     Functions: {
       create_series: { Args: { series_name: string }; Returns: string }
+      finish_series: {
+        Args: { expected_revision: number; target_id: string }
+        Returns: number
+      }
       join_series: { Args: { invite_code: string }; Returns: string }
+      pick_series_species: {
+        Args: {
+          expected_revision: number
+          expected_turn: number
+          species: number
+          target_gym: string
+          target_id: string
+        }
+        Returns: number
+      }
       preview_series_invite: { Args: { invite_code: string }; Returns: string }
+      series_gym_board: {
+        Args: { target_gym: string; target_id: string }
+        Returns: Json
+      }
       series_invite_code: {
         Args: { replace_link?: boolean; target_id: string }
+        Returns: string
+      }
+      start_scouted_gym: {
+        Args: {
+          cap?: number
+          expected_revision: number
+          gym_label: string
+          leader?: string
+          opponents?: number[]
+          specialties?: string[]
+          target_id: string
+        }
+        Returns: string
+      }
+      start_series_gym: {
+        Args: {
+          expected_revision: number
+          gym_label: string
+          target_id: string
+        }
         Returns: string
       }
     }

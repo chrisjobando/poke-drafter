@@ -60,6 +60,10 @@ const TYPE_CHART: Record<string, { double: string[]; half: string[]; none: strin
 	fairy: { double: ['fighting', 'dragon', 'dark'], half: ['fire', 'poison', 'steel'], none: [] }
 };
 
+export const gymTypes = Object.keys(TYPE_CHART).map(
+	(name) => name[0].toUpperCase() + name.slice(1)
+);
+
 function multiplier(attackingType: string, defendingType: string) {
 	const { double, half, none } = TYPE_CHART[attackingType];
 	if (none.includes(defendingType)) return 0;
@@ -68,10 +72,14 @@ function multiplier(attackingType: string, defendingType: string) {
 	return 1;
 }
 
+export function effectiveness(attack: string, defenders: string[]) {
+	return defenders.reduce(
+		(total, type) => total * multiplier(attack.toLowerCase(), type.toLowerCase()),
+		1
+	);
+}
+
 /** Attacking types that deal more than normal damage to a Pokémon with these (lowercase) types */
 export function getWeaknesses(defendingTypes: string[]) {
-	return Object.keys(TYPE_CHART).filter(
-		(attackingType) =>
-			defendingTypes.reduce((total, type) => total * multiplier(attackingType, type), 1) > 1
-	);
+	return Object.keys(TYPE_CHART).filter((attack) => effectiveness(attack, defendingTypes) > 1);
 }

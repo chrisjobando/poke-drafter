@@ -1,10 +1,50 @@
 import { z } from 'zod';
+import { TEAM_SIZE } from '#lib/constants.ts';
+import { gymTypes } from '#lib/typeChart.ts';
+import { findOpponent } from '#lib/series/scouting.ts';
 
 export const SeriesSchema = z.object({
 	name: z.string().trim().min(1, 'Enter a series name.').max(64, 'Use up to 64 characters.')
 });
 
 export const InviteCode = z.string().regex(/^[0-9a-f]{64}$/);
+
+const counter = z.coerce.number().int().positive().max(2147483647);
+export const SeriesCommand = z.object({ revision: counter });
+export const GymSpecialties = z
+	.array(z.enum(gymTypes))
+	.max(2, 'Choose up to two specialties.')
+	.refine((types) => new Set(types).size === types.length, 'Choose distinct specialties.');
+const opponent = z
+	.string()
+	.trim()
+	.max(64)
+	.transform((name, ctx) => {
+		if (!name) return null;
+		const entry = findOpponent(name);
+		if (entry) return entry.id;
+		ctx.addIssue({
+			code: 'custom',
+			message: `Unknown opponent: ${name}. Choose a name from the list.`
+		});
+		return z.NEVER;
+	});
+export const StartGym = SeriesCommand.extend({
+	label: z.string().trim().min(1, 'Enter a gym name.').max(64, 'Use up to 64 characters.'),
+	specialties: GymSpecialties.default([]),
+	leader: z.string().trim().max(64, 'Use up to 64 characters.').default(''),
+	cap: z.preprocess(
+		(value) => (value === '' ? undefined : value),
+		z.coerce.number().int().min(1).max(100).optional()
+	),
+	opponents: z
+		.array(opponent)
+		.max(TEAM_SIZE)
+		.default([])
+		.transform((ids) => ids.filter((id) => id !== null))
+});
+export const SpeciesName = z.string().trim().min(1).max(64);
+export const SeriesPick = SeriesCommand.extend({ turn: counter, pokemon_name: SpeciesName });
 
 export function inviteFrom(url: URL) {
 	const parsed = InviteCode.safeParse(url.searchParams.get('invite'));

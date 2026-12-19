@@ -31,7 +31,7 @@
 			<p class="text-sm text-muted">The Pokédex opens when it’s your turn.</p>
 		{/if}
 	</div>
-	<div class="grid items-start gap-5 lg:grid-cols-2">
+	<div class="grid items-start gap-5 @min-[64rem]/app:grid-cols-2">
 		<TeamDisplay name={`${trainerName} (you)`} team={trainerPokemonData} active={userActive} />
 		{#each otherTrainerData as { trainerData, teamPokemonData } (trainerData.id)}
 			<TeamDisplay

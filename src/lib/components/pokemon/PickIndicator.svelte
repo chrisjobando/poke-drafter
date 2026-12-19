@@ -29,9 +29,15 @@
 	{/if}
 </svg>
 <span class:sr-only={!full}>
-	{pick.mine ? 'On your team' : `Already drafted by ${pick.trainer}`}
+	{pick.mine
+		? pick.gym
+			? 'You drafted this earlier'
+			: 'On your team'
+		: `Already drafted by ${pick.trainer}`}
 	{#if full}
 		<small class="block font-normal">
+			{#if pick.gym}{pick.gym} ·
+			{/if}
 			{pick.round === undefined ? `Pick ${pick.pick}` : `Round ${pick.round} · Pick ${pick.pick}`}
 		</small>
 	{/if}

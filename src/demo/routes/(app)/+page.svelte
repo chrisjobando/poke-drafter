@@ -121,7 +121,7 @@
 		{#if form && !form.success && !myTurn}<Notice kind="error">{form.message}</Notice>{/if}
 		{#if draft && game}
 			<div
-				class="board-banner grid justify-items-start gap-2 rounded-2xl border border-line p-5 sm:p-7"
+				class="board-banner grid justify-items-start gap-2 rounded-2xl border border-line p-5 @min-[40rem]/app:p-7"
 			>
 				<h1 class="ob-title">{game.current ? 'Draft board' : 'Final teams'}</h1>
 				<p class="draft-status rounded-md py-1 pr-2 font-medium" role="status">
@@ -149,6 +149,7 @@
 			</div>
 			<PokedexDisplay
 				active={myTurn}
+				trainerId="practice"
 				onpick={(pick) => {
 					if (!pending) capture = pick;
 				}}

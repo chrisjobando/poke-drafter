@@ -121,7 +121,7 @@
 {#if draftData}
 	<div class="relative grid gap-6">
 		<div
-			class="board-banner grid justify-items-start gap-2 rounded-2xl border border-line p-5 sm:p-7"
+			class="board-banner grid justify-items-start gap-2 rounded-2xl border border-line p-5 @min-[40rem]/app:p-7"
 		>
 			<h1 class="ob-title">Draft board</h1>
 			<p
@@ -143,6 +143,7 @@
 		{#key draftData.active_gym}
 			<PokedexDisplay
 				active={userActive}
+				trainerId={data.trainerData.id}
 				{drafted}
 				onpick={(pick) => (capture = pick)}
 				holdOpen={arriving?.mine}

@@ -1,7 +1,7 @@
 # PokeDrafter
 
-A Pokémon draft tool. For each gym, trainers take turns picking Pokémon until every team has six;
-a Pokémon can be drafted only once per gym. Picks show up live for everyone in the draft.
+A Pokémon draft tool. Trainers take turns picking teams of six. In a private series, a species
+can be picked only once across all gyms. The standalone board limits picks to once per gym.
 
 ## Stack
 
@@ -15,6 +15,11 @@ a Pokémon can be drafted only once per gym. Picks show up live for everyone in 
 ## Setup
 
 Requires Node.js 22.17 or newer (SvelteKit 3's minimum; CI uses 24) and npm.
+
+When running `npm run dev` or `npm run demo` on localhost, the **Local preview** toolbar switches
+between Mobile (390px), Tablet (768px) and Desktop (1280px or wider) without reloading the app.
+The preview scales down to fit and remembers the view for that tab. The toolbar is absent from
+production builds. Changing the view does not change which database the app uses.
 
 ### Local demo (no Supabase or PokéAPI)
 
@@ -107,9 +112,34 @@ supabase/
   migrations/          SQL migrations (schema + RLS policies)
 ```
 
-## Private series lobbies
+## Pokédex
 
-After applying `20261219034127_private_series_lobbies.sql` to your development database, open
+The six keys show **Recommended** picks by default. Ranking considers the gym specialties,
+same-type attacks against the leader's actual team, unprotected weaknesses and repeated types
+on your current team, and default-form base stats. The shortlist favors distinct type combinations
+and never recommends taken species. See **Draft fit** in the preview for the reasoning.
+
+Search by name or national number (for example `#025`). Clear the search to return to your
+shortlist. Star a species in its preview or in **Browse** to save it to **Favorites**. Stars are
+stored per trainer in this browser, not on the server. The keys show the six most recent favorites.
+**Browse** opens the full-screen PC. Choose **Close** or press Escape to return to the handheld
+with your selection. Reduced motion skips the device swap. Filter by type, generation or
+availability, and sort by matchup, number or base stats. **Recommended** puts the six handheld
+picks first, ordered by score. Filters narrow that same shortlist rather than assigning new badges. **Draft score**
+sorts purely by the number on each card, including taken species unless filtered out.
+Gold trim marks recommendations, a lock marks another trainer's
+pick and a check marks yours. Select a card to inspect all six base stats and evolution stages
+beside the grid, or in the details drawer on phones. Close the drawer to return to the same
+filters. Only **Draft** commits a pick. The isolated simulator uses only its 33 local species.
+
+`src/lib/series/baseStats.json` is keyed by national species ID. Its rows contain the generation,
+HP, Attack, Defense, Special Attack, Special Defense and Speed, from the default form in
+[PokéAPI's `pokemon_species`, `pokemon` and `pokemon_stats` data](https://github.com/PokeAPI/pokeapi/tree/master/data/v2/csv).
+Update it alongside `src/lib/species.json` when expanding the catalog.
+
+## Private series
+
+After applying the migrations through `20261219050220_gym_scouting.sql` to your development database, open
 **My series** from the draft board. Create a series to join it as its playing host. Copy the
 group invite into another browser profile, sign in or create a trainer, then select **Join series**.
 Opening the link alone doesn't add a member. Hosts can replace a link without removing members.
@@ -117,8 +147,26 @@ The lobby updates through Realtime; **Refresh** also reloads the roster. Only me
 
 Allow your app's `/auth/confirm` URL (including the `invite` query parameter) in Supabase Auth
 redirect settings for email confirmation. The invite survives sign-in, signup and profile creation.
-The local simulator does not require this migration. Series gyms and turns are a
-[later milestone](docs/private-series.md); the standalone board is independent.
+
+1. With at least **two trainers**, including the host, name the gym.
+   Optionally choose up to two specialties to suggest a name, set a leader and level cap, or
+   enter up to six opponents. The Pokédex evaluates each specialty separately, not as one
+   dual-type opponent. With a single specialty, **Load Pixelmon preset** fills an editable roster for the ten
+   [base-mod gyms](https://pixelmonmod.com/wiki/Gym). The cap is a reminder, not a pick restriction.
+   Choose **Start gym** to close invitations and lock the roster for the series. Everyone can open the live
+   draft from the series page.
+2. The order is shuffled once per gym and reverses each round. Each accepted pick advances the
+   turn automatically. At a reversal the same trainer makes two separate picks. If someone
+   disconnects, the turn waits for them. **Refresh** reloads the saved board.
+   Open **Scout the gym** to inspect the opposition. In the Pokédex, **Moves vs. leader’s team**
+   compares attacks of the previewed species' types against each opponent's combined types.
+   These multipliers ignore abilities, items and movesets. The leader's roster never reserves picks.
+3. After six rounds, return to the series to review results. The host can start a fresh gym or
+   permanently **End series**. Earlier picks stay unavailable, but their evolutions remain
+   separate species. Saved teams are still readable if PokéAPI is unavailable.
+
+The [design notes](docs/private-series.md) describe the rules. The local simulator and standalone
+board are independent of private series.
 
 ## Auth and data access
 
@@ -130,7 +178,7 @@ own team, on their turn in the active draft's gym, and only once per round: a te
 (`check_team_pick_limit`) enforce this, and the draft action re-checks it, re-fetching Pokémon data
 from PokeAPI rather than trusting the client.
 
-Drafts and gyms are managed by an admin in the Supabase dashboard: which draft is active, which gym,
+Standalone drafts and gyms are managed by an admin in the Supabase dashboard: which draft is active, which gym,
 whose turn it is (`active_trainer`) and the round. Bump `round_number` after every trainer has
 picked, and reset it to 1 when the gym changes; until it is bumped, trainers who already picked
 this round can't pick again. Inserts made in the dashboard aren't limited.

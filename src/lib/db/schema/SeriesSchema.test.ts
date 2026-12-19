@@ -1,11 +1,51 @@
 import { describe, expect, it } from 'vitest';
-import { afterAuth, SeriesSchema } from './SeriesSchema.ts';
+import { afterAuth, SeriesPick, SeriesSchema, StartGym } from './SeriesSchema.ts';
 
 describe('series setup', () => {
+	it('requires a positive revision and an exact turn on pick submissions', () => {
+		const form = { revision: '4', turn: '2', pokemon_name: 'Pikachu' };
+		expect(SeriesPick.parse(form)).toMatchObject({ revision: 4, turn: 2 });
+		expect(SeriesPick.safeParse({ ...form, turn: '1.2' }).success).toBe(false);
+		expect(SeriesPick.safeParse({ ...form, revision: '' }).success).toBe(false);
+		expect(StartGym.safeParse({ revision: '2', label: '   ' }).success).toBe(false);
+	});
 	it('trims the series name and rejects blank or overlong names', () => {
 		expect(SeriesSchema.parse({ name: '  Summit  ' })).toEqual({ name: 'Summit' });
 		expect(SeriesSchema.safeParse({ name: '   ' }).success).toBe(false);
 		expect(SeriesSchema.safeParse({ name: 'a'.repeat(65) }).success).toBe(false);
+	});
+
+	it('accepts partial scouting teams and rejects unknown types, species and invalid caps', () => {
+		const gym = {
+			revision: '2',
+			label: 'Harbor',
+			specialties: ['Water', 'Ice'],
+			cap: '50',
+			leader: ' Nereus ',
+			opponents: ['Swampert', '', 'Wash Rotom']
+		};
+		expect(StartGym.parse(gym)).toMatchObject({
+			specialties: ['Water', 'Ice'],
+			leader: 'Nereus',
+			cap: 50,
+			opponents: [260, 10009]
+		});
+		expect(StartGym.parse({ label: 'Plain', revision: 1 })).toMatchObject({
+			opponents: [],
+			specialties: []
+		});
+		for (const change of [
+			{ specialties: ['Rainbow'] },
+			{ specialties: ['Water', 'Water'] },
+			{ specialties: ['Fire', 'Water', 'Ice'] },
+			{ cap: '0' },
+			{ cap: '101' },
+			{ cap: '2.5' },
+			{ opponents: ['Unknown'] },
+			{ opponents: Array(7).fill('Eevee') }
+		]) {
+			expect(StartGym.safeParse({ ...gym, ...change }).success).toBe(false);
+		}
 	});
 
 	it('keeps the usual profile destination unless a valid invite is present', () => {

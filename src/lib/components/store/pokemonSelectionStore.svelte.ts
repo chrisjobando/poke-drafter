@@ -5,6 +5,7 @@ export interface DraftPick {
 	mine: boolean;
 	round?: number;
 	pick: number;
+	gym?: string;
 }
 
 export interface IPokemonSelection {

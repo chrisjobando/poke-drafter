@@ -1,4 +1,7 @@
 .dex {
+	--edge: light-dark(#411721, #200e15);
+	--case: light-dark(#d73542, #a92736);
+	--rim: inset 0 2px #ffffff36, inset 0 -4px #60051c66;
 	container-type: inline-size;
 	width: 100%;
 	margin-inline: auto;
@@ -12,10 +15,7 @@
 }
 
 .dex-shell {
-	--edge: light-dark(#411721, #200e15);
-	--case: light-dark(#d73542, #a92736);
 	--hinge: clamp(22px, 2.6cqw, 32px);
-	--rim: inset 0 2px #ffffff36, inset 0 -4px #60051c66;
 	display: grid;
 	grid-template-columns: minmax(0, 1fr) var(--hinge) minmax(0, 1fr);
 	grid-template-rows: auto minmax(0, 1fr);
@@ -110,8 +110,7 @@
 }
 
 .dex-screen,
-.dex-terminal,
-.dex-pager output {
+.dex-terminal {
 	border: 2px solid #211829;
 	border-radius: 9px;
 	box-shadow:
@@ -163,7 +162,7 @@
 	width: 100%;
 	height: auto;
 }
-.dex-portrait span {
+.dex-portrait > span:not(.emblem) {
 	color: light-dark(#225f58, #97e4d4);
 	font-size: 2.5rem;
 }
@@ -326,7 +325,7 @@
 		background: linear-gradient(transparent 77%, #49dfed38 98%, #48d9de 99%, #defeff);
 		animation: dex-scan 420ms ease-out both;
 	}
-	.dex-portrait > span {
+	.dex-portrait > span:not(.emblem) {
 		animation: dex-resolve 340ms var(--ob-ease);
 	}
 	.closed :is(.dex-controls, .dex-panel) {
@@ -373,6 +372,26 @@
 	.closed .dex-stage {
 		transition-delay: 180ms;
 	}
+	/* Dock without collapsing the stage or moving the teams below it. */
+	.dex:not(.closed):has(.browse-dialog[open]:not(.closing)) .dex-lid {
+		transform: rotateY(-180deg);
+		transition: transform 270ms var(--ob-ease);
+	}
+	.dex:not(.closed):has(.browse-dialog[open]:not(.closing)) .dex-shell {
+		opacity: 0;
+		transform: translate(24%, 8%) scale(0.68);
+		transition:
+			transform 220ms var(--ob-ease) 160ms,
+			opacity 150ms ease-in 260ms;
+	}
+	.dex:has(.browse-dialog.closing) .dex-shell {
+		transition:
+			transform 220ms var(--ob-ease) 170ms,
+			opacity 140ms ease-out 170ms;
+	}
+	.dex:has(.browse-dialog.closing) .dex-lid {
+		transition: transform 260ms var(--ob-ease) 250ms;
+	}
 }
 
 .dex-search {
@@ -416,7 +435,7 @@
 }
 
 .dex-keys button,
-.dex-pager button,
+.dex-modes button,
 .dex-gold {
 	cursor: pointer;
 	min-height: 44px;
@@ -430,6 +449,7 @@
 
 .dex-keys button {
 	display: flex;
+	padding: 6px 10px;
 	align-items: center;
 	gap: 9px;
 	text-align: left;
@@ -441,17 +461,15 @@
 		0 2px #427599;
 }
 
-.dex-keys .key-number {
-	font: bold 0.72rem monospace;
+.dex-keys small {
+	display: block;
+	margin-top: 2px;
+	font: 550 0.73rem/1.2 var(--ob-body);
 	color: #1a526a;
 }
 .dex-keys button[aria-pressed='true'] {
 	background: #e0f6ff;
-	box-shadow: inset 3px 3px #5da7ca;
-}
-.dex-keys:not(.availability) button[aria-pressed='true']::after {
-	content: '✓';
-	margin-left: auto;
+	box-shadow: inset 0 0 0 3px #18547a;
 }
 .dex-keys button.taken {
 	background: light-dark(#c1cbd5, #a5b2c1);
@@ -460,9 +478,6 @@
 .dex-keys button.mine {
 	background: light-dark(#b6e6d4, #92d0be);
 	color: #123f38;
-}
-.dex-keys.availability button[aria-pressed='true'] {
-	box-shadow: inset 0 0 0 3px #18547a;
 }
 .dex-taken {
 	display: flex;
@@ -490,26 +505,16 @@
 		inset 0 2px #fff5,
 		0 2px #783718;
 }
-.dex-pager {
+.dex-modes {
 	display: grid;
-	grid-template-columns: 1fr 1.6fr 1fr;
-	gap: 10px;
+	grid-template-columns: 1.45fr 1fr 1fr;
+	gap: 5px;
 }
-.dex-pager output {
+.dex-modes button {
 	display: grid;
 	place-items: center;
-	padding: 5px;
-	background: #cfebbe;
-	color: #23391a;
-	font:
-		700 0.85rem/1.3 ui-monospace,
-		monospace;
-	text-align: center;
-	text-transform: uppercase;
-}
-.dex-pager button {
-	display: grid;
-	place-items: center;
+	padding-inline: 3px;
+	font-size: clamp(0.72rem, 2cqw, 0.875rem);
 	border: 2px solid #170e19;
 	color: #fff9eb;
 	background: #303241;
@@ -517,9 +522,10 @@
 		inset 0 2px #535564,
 		0 3px #1d1523;
 }
-.dex-pager svg {
-	width: 20px;
-	fill: currentColor;
+.dex-modes button[aria-pressed='true'] {
+	background: #cfebbe;
+	color: #23391a;
+	box-shadow: inset 0 3px #92b287;
 }
 .dex-search button:disabled,
 .dex-gold:disabled {
@@ -546,10 +552,17 @@
 		transform: none !important;
 	}
 }
-.dex :is(input, button):focus-visible {
+.dex-search :is(input, button):focus-visible,
+.dex-gold:focus-visible {
 	outline: 3px solid #fff;
 	outline-offset: 1px;
 	box-shadow: 0 0 0 6px #171829;
+}
+.dex-catalog button:focus-visible,
+.dex .dex-star:focus-visible {
+	outline: 2px solid var(--ob-focus);
+	outline-offset: -2px;
+	border-radius: 9px;
 }
 
 @container (width < 700px) {
@@ -563,6 +576,11 @@
 	}
 	.closed .dex-shell {
 		transform: scale(0.48);
+	}
+	@media (prefers-reduced-motion: no-preference) {
+		.dex:not(.closed):has(.browse-dialog[open]:not(.closing)) .dex-shell {
+			transform: translateY(8%) scale(0.68);
+		}
 	}
 	.dex-head {
 		border-radius: 20px 20px 0 0;
@@ -593,7 +611,14 @@
 		gap: 4px;
 		font-size: 0.875rem;
 	}
-	.dex-keys .key-number {
-		display: none;
+	.dex-keys small {
+		font-size: 0.68rem;
+	}
+	.dex-terminal label,
+	.dex-terminal label + span {
+		font-size: 0.75rem;
+	}
+	.dex-modes button {
+		font-size: clamp(0.675rem, 3.3cqw, 0.85rem);
 	}
 }

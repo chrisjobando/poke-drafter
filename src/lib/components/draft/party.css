@@ -1,7 +1,7 @@
 .party {
 	container-type: inline-size;
 	min-width: 0;
-	padding: clamp(14px, 2vw, var(--ob-section));
+	padding: clamp(14px, 2cqw, var(--ob-section));
 }
 
 .party.active {

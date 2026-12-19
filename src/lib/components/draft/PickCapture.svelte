@@ -33,9 +33,12 @@
 
 		// Measure the committed slot, including the stagger, before applying any motion.
 		const bounds = layer.getBoundingClientRect();
+		const frame = layer.closest('[data-preview-frame]')?.getBoundingClientRect();
+		// DOMRects are scaled in the local preview; animation offsets are in layout pixels.
+		const scale = frame ? bounds.width / layer.offsetWidth : 1;
 		const target = icon.getBoundingClientRect();
-		const endX = target.left + target.width / 2 - bounds.left;
-		const endY = target.top + target.height / 2 - bounds.top;
+		const endX = (target.left + target.width / 2 - bounds.left) / scale;
+		const endY = (target.top + target.height / 2 - bounds.top) / scale;
 		const animations: Animation[] = [];
 		const ease = 'cubic-bezier(.2,.75,.25,1)';
 
@@ -54,8 +57,8 @@
 			const start = capture.portrait;
 			const screen = board.querySelector('.dex-screen');
 			const panel = screen?.getBoundingClientRect() ?? start;
-			const x = panel.left + panel.width / 2 - bounds.left;
-			const y = panel.top + panel.height / 2 - bounds.top;
+			const x = (panel.left + panel.width / 2 - bounds.left) / scale;
+			const y = (panel.top + panel.height / 2 - bounds.top) / scale;
 			const dx = endX - x;
 			const dy = endY - y;
 			const zoom = screen ? 540 : 300;
@@ -64,11 +67,11 @@
 			Object.assign(display.style, {
 				left: `${x}px`,
 				top: `${y}px`,
-				width: `${panel.width}px`,
-				height: `${panel.height}px`
+				width: `${panel.width / scale}px`,
+				height: `${panel.height / scale}px`
 			});
-			const fromX = start.left + start.width / 2 - bounds.left - x;
-			const fromY = start.top + start.height / 2 - bounds.top - y;
+			const fromX = (start.left + start.width / 2 - bounds.left) / scale - x;
+			const fromY = (start.top + start.height / 2 - bounds.top) / scale - y;
 			play(display, [{ opacity: 1, offset: 0.78 }, { opacity: 0 }], screen ? landing : zoom);
 			play(
 				mark,
@@ -118,7 +121,9 @@
 			landing = 360;
 			const opening = board.querySelector<HTMLElement>('.dex:not(.closed) .dex-shell');
 			const expansion = opening ? opening.offsetHeight - opening.parentElement!.offsetHeight : 0;
-			floating = target.top < 0 || target.bottom + expansion > window.innerHeight;
+			floating =
+				target.top < (frame?.top ?? 0) ||
+				target.bottom + expansion * scale > (frame?.bottom ?? window.innerHeight);
 			if (floating) {
 				// Autoplay must not drag the viewer away from the controls.
 				reveal = layer.querySelector<HTMLElement>('.summary')!;
@@ -326,7 +331,7 @@
 			0 0 25px #8fffe9;
 		font: 700 40px/1 var(--ob-heading);
 	}
-	@media (width < 760px) {
+	@container app (width < 760px) {
 		.display {
 			border-radius: 50%;
 			overflow: visible;

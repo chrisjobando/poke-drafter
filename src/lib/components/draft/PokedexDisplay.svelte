@@ -2,18 +2,25 @@
 	import { applyAction, enhance, type SubmitFunction } from '$app/forms';
 	import { refreshAll } from '$app/navigation';
 	import { Drawer, Notice } from '@chrisjobando/obando-ui/svelte';
+	import BrowseDialog from './BrowseDialog.svelte';
 	import { onDestroy, untrack } from 'svelte';
+	import { rankDex } from '#lib/series/pokedex.ts';
+	import { findSpecies } from '#lib/series/catalog.ts';
+	import { createFavorites } from '../store/favorites.svelte.ts';
 	import type { IPokemonDetails } from '#lib/db/schema/DatabaseTypes.ts';
+	import type { Scouting } from '#lib/series/scouting.ts';
 	import { capitalizeFirstLetter } from '#lib/utils.ts';
 	import { createPokemonSelection, type DraftPick } from '../store/pokemonSelectionStore.svelte.ts';
 	import PickIndicator from '../pokemon/PickIndicator.svelte';
 	import PokemonInformationDisplay from '../pokemon/PokemonInformationDisplay.svelte';
 	import PokemonSearch from './PokemonSearch.svelte';
+	import PokemonBrowser from './PokemonBrowser.svelte';
 	import type { PlayerCapture } from './PickCapture.svelte';
 	import './pokedex.css';
 
 	interface Props {
 		active: boolean;
+		trainerId: string;
 		resetKey?: string;
 		preview?: IPokemonDetails;
 		message?: string;
@@ -21,21 +28,36 @@
 		drafted?: ReadonlyMap<string, DraftPick>;
 		onpick?: (capture: PlayerCapture) => void;
 		holdOpen?: boolean;
+		turn?: { number: number; revision: number };
+		scouting?: Scouting;
+		onconflict?: (message: string) => Promise<void>;
 	}
 	const {
 		active,
+		trainerId,
 		resetKey,
 		preview,
 		message,
 		names,
 		drafted,
 		onpick,
-		holdOpen = false
+		holdOpen = false,
+		turn,
+		scouting,
+		onconflict
 	}: Props = $props();
 	const selection = createPokemonSelection(() => preview);
+	const favorites = createFavorites(() => trainerId);
+	const entries = $derived(active ? rankDex(drafted, scouting, names) : []);
+	const selectedId = $derived(
+		selection.selectedPokemon && findSpecies(selection.selectedPokemon.name)?.id
+	);
+	const selectedEntry = $derived(entries.find((entry) => entry.id === selectedId));
 	let lookup = $state<AbortController>();
 	let errorMessage = $derived(message);
 	let drawer = $state(false);
+	let browsing = $state(false);
+	let favoritesOnly = $state(false);
 	let narrow = $state(false);
 	let drafting = $state(false);
 	let lastReset = untrack(() => resetKey);
@@ -45,9 +67,13 @@
 		if (!narrow) drawer = false;
 	}
 
-	function clearPreview() {
+	function cancelLookup() {
 		lookup?.abort();
 		lookup = undefined;
+	}
+
+	function clearPreview() {
+		cancelLookup();
 		selection.selectedPokemon = undefined;
 		errorMessage = undefined;
 	}
@@ -60,6 +86,7 @@
 			lastReset = resetKey;
 			untrack(() => {
 				drawer = false;
+				browsing = false;
 				selection.pokemonName = '';
 				clearPreview();
 			});
@@ -69,14 +96,14 @@
 	type PreviewSubmit = SubmitFunction<{ selectedPokemon: IPokemonDetails }, { message: string }>;
 
 	const submitPreview =
-		(fromFamily: boolean): PreviewSubmit =>
+		(fromFamily: boolean, fromBrowser = false): PreviewSubmit =>
 		({ controller, cancel, formData }) => {
 			if (!active || drafting) return cancel();
-			if (fromFamily) {
-				if (formData.get('pokemon_name') === selection.selectedPokemon?.name) return cancel();
-				// Keep the family and the phone drawer in place while switching stages.
-				lookup?.abort();
+			if (fromFamily || (fromBrowser && !narrow)) {
+				// Keep the current entry visible until the next scan resolves.
+				cancelLookup();
 				errorMessage = undefined;
+				if (formData.get('pokemon_name') === selection.selectedPokemon?.name) return cancel();
 			} else {
 				clearPreview();
 			}
@@ -86,7 +113,7 @@
 				lookup = undefined;
 				if (result.type === 'success' && result.data) {
 					selection.selectedPokemon = result.data.selectedPokemon;
-					if (!fromFamily) drawer = narrow;
+					if (!fromFamily) drawer = narrow && (!fromBrowser || browsing);
 				} else if (result.type === 'failure') {
 					errorMessage = result.data?.message || 'Could not load this Pokémon.';
 				} else {
@@ -94,6 +121,11 @@
 				}
 			};
 		};
+
+	const inspect: PreviewSubmit = (event) => {
+		selection.pokemonName = '';
+		return submitPreview(false, true)(event);
+	};
 
 	const submitDraft: SubmitFunction<undefined, { message: string }> = ({ cancel, formElement }) => {
 		const pokemon = selection.selectedPokemon;
@@ -108,6 +140,7 @@
 		return async ({ result }) => {
 			try {
 				if (result.type === 'success') {
+					browsing = false;
 					if (portrait && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
 						onpick?.({ name: pokemon.name, portrait });
 					}
@@ -116,7 +149,12 @@
 					selection.pokemonName = '';
 					clearPreview();
 				} else if (result.type === 'failure') {
-					errorMessage = result.data?.message || 'Draft failed.';
+					const problem = result.data?.message || 'Draft failed.';
+					if (result.status === 409 && onconflict) {
+						browsing = false;
+						drawer = false;
+						await onconflict(problem);
+					} else errorMessage = problem;
 				} else {
 					await applyAction(result);
 				}
@@ -137,7 +175,15 @@
 			use:enhance={submitPreview(true)}
 			aria-busy={!!lookup}
 		>
-			<PokemonInformationDisplay {pokemon} {drafted} disabled={drafting || !active} />
+			<PokemonInformationDisplay
+				{pokemon}
+				{drafted}
+				{scouting}
+				{favorites}
+				entry={selectedEntry}
+				inspecting={browsing}
+				disabled={drafting || !active}
+			/>
 		</form>
 		<div aria-live="polite">
 			{#if errorMessage}<Notice kind="error">{errorMessage}</Notice>{/if}
@@ -147,6 +193,10 @@
 				</button>
 			{:else}
 				<form method="POST" action="?/draftPokemon" use:enhance={submitDraft}>
+					{#if turn}
+						<input type="hidden" name="turn" value={turn.number} />
+						<input type="hidden" name="revision" value={turn.revision} />
+					{/if}
 					<input type="hidden" name="pokemon_name" value={pokemon.name} />
 					<button
 						class="dex-gold w-full"
@@ -182,13 +232,18 @@
 			</div>
 			<div class="dex-lid">
 				<div class="dex-controls">
-					{#key resetKey}
+					{#key `${active}:${resetKey}`}
 						<PokemonSearch
 							{selection}
-							{names}
-							{drafted}
+							{entries}
+							{favorites}
+							{selectedId}
 							submit={submitPreview(false)}
 							onclear={clearPreview}
+							onbrowse={(saved) => {
+								favoritesOnly = saved;
+								browsing = true;
+							}}
 							loading={!!lookup}
 							disabled={drafting || !active}
 						/>
@@ -221,7 +276,7 @@
 				<section class="dex-panel" aria-label="Pokémon details">
 					<div class="dex-bezel">
 						<div class="dex-screen" aria-live="polite">
-							{#if selection.selectedPokemon}
+							{#if selection.selectedPokemon && !browsing}
 								{@render details(selection.selectedPokemon)}
 							{:else if errorMessage}
 								<Notice kind="error">{errorMessage}</Notice>
@@ -249,6 +304,32 @@
 			{/if}
 		</div>
 	</div>
+	{#if browsing}
+		<BrowseDialog
+			onclose={() => {
+				cancelLookup();
+				browsing = false;
+			}}
+		>
+			<PokemonBrowser
+				{entries}
+				{favorites}
+				{favoritesOnly}
+				{selectedEntry}
+				{narrow}
+				{drafting}
+				loading={!!lookup}
+				message={!selection.selectedPokemon ? errorMessage : undefined}
+				initialQuery={selection.pokemonName.trim()}
+				portrait={selection.selectedPokemon?.avatar_url}
+				submit={inspect}
+			>
+				{#if selection.selectedPokemon}
+					{@render details(selection.selectedPokemon)}
+				{/if}
+			</PokemonBrowser>
+		</BrowseDialog>
+	{/if}
 	<Drawer title="Pokémon details" bind:open={drawer}>
 		{#if narrow && selection.selectedPokemon}
 			{@render details(selection.selectedPokemon)}

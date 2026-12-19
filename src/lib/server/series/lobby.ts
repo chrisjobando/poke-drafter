@@ -1,5 +1,7 @@
 import { error, redirect } from '@sveltejs/kit';
 import { z } from 'zod';
+import { TEAM_SIZE } from '#lib/constants.ts';
+import { catalog } from '#lib/series/catalog.ts';
 
 export async function requireTrainer(locals: App.Locals, invite?: string) {
 	const suffix = invite ? `?invite=${invite}` : '';
@@ -34,7 +36,7 @@ export async function getLobby(locals: App.Locals, id: string, origin: string) {
 	const { data, error: failure } = await locals.supabase
 		.from('series')
 		.select(
-			'id, name, host_id, status, revision, series_members(trainer_id, display_name, joined_at)'
+			'id, name, host_id, status, revision, series_members(trainer_id, display_name, joined_at), series_gyms(id, position, label, completed_at)'
 		)
 		.eq('id', id)
 		.maybeSingle();
@@ -55,11 +57,17 @@ export async function getLobby(locals: App.Locals, id: string, origin: string) {
 		}
 		inviteUrl = `${origin}/join/${code}`;
 	}
+	const gyms = data.series_gyms.sort((a, b) => b.position - a.position);
+	const needed = data.series_members.length * TEAM_SIZE;
 	return {
 		id,
 		name: data.name,
 		status: data.status,
 		revision: data.revision,
+		isHost: data.host_id === viewerId,
+		gyms,
+		needed,
+		remaining: catalog.size - gyms.filter((gym) => gym.completed_at).length * needed,
 		inviteUrl,
 		members: data.series_members
 			.sort((a, b) => a.joined_at.localeCompare(b.joined_at))

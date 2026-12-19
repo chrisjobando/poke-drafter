@@ -1,0 +1,186 @@
+-- Rehearse a full gym, its history and a fresh gym on a disposable local database.
+begin;
+insert into auth.users (id) values
+	('00000000-0000-4000-8000-000000000001'),
+	('00000000-0000-4000-8000-000000000002'),
+	('00000000-0000-4000-8000-000000000003');
+insert into public.trainers (display_name, auth_id) values
+	('Ada', '00000000-0000-4000-8000-000000000001'),
+	('Ben', '00000000-0000-4000-8000-000000000002'),
+	('Cam', '00000000-0000-4000-8000-000000000003');
+
+set local role authenticated;
+do $$
+declare
+	ada constant text := '00000000-0000-4000-8000-000000000001';
+	ben constant text := '00000000-0000-4000-8000-000000000002';
+	cam constant text := '00000000-0000-4000-8000-000000000003';
+	s uuid;
+	g uuid;
+	second_gym uuid;
+	code text;
+	players text[];
+	rev integer := 3;
+	snapshot jsonb;
+	invalid_types text[];
+begin
+	perform set_config('request.jwt.claim.sub', ada, true);
+	s := public.create_series('Circuit');
+	code := public.series_invite_code(s);
+	begin
+		perform public.start_series_gym(s, 'Solo', 1);
+		raise exception 'Started a solo gym';
+	exception when invalid_parameter_value then null;
+	end;
+	perform set_config('request.jwt.claim.sub', ben, true);
+	perform public.join_series(code);
+	begin
+		perform public.start_scouted_gym(s, 'Not host', 2, array['Fire']);
+		raise exception 'Member started a scouted gym';
+	exception when insufficient_privilege then null;
+	end;
+	begin
+		perform public.start_series_gym(s, 'Not host', 2);
+		raise exception 'Member started a gym';
+	exception when insufficient_privilege then null;
+	end;
+	perform set_config('request.jwt.claim.sub', ada, true);
+	begin
+		perform public.start_series_gym(s, 'Old roster', 1);
+		raise exception 'Started with a stale roster';
+	exception when serialization_failure then null;
+	end;
+	begin
+		perform public.start_scouted_gym(s, 'Invalid', 2, array['Water'], 'Nereus', 101);
+		raise exception 'Invalid cap was accepted';
+	exception when check_violation then null;
+	end;
+	begin
+		perform public.start_scouted_gym(s, 'Invalid', 2, array['Water'], 'Nereus', 50, array[1026]);
+		raise exception 'Invalid opponent was accepted';
+	exception when invalid_parameter_value then null;
+	end;
+	for invalid_types in values (array['Water', 'Water']), (array['Water', 'Ice', 'Fire']),
+		(array['Unknown']), (array['Water', null]), (array[['Water', 'Ice']]) loop
+		begin
+			perform public.start_scouted_gym(s, 'Invalid', 2, invalid_types);
+			raise exception 'Invalid gym specialties accepted: %', invalid_types;
+		exception when check_violation then null;
+		end;
+	end loop;
+	assert (select revision = 2 and status = 'lobby' from public.series where id = s);
+	assert not exists (select from public.series_gyms where series_id = s);
+	-- Include a draftable species on the opposing team. It must still be a legal first pick.
+	g := public.start_scouted_gym(s, 'Pewter', 2, array['Water', 'Ice'], 'Nereus', 50, array[1, 260, 10009]);
+	assert public.series_gym_board(s, g)->'scouting' =
+		'{"types":["Water","Ice"],"leader":"Nereus","levelCap":50,"team":[1,260,10009]}'::jsonb;
+	assert not has_table_privilege('authenticated', 'public.series_turns', 'UPDATE');
+	assert not has_function_privilege('anon', 'public.start_series_gym(uuid,text,integer)', 'EXECUTE');
+	assert (select count(*) from public.series_turns where gym_id = g) = 12;
+	assert (select count(*) from public.series_turns where gym_id = g and trainer_id =
+		(select id from public.trainers where auth_id = ada::uuid)) = 6;
+	select array_agg(p.auth_id::text order by t.turn_number) into players
+	from public.series_turns t join public.trainers p on t.trainer_id = p.id where t.gym_id = g;
+	assert players[1] <> players[2] and players[2] = players[3] and players[1] = players[4];
+	begin
+		perform public.finish_series(s, rev);
+		raise exception 'Ended a live gym';
+	exception when serialization_failure then null;
+	end;
+	perform set_config('request.jwt.claim.sub', cam, true);
+	assert public.series_gym_board(s, g) is null;
+	assert not exists (select from public.series_turns where gym_id = g);
+	assert public.preview_series_invite(code) is null;
+	begin
+		perform public.join_series(code);
+		raise exception 'Joined after the start';
+	exception when no_data_found then null;
+	end;
+
+	perform set_config('request.jwt.claim.sub', players[2], true);
+	begin
+		perform public.pick_series_species(s, g, 1, rev, 1);
+		raise exception 'Wrong trainer picked';
+	exception when insufficient_privilege then null;
+	end;
+	for i in 1..12 loop
+		perform set_config('request.jwt.claim.sub', players[i], true);
+		if i = 3 then
+			begin
+				perform public.pick_series_species(s, g, 2, rev - 1, 25);
+				raise exception 'Retry consumed the reversal';
+			exception when serialization_failure then null;
+			end;
+			begin
+				perform public.pick_series_species(s, g, 2, rev, 25);
+				raise exception 'Old turn consumed the reversal';
+			exception when serialization_failure then null;
+			end;
+		end if;
+		rev := public.pick_series_species(s, g, i, rev, i);
+		assert rev = 3 + i;
+	end loop;
+	snapshot := public.series_gym_board(s, g);
+	assert (snapshot->>'complete')::boolean and jsonb_array_length(snapshot->'turns') = 12;
+	perform set_config('request.jwt.claim.sub', ada, true);
+	second_gym := public.start_series_gym(s, 'Pewter', rev);
+	assert second_gym <> g;
+	assert (select count(*) from public.series_turns where gym_id = second_gym and species_id is null) = 12;
+	assert jsonb_array_length(public.series_gym_board(s, second_gym)->'previous') = 12;
+	assert public.series_gym_board(s, g)->'turns' = snapshot->'turns';
+	assert public.series_gym_board(s, g)->'scouting' = snapshot->'scouting';
+	assert public.series_gym_board(s, second_gym)->'scouting'->'team' = '[]'::jsonb;
+	assert public.series_gym_board(s, second_gym)->'scouting'->'types' = '[]'::jsonb;
+	rev := rev + 1;
+	for i in 1..12 loop
+		perform set_config('request.jwt.claim.sub', p.auth_id::text, true)
+			from public.series_turns t join public.trainers p on t.trainer_id = p.id
+			where t.gym_id = second_gym and t.turn_number = i;
+		if i = 1 then
+			begin
+				perform public.pick_series_species(s, second_gym, i, rev, 1);
+				raise exception 'Repeated a previous species';
+			exception when unique_violation then null;
+			end;
+		end if;
+		rev := public.pick_series_species(s, second_gym, i, rev, i + 12);
+	end loop;
+	perform set_config('request.jwt.claim.sub', ada, true);
+	perform public.finish_series(s, rev);
+	assert (select status from public.series where id = s) = 'complete';
+	begin
+		perform public.start_series_gym(s, 'Closed', rev + 1);
+		raise exception 'Reopened a completed series';
+	exception when serialization_failure then null;
+	end;
+
+	-- A separate three-trainer series can use the same species and has its own schedule.
+	s := public.create_series('Other group');
+	code := public.series_invite_code(s);
+	perform set_config('request.jwt.claim.sub', ben, true);
+	perform public.join_series(code);
+	perform set_config('request.jwt.claim.sub', cam, true);
+	perform public.join_series(code);
+	perform set_config('request.jwt.claim.sub', ada, true);
+	g := public.start_scouted_gym(s, 'Pewter', 3, array['Rock']);
+	assert public.series_gym_board(s, g)->'scouting'->'types' = '["Rock"]'::jsonb;
+	select array_agg(p.auth_id::text order by t.turn_number) into players
+	from public.series_turns t join public.trainers p on t.trainer_id = p.id where t.gym_id = g;
+	assert cardinality(players) = 18;
+	assert players[1:6] = array[players[1], players[2], players[3], players[3], players[2], players[1]];
+	assert players[1:6] = players[7:12] and players[1:6] = players[13:18];
+	perform set_config('request.jwt.claim.sub', players[1], true);
+	begin
+		perform public.pick_series_species(s, g, 1, 4, 10001);
+		raise exception 'Accepted a form ID';
+	exception when invalid_parameter_value then null;
+	end;
+	begin
+		perform public.pick_series_species(s, second_gym, 1, 4, 1);
+		raise exception 'Accepted a gym from another series';
+	exception when serialization_failure then null;
+	end;
+	assert public.pick_series_species(s, g, 1, 4, 1) = 5;
+end;
+$$;
+rollback;

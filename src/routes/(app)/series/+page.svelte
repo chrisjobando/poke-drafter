@@ -19,9 +19,9 @@
 		<h1 class="ob-title">My series</h1>
 		<p class="draft-status rounded-md py-1 pr-2">Private groups · Invite only</p>
 	</div>
-	<div class="grid items-start gap-6 md:grid-cols-[1.25fr_1fr]">
+	<div class="grid items-start gap-6 @min-[48rem]/app:grid-cols-[1.25fr_1fr]">
 		<section class="ob-surface ob-stack">
-			<h2>Your lobbies</h2>
+			<h2>Your series</h2>
 			{#each data.series as series (series.id)}
 				<a
 					class="grid gap-1 rounded-xl border border-line/40 p-4 text-ink no-underline hover:border-focus"
@@ -29,7 +29,11 @@
 				>
 					<strong class="font-heading text-lg wrap-anywhere">{series.name}</strong>
 					<span class="text-sm font-normal text-muted">
-						{series.isHost ? 'Hosting' : 'Joined'} · {series.count}
+						{series.status === 'lobby'
+							? 'Lobby'
+							: series.status === 'complete'
+								? 'Complete'
+								: 'In progress'} · {series.isHost ? 'Hosting' : 'Joined'} · {series.count}
 						{series.count === 1 ? 'trainer' : 'trainers'}
 					</span>
 				</a>

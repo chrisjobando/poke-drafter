@@ -1,116 +1,154 @@
 <script lang="ts">
 	import { enhance, type SubmitFunction } from '$app/forms';
+	import { Notice } from '@chrisjobando/obando-ui/svelte';
 	import type { IPokemonDetails } from '#lib/db/schema/DatabaseTypes.ts';
-	import type { DraftPick, IPokemonSelection } from '../store/pokemonSelectionStore.svelte.ts';
+	import type { IPokemonSelection } from '../store/pokemonSelectionStore.svelte.ts';
+	import type { Favorites } from '../store/favorites.svelte.ts';
 	import PickIndicator from '../pokemon/PickIndicator.svelte';
-	import pokemonNames from '#lib/names.json';
-	import { toPokeApiSlug } from '#lib/utils.ts';
+	import { recommendations, searchDex, type DexEntry } from '#lib/series/pokedex.ts';
 
 	interface Props {
 		selection: IPokemonSelection;
-		names?: string[];
-		drafted?: ReadonlyMap<string, DraftPick>;
+		entries: DexEntry[];
+		favorites: Favorites;
+		selectedId?: number;
 		submit: SubmitFunction<{ selectedPokemon: IPokemonDetails }, { message: string }>;
 		onclear: () => void;
+		onbrowse: (favoritesOnly: boolean) => void;
 		disabled: boolean;
 		loading: boolean;
 	}
 
 	const {
 		selection,
-		names = pokemonNames,
-		drafted,
+		entries,
+		favorites,
+		selectedId,
 		submit,
 		onclear,
+		onbrowse,
 		disabled,
 		loading
 	}: Props = $props();
-	const pageSize = 6;
-	const query = $derived(selection.pokemonName.trim().toLowerCase());
-	const matches = $derived(names.filter((name) => name.toLowerCase().startsWith(query)));
-	const pages = $derived(Math.ceil(matches.length / pageSize));
-	let page = $state(0);
-	const visible = $derived(matches.slice(page * pageSize, (page + 1) * pageSize));
+	let mode = $state<'Recommended' | 'Favorites'>('Recommended');
+	const query = $derived(selection.pokemonName.trim());
+	const matches = $derived.by(() => {
+		if (query) return searchDex(entries, query);
+		if (mode === 'Recommended') return entries.filter((entry) => !entry.pick);
+		const byId = new Map(entries.map((entry) => [entry.id, entry]));
+		return favorites.ids.flatMap((id) => byId.get(id) ?? []);
+	});
+	const visible = $derived(
+		!query && mode === 'Recommended' ? recommendations(matches) : matches.slice(0, 6)
+	);
 
-	function clear() {
-		page = 0;
-		onclear();
+	function chooseMode(value: typeof mode) {
+		selection.pokemonName = '';
+		mode = value;
 	}
+
+	const previewSearch: Props['submit'] = (event) => {
+		if (query && matches.length) event.formData.set('pokemon_name', matches[0].name);
+		return submit(event);
+	};
 </script>
 
 <div class="dex-search">
-	<form class="dex-terminal" action="?/previewPokemon" method="POST" use:enhance={submit}>
+	<form class="dex-terminal" action="?/previewPokemon" method="POST" use:enhance={previewSearch}>
 		<div class="flex items-center justify-between gap-2">
-			<label for="pokemon_search">Search by name</label>
-			<span>{matches.length} {matches.length === 1 ? 'match' : 'matches'}</span>
+			<label for="pokemon_search">Search by name or #</label>
+			<span aria-live="polite">
+				{#if query}
+					{matches.length} {matches.length === 1 ? 'match' : 'matches'}
+				{:else if mode === 'Favorites'}
+					{matches.length} saved
+				{:else}
+					{matches.length} available
+				{/if}
+			</span>
 		</div>
 		<div class="mt-2 flex items-center gap-2">
 			<input
 				id="pokemon_search"
 				type="search"
 				name="pokemon_name"
-				placeholder="Enter a name"
+				placeholder="Name or number"
 				autocomplete="off"
 				required
 				{disabled}
 				bind:value={selection.pokemonName}
-				oninput={clear}
+				oninput={onclear}
 			/>
-			<button type="submit" class="dex-gold" disabled={disabled || loading}>
+			<button
+				type="submit"
+				class="dex-gold"
+				disabled={disabled || loading || (!!query && !matches.length)}
+			>
 				{loading ? 'Scanning…' : 'Preview'}
 			</button>
 		</div>
 	</form>
 	<form
 		class="dex-keys"
-		class:availability={!!drafted}
+		aria-label={query ? 'Search matches' : mode}
 		action="?/previewPokemon"
 		method="POST"
 		use:enhance={submit}
 	>
-		{#each visible as name, index (name)}
-			{@const slug = toPokeApiSlug(name)}
-			{@const pick = drafted?.get(name) ?? drafted?.get(slug)}
+		{#each visible as entry (entry.id)}
+			{@const pick = entry.pick}
 			<button
 				class:taken={!!pick}
 				class:mine={pick?.mine}
 				type="submit"
 				name="pokemon_name"
-				value={name}
+				value={entry.name}
 				{disabled}
-				aria-pressed={!!selection.selectedPokemon &&
-					toPokeApiSlug(selection.selectedPokemon.name) === slug}
+				aria-pressed={selectedId === entry.id}
 			>
 				{#if pick}
 					<PickIndicator {pick} />
-				{:else}
-					<span class="key-number" aria-hidden="true">0{index + 1}</span>
 				{/if}
-				{name}
+				<span class="min-w-0">
+					{entry.name}
+					<small aria-hidden="true">#{entry.id} · {entry.type.join(' / ')}</small>
+				</span>
 			</button>
 		{:else}
-			<p class="col-span-full self-center p-3 text-sm text-white">
-				No matching keys. Preview a full name or clear the search.
+			<p class="col-span-full row-span-full self-center p-4 text-center text-sm text-white">
+				{query
+					? 'No matches. Try a different name or number.'
+					: mode === 'Favorites'
+						? 'Star a Pokémon in its preview or in Browse to save it here.'
+						: 'No available picks left.'}
 			</p>
 		{/each}
 	</form>
-	<div class="dex-pager">
+	<div class="dex-modes" role="group" aria-label="Pokédex modes">
 		<button
 			type="button"
-			aria-label="Previous page"
-			disabled={disabled || page === 0}
-			onclick={() => page--}
+			{disabled}
+			aria-pressed={!query && mode === 'Recommended'}
+			onclick={() => chooseMode('Recommended')}
 		>
-			<svg aria-hidden="true" viewBox="0 0 20 20"><path d="M14 3 5 10l9 7z" /></svg>
+			Recommended
 		</button>
-		<output aria-live="polite">{pages ? `Page ${page + 1} / ${pages}` : 'No matches'}</output>
 		<button
 			type="button"
-			aria-label="Next page"
-			disabled={disabled || page + 1 >= pages}
-			onclick={() => page++}
+			{disabled}
+			aria-pressed={!query && mode === 'Favorites'}
+			onclick={() => chooseMode('Favorites')}
 		>
-			<svg aria-hidden="true" viewBox="0 0 20 20"><path d="m6 3 9 7-9 7z" /></svg>
+			Favorites
+		</button>
+		<button
+			type="button"
+			{disabled}
+			aria-haspopup="dialog"
+			onclick={() => onbrowse(!query && mode === 'Favorites' && matches.length > 0)}
+		>
+			Browse{query && matches.length > 6 ? ` (${matches.length})` : ''}
 		</button>
 	</div>
+	{#if favorites.warning}<Notice kind="info">{favorites.warning}</Notice>{/if}
 </div>

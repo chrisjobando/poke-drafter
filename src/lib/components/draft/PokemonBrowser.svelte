@@ -1,0 +1,373 @@
+<script lang="ts">
+	import { enhance, type SubmitFunction } from '$app/forms';
+	import { Button, Notice, Select } from '@chrisjobando/obando-ui/svelte';
+	import { untrack, type Snippet } from 'svelte';
+	import { flip } from 'svelte/animate';
+	import { prefersReducedMotion } from 'svelte/motion';
+	import type { IPokemonDetails } from '#lib/db/schema/DatabaseTypes.ts';
+	import { browseDex, recommendations, sortLabels, type DexEntry } from '#lib/series/pokedex.ts';
+	import { gymTypes } from '#lib/typeChart.ts';
+	import {
+		FavoriteButton,
+		PickIndicator,
+		PokemonPreview,
+		TypeBadges,
+		TypeEmblem,
+		typeColors
+	} from '../pokemon/index.ts';
+	import type { Favorites } from '../store/favorites.svelte.ts';
+	import './browser.css';
+
+	interface Props {
+		entries: DexEntry[];
+		favorites: Favorites;
+		favoritesOnly: boolean;
+		initialQuery: string;
+		selectedEntry?: DexEntry;
+		portrait?: string | null;
+		narrow: boolean;
+		loading: boolean;
+		drafting: boolean;
+		message?: string;
+		submit: SubmitFunction<{ selectedPokemon: IPokemonDetails }, { message: string }>;
+		children: Snippet;
+	}
+	const {
+		entries,
+		favorites,
+		favoritesOnly,
+		initialQuery,
+		selectedEntry,
+		portrait,
+		narrow,
+		loading,
+		drafting,
+		message,
+		submit,
+		children
+	}: Props = $props();
+	const batch = 36;
+	const generations = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX'];
+	const statuses = [
+		['', 'All'],
+		['available', 'Available'],
+		['taken', 'Taken']
+	];
+	const sorts = Object.entries(sortLabels).map(([value, label]) => ({ value, label }));
+	let query = $state(untrack(() => initialQuery));
+	let saved = $state(untrack(() => favoritesOnly));
+	let expanded = $state(false);
+	let type = $state('');
+	let generation = $state('');
+	let availability = $state('');
+	let sort = $state<keyof typeof sortLabels>('recommended');
+	let limit = $state(batch);
+	let list: HTMLDivElement;
+	let body: HTMLDivElement;
+	let initialGrid = $state(true);
+	let lastSelection = untrack(() => selectedEntry?.id);
+	const recommended = $derived(recommendations(entries).map((entry) => entry.id));
+	const taken = $derived(entries.filter((entry) => entry.pick).length);
+	const results = $derived(
+		browseDex(
+			saved ? entries.filter((entry) => favorites.ids.includes(entry.id)) : entries,
+			{ query, type, generation, availability, sort },
+			recommended
+		)
+	);
+	const visible = $derived(results.slice(0, limit));
+
+	$effect(() => {
+		const id = selectedEntry?.id;
+		const changed = id && id !== lastSelection;
+		lastSelection = id;
+		if (!changed || narrow || prefersReducedMotion.current) return;
+
+		const source = list.querySelector('.selected .record-art');
+		const destination = body.querySelector('.dex-portrait');
+		const icon = body.querySelector<HTMLElement>('.emblem-flight');
+		if (!source || !destination || !icon?.animate) return;
+		const readout = destination.closest('.dex-readout');
+		if (readout) readout.scrollTop = 0;
+		const from = source.getBoundingClientRect();
+		const viewport = list.getBoundingClientRect();
+		if (from.bottom < viewport.top || from.top > viewport.bottom) return;
+		const to = destination.getBoundingClientRect();
+		const bounds = body.getBoundingClientRect();
+		const scale = bounds.width / body.offsetWidth;
+		if (!scale || !from.width) return;
+		const position = (rect: DOMRect) => {
+			const x = (rect.left - bounds.left) / scale;
+			const y = (rect.top - bounds.top) / scale;
+			return `translate(${x}px, ${y}px) scale(${rect.width / from.width})`;
+		};
+		icon.style.width = `${from.width / scale}px`;
+		const flight = icon.animate(
+			[
+				{ transform: position(from), opacity: 1 },
+				{ opacity: 0.9, offset: 0.55 },
+				{ transform: position(to), opacity: 0 }
+			],
+			{ duration: 290, easing: 'cubic-bezier(.2,.7,.2,1)' }
+		);
+		return () => flight.cancel();
+	});
+
+	function restart() {
+		initialGrid = false;
+		limit = batch;
+		list.scrollTop = 0;
+	}
+
+	function reset() {
+		query = type = generation = availability = '';
+		sort = 'recommended';
+		saved = false;
+		restart();
+	}
+</script>
+
+<div class="dex-catalog" class:compact={narrow}>
+	<div class="catalog-console">
+		<div class="catalog-controls">
+			<label class="catalog-search">
+				<span class="sr-only">Name or number</span>
+				<svg
+					aria-hidden="true"
+					width="20"
+					height="20"
+					viewBox="0 0 24 24"
+					fill="none"
+					stroke="currentColor"
+					stroke-width="2"
+				>
+					<circle cx="10" cy="10" r="6.5" /><path d="m15 15 6 6" />
+				</svg>
+				<input
+					type="search"
+					placeholder="Search name or #"
+					bind:value={query}
+					autocomplete="off"
+					oninput={restart}
+				/>
+			</label>
+			<div class="catalog-keys" role="group" aria-label="Availability">
+				{#each statuses as [value, label] (value)}
+					<button
+						type="button"
+						aria-pressed={availability === value}
+						onclick={() => {
+							availability = value;
+							restart();
+						}}
+					>
+						{label}
+					</button>
+				{/each}
+			</div>
+			<Select label="Sort by" options={sorts} bind:value={sort} onchange={restart} />
+			<button
+				type="button"
+				class="catalog-toggle"
+				aria-expanded={expanded}
+				onclick={() => (expanded = !expanded)}
+			>
+				<svg
+					aria-hidden="true"
+					viewBox="0 0 20 20"
+					width="16"
+					height="16"
+					fill="none"
+					stroke="currentColor"
+					stroke-width="2"
+				>
+					<path d="M1 5h5m4 0h9M1 15h9m4 0h5" /><circle cx="8" cy="5" r="2" /><circle
+						cx="12"
+						cy="15"
+						r="2"
+					/>
+				</svg>
+				{expanded ? 'Done' : 'Filters'}{!expanded && (type || generation) ? ' •' : ''}
+			</button>
+		</div>
+		{#if expanded}
+			<div class="catalog-filters">
+				<div role="group" aria-label="Type" class="type-keys">
+					{#each gymTypes as name (name)}
+						<button
+							type="button"
+							aria-pressed={type === name}
+							onclick={() => {
+								type = type === name ? '' : name;
+								restart();
+							}}
+						>
+							<TypeBadges types={[name]} />
+						</button>
+					{/each}
+				</div>
+				<div class="catalog-keys generation-keys" role="group" aria-label="Generation">
+					<span>Gen</span>
+					{#each generations as roman, i (roman)}
+						{@const value = String(i + 1)}
+						<button
+							type="button"
+							aria-label={`Generation ${roman}`}
+							aria-pressed={generation === value}
+							onclick={() => {
+								generation = generation === value ? '' : value;
+								restart();
+							}}
+						>
+							{roman}
+						</button>
+					{/each}
+				</div>
+			</div>
+		{/if}
+		<div class="catalog-actions">
+			<output aria-live="polite">
+				{loading && narrow
+					? 'Scanning…'
+					: `${results.length} ${results.length === 1 ? 'match' : 'matches'}`}
+			</output>
+			<span class="tally">{entries.length - taken} available · {taken} taken</span>
+			<label class="favorites-key">
+				<input class="sr-only" type="checkbox" bind:checked={saved} onchange={restart} />
+				<span aria-hidden="true">{saved ? '★' : '☆'}</span>
+				Favorites only
+			</label>
+			<button type="button" onclick={reset}>Reset<span class="sr-only"> filters</span></button>
+		</div>
+	</div>
+	{#if favorites.warning}<Notice kind="info">{favorites.warning}</Notice>{/if}
+	{#if message && narrow}<Notice kind="error">{message}</Notice>{/if}
+	<div class="catalog-body" class:initialGrid bind:this={body}>
+		{#if selectedEntry && !narrow}
+			<span class="emblem-flight" aria-hidden="true">
+				<TypeEmblem type={selectedEntry.type[0]} />
+			</span>
+		{/if}
+		<div
+			class="catalog-results"
+			bind:this={list}
+			onscroll={() => {
+				if (limit < results.length && list.scrollHeight - list.scrollTop - list.clientHeight < 180)
+					limit += batch;
+			}}
+		>
+			<form
+				action="?/previewPokemon"
+				method="POST"
+				use:enhance={submit}
+				aria-label="Pokédex results"
+			>
+				{#each visible as entry, index (entry.id)}
+					{@const selected = selectedEntry?.id === entry.id}
+					{@const suggested = recommended.includes(entry.id)}
+					{@const score = Number(entry.score.toFixed(2))}
+					<div
+						class="dex-record"
+						animate:flip={{ duration: prefersReducedMotion.current ? 0 : 210 }}
+						class:selected
+						class:suggested
+						class:claimed={!!entry.pick}
+						class:mine={entry.pick?.mine}
+						style:--reveal-delay={`${Math.min(index, 11) * 12}ms`}
+						style:--tone={typeColors[entry.type[0]]}
+					>
+						<button
+							type="submit"
+							class="record-button"
+							name="pokemon_name"
+							value={entry.name}
+							disabled={drafting}
+							aria-pressed={selected}
+							aria-label={`Preview ${entry.name}${entry.pick ? (entry.pick.mine ? ', your pick' : `, drafted by ${entry.pick.trainer}`) : ''}`}
+							aria-describedby={`score-${entry.id}${suggested ? ` recommended-${entry.id}` : ''}`}
+						>
+							<span class="record-number">
+								#{entry.id.toString().padStart(4, '0')} · Gen {generations[entry.generation - 1]}
+							</span>
+							<span class="record-art">
+								{#if selected && portrait}
+									<PokemonPreview pokemon={{ name: entry.name, avatar_url: portrait }} large />
+								{:else}
+									<TypeEmblem type={entry.type[0]} />
+								{/if}
+							</span>
+							<strong class="record-name">{entry.name}</strong>
+							<TypeBadges types={entry.type} />
+							<span class="record-score" id={`score-${entry.id}`}>
+								Draft score <strong>{score}</strong>
+							</span>
+							<span class="record-stat">
+								{#if sort === 'attack' || sort === 'defense' || sort === 'speed'}
+									{sortLabels[sort]} {entry[sort]}
+								{:else}
+									{entry.total} <abbr title="Base stat total">BST</abbr>
+								{/if}
+								{#if entry.coverage}
+									· Strong vs. {entry.coverage}
+								{:else if entry.advantage}
+									· Advantage{/if}
+							</span>
+							{#if entry.pick}
+								<span class="record-status">
+									<PickIndicator pick={entry.pick} />{entry.pick.mine
+										? entry.pick.gym
+											? 'Picked earlier'
+											: 'On your team'
+										: entry.pick.trainer}
+								</span>
+							{:else if suggested}
+								<span class="record-status" id={`recommended-${entry.id}`}>✦ Recommended</span>
+							{/if}
+						</button>
+						<FavoriteButton {entry} {favorites} />
+					</div>
+				{:else}
+					<p class="col-span-full py-8 text-center text-muted">
+						{saved && !favorites.ids.length
+							? 'No favorites yet. Uncheck Favorites only to browse and save Pokémon.'
+							: 'No matches. Try another name or reset the filters.'}
+					</p>
+				{/each}
+			</form>
+			{#if limit < results.length}
+				<Button class="mt-3 w-full" variant="secondary" onclick={() => (limit += batch)}>
+					Show more
+				</Button>
+			{/if}
+		</div>
+		{#if !narrow}
+			<aside
+				class="dex-screen catalog-inspector"
+				aria-label="Pokémon inspection"
+				aria-live="polite"
+				aria-busy={loading}
+			>
+				{#if message}
+					<Notice kind="error">{message}</Notice>
+				{:else if selectedEntry}
+					{@render children()}
+				{:else}
+					<div class="dex-standby">
+						<svg
+							aria-hidden="true"
+							viewBox="0 0 80 80"
+							fill="none"
+							stroke="currentColor"
+							stroke-width="3"
+						>
+							<path d="M5 22V5h17m36 0h17v17M5 58v17h17m36 0h17V58M0 40h80" />
+							<circle cx="40" cy="40" r="24" stroke-dasharray="4 4" />
+						</svg>
+						<h3>{loading ? 'Scanning…' : 'Select a Pokémon'}</h3>
+						<p>Inspect stats, weaknesses and draft fit here without losing your place.</p>
+					</div>
+				{/if}
+			</aside>
+		{/if}
+	</div>
+</div>

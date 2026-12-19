@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { getWeaknesses } from './typeChart.ts';
+import { effectiveness, getWeaknesses } from './typeChart.ts';
+
+it('distinguishes a gym specialty from dual-type opponents and their immunities', () => {
+	expect(effectiveness('Electric', ['Water'])).toBe(2);
+	expect(effectiveness('Electric', ['Water', 'Flying'])).toBe(4);
+	expect(effectiveness('Electric', ['Water', 'Ground'])).toBe(0);
+	expect(effectiveness('Grass', ['Water', 'Grass'])).toBe(1);
+	expect(effectiveness('Water', ['Dragon', 'Grass'])).toBe(0.25);
+});
 
 describe('getWeaknesses', () => {
 	it('lists the types that hit a single type super effectively', () => {
