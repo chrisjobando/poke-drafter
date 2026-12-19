@@ -1,25 +1,86 @@
 <script lang="ts">
-	import { enhance } from '$app/forms';
+	import { enhance, type SubmitFunction } from '$app/forms';
+	import { invalidate } from '$app/navigation';
+	import { onDestroy, untrack } from 'svelte';
 	import { Button, TextField } from '@chrisjobando/obando-ui/svelte';
 	import { TEAM_SIZE } from '#lib/constants.ts';
 	import { speciesNames } from '#lib/series/catalog.ts';
-	import { pixelmonGyms, scoutingForms } from '#lib/series/scouting.ts';
+	import { pixelmonGyms, scoutingForms, type Scouting } from '#lib/series/scouting.ts';
 	import { gymTypes } from '#lib/typeChart.ts';
 	import { TypeBadges } from '../pokemon/index.ts';
 
 	interface Props {
 		revision: number;
+		seriesId: string;
+		preview?: Scouting & { label: string };
+		canStart: boolean;
 		first: boolean;
 		errors?: Partial<Record<'label' | 'specialties' | 'leader' | 'cap' | 'opponents', string>>;
 	}
-	const { revision, first, errors }: Props = $props();
+	const { revision, seriesId, preview, canStart, first, errors }: Props = $props();
 	const choices = [...speciesNames, ...scoutingForms.map((entry) => entry.name)];
-	let label = $state('');
-	let specialties = $state<string[]>([]);
-	let leader = $state('');
-	let team = $state<string[]>(Array(TEAM_SIZE).fill(''));
+	// Roster and preview refreshes must not replace the host's in-progress edits.
+	const initial = untrack(() => preview);
+	let label = $state(initial?.label ?? '');
+	let specialties = $state(initial?.types ?? []);
+	let leader = $state(initial?.leader ?? '');
+	let team = $state(Array.from({ length: TEAM_SIZE }, (_, i) => initial?.team[i]?.name ?? ''));
 	let open = $state(false);
 	let starting = $state(false);
+	let shareButton: HTMLButtonElement;
+	let timer: ReturnType<typeof setTimeout>;
+	let saving = $state(false);
+	let changed = $state(false);
+	let problem = $state('');
+
+	function scheduleShare() {
+		changed = true;
+		problem = '';
+		clearTimeout(timer);
+		timer = setTimeout(() => {
+			if (!saving && !starting) shareButton.form?.requestSubmit(shareButton);
+		}, 500);
+	}
+	onDestroy(() => clearTimeout(timer));
+
+	const submit: SubmitFunction<{ revision: number }, { message: string }> = ({
+		submitter,
+		cancel
+	}) => {
+		if (starting || saving) return cancel();
+		clearTimeout(timer);
+		if (submitter !== shareButton) {
+			if (!canStart) return cancel();
+			starting = true;
+			return async ({ result, update }) => {
+				try {
+					await update({ reset: false });
+				} finally {
+					starting = false;
+					if (result.type === 'failure' && changed && shareButton?.isConnected) scheduleShare();
+				}
+			};
+		}
+		saving = true;
+		changed = false;
+		problem = '';
+		return async ({ result, update }) => {
+			try {
+				if (result.type === 'redirect') return await update();
+				if (result.type === 'success') {
+					if (result.data && revision < result.data.revision)
+						await invalidate(`series:${seriesId}`);
+				} else {
+					problem =
+						(result.type === 'failure' && result.data?.message) || 'Could not share gym settings.';
+					if (result.status === 409) await invalidate(`series:${seriesId}`);
+				}
+			} finally {
+				saving = false;
+				if (changed && shareButton?.isConnected) scheduleShare();
+			}
+		};
+	};
 	const preset = $derived(specialties.length === 1 ? pixelmonGyms.get(specialties[0]) : undefined);
 	const count = $derived(team.filter((name) => name.trim()).length);
 	const presetLoaded = $derived(
@@ -45,27 +106,22 @@
 		leader = preset.leader;
 		team = Array.from({ length: TEAM_SIZE }, (_, i) => preset.team[i] ?? '');
 		open = true;
+		scheduleShare();
 	}
 </script>
 
-<form
-	method="POST"
-	action="?/start"
-	class="ob-stack"
-	use:enhance={({ cancel }) => {
-		if (starting) return cancel();
-		starting = true;
-		return async ({ update }) => {
-			try {
-				await update({ reset: false });
-			} finally {
-				starting = false;
-			}
-		};
-	}}
->
+<form method="POST" action="?/start" class="ob-stack" oninput={scheduleShare} use:enhance={submit}>
 	<input type="hidden" name="revision" value={revision} />
-	<h2>{first ? 'First gym' : 'Next gym'}</h2>
+	<div class="ob-cluster justify-between">
+		<h2>{first ? 'First gym' : 'Next gym'}</h2>
+		<span class="text-sm text-muted" role="status">
+			{problem
+				? 'Preview not updated'
+				: saving || changed
+					? 'Sharing…'
+					: 'Settings shared with trainers'}
+		</span>
+	</div>
 	<fieldset class="min-w-0">
 		<legend class="font-semibold">
 			Gym specialties <span class="font-normal text-muted">· Choose up to two</span>
@@ -123,6 +179,7 @@
 				class="ob-control"
 				id="gym-cap"
 				name="cap"
+				value={initial?.levelCap ?? ''}
 				type="number"
 				min="1"
 				max="100"
@@ -160,5 +217,18 @@
 			: 'Teams reset and earlier picks stay taken.'}
 		The order is shuffled for six snake rounds.
 	</p>
-	<Button type="submit" busy={starting}>{starting ? 'Starting…' : 'Start gym'}</Button>
+	<Button type="submit" disabled={!canStart || saving} busy={starting}>
+		{starting ? 'Starting…' : 'Start gym'}
+	</Button>
+	{#if problem}<p class="ob-error" role="alert">{problem}</p>{/if}
+	<button
+		bind:this={shareButton}
+		type="submit"
+		formaction="?/share"
+		formnovalidate
+		hidden={!problem}
+		class="cursor-pointer text-focus underline"
+	>
+		Retry sharing
+	</button>
 </form>

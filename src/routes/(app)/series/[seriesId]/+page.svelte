@@ -3,6 +3,8 @@
 	import { resolve } from '$app/paths';
 	import { Button, Notice, TextField } from '@chrisjobando/obando-ui/svelte';
 	import { FormMessage, GymSetup } from '#lib/components/forms/index.ts';
+	import { GymPreview, PokedexDisplay } from '#lib/components/draft/index.ts';
+	import { TEAM_SIZE } from '#lib/constants.ts';
 	import { watchSeries } from '#lib/series/realtime.ts';
 	import type { PageProps } from './$types';
 
@@ -75,7 +77,7 @@
 			</div>
 			{#if disconnected}
 				<Notice kind="info">
-					Live updates are unavailable. Refresh to check for new trainers.
+					Live updates are unavailable. Refresh to check the roster and gym settings.
 				</Notice>
 			{/if}
 			<ul class="divide-y divide-line/20">
@@ -96,6 +98,18 @@
 					</li>
 				{/each}
 			</ul>
+			{#if lobby.waiting}
+				<div class="border-t border-line/30 pt-4">
+					<div class="ob-cluster justify-between">
+						<h2>Draft rules</h2>
+						<strong class="text-sm text-focus">{lobby.remaining} species available</strong>
+					</div>
+					<p class="mt-2 text-sm">
+						{TEAM_SIZE} picks per trainer. The order is shuffled for each gym and reverses every round.
+						A species can only be picked once in the series. Evolutions count separately.
+					</p>
+				</div>
+			{/if}
 			{#if lobby.inviteUrl}
 				<h2 class="border-t border-line/30 pt-4">Invite trainers</h2>
 				<p class="text-muted">
@@ -132,11 +146,11 @@
 				{/if}
 			{/if}
 		</section>
-		<section class="ob-surface ob-stack">
-			{#if lobby.status === 'lobby' && !lobby.isHost}
-				<h2>Series lobby</h2>
-				<p class="text-muted">You’re on the roster. Only the host can manage the group invite.</p>
-			{:else if history.length}
+		<section class="ob-surface ob-stack min-w-0">
+			{#if lobby.waiting && !lobby.isHost}
+				<GymPreview preview={lobby.preview} position={history.length + 1} />
+			{/if}
+			{#if history.length}
 				<h2>Gym results</h2>
 				{#each history as gym (gym.id)}
 					<a
@@ -150,9 +164,8 @@
 				<h2>Roster locked</h2>
 				<p class="text-muted">All six rounds are saved. Open the live draft to follow each pick.</p>
 			{/if}
-			{#if lobby.isHost && !live && lobby.status !== 'complete'}
+			{#if lobby.isHost && lobby.waiting}
 				{#if lobby.members.length < 2}
-					<h2>First gym</h2>
 					<p class="text-muted">
 						At least two trainers are needed. Share the invite to get started.
 					</p>
@@ -160,9 +173,17 @@
 					<Notice kind="info">
 						{lobby.remaining} species remain. A new gym needs {lobby.needed}.
 					</Notice>
-				{:else}
-					<GymSetup revision={lobby.revision} first={!history.length} errors={form?.errors} />
 				{/if}
+				{#key `${seriesId}:${history.length}`}
+					<GymSetup
+						{seriesId}
+						revision={lobby.revision}
+						preview={lobby.preview}
+						first={!history.length}
+						canStart={lobby.members.length >= 2 && lobby.remaining >= lobby.needed}
+						errors={form && !form.success ? form.errors : undefined}
+					/>
+				{/key}
 				{#if history.length}
 					{#if ending}
 						<form method="POST" action="?/finish" class="ob-stack">
@@ -179,9 +200,25 @@
 						<Button variant="secondary" onclick={() => (ending = true)}>End series</Button>
 					{/if}
 				{/if}
-			{:else if !live && lobby.status === 'active'}
-				<p class="text-muted">Waiting for the host to start another gym or end the series.</p>
 			{/if}
 		</section>
 	</div>
+	{#if lobby.waiting}
+		<section class="grid min-w-0 gap-3">
+			<div class="ob-cluster justify-between">
+				<h2>Prepare your picks</h2>
+				<p class="text-sm text-muted">Star favorites for your turn. No species are reserved.</p>
+			</div>
+			{#key seriesId}
+				<PokedexDisplay
+					active
+					readOnly
+					trainerId={lobby.viewerId}
+					drafted={lobby.drafted}
+					scouting={lobby.preview}
+					preview={form?.success && 'selectedPokemon' in form ? form.selectedPokemon : undefined}
+				/>
+			{/key}
+		</section>
+	{/if}
 </div>

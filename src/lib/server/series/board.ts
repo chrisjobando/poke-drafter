@@ -3,9 +3,7 @@ import { z } from 'zod';
 import type { DraftPick } from '#lib/components/store/pokemonSelectionStore.svelte.ts';
 import type { TeamPokemon } from '#lib/db/schema/DatabaseTypes.ts';
 import { catalog } from '#lib/series/catalog.ts';
-import { opponentById } from '#lib/series/scouting.ts';
-import { GymSpecialties } from '#lib/db/schema/SeriesSchema.ts';
-import { TEAM_SIZE } from '#lib/constants.ts';
+import { ScoutingSnapshot } from '#lib/db/schema/SeriesSchema.ts';
 import { requireTrainer } from './lobby.ts';
 
 const turn = z.object({
@@ -20,17 +18,7 @@ const snapshot = z.object({
 	position: z.int().positive(),
 	revision: z.int().positive(),
 	complete: z.boolean(),
-	scouting: z
-		.object({
-			types: GymSpecialties,
-			leader: z.string().nullable(),
-			levelCap: z.int().min(1).max(100).nullable(),
-			team: z
-				.array(z.int())
-				.max(TEAM_SIZE)
-				.transform((ids) => ids.map(opponentById))
-		})
-		.optional(),
+	scouting: ScoutingSnapshot.optional(),
 	members: z.array(z.object({ id: z.uuid(), name: z.string() })),
 	turns: z.array(turn.extend({ species: turn.shape.species.nullable() })),
 	previous: z.array(turn.extend({ gym: z.string(), position: z.int().positive() }))

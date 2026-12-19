@@ -1,7 +1,28 @@
 import { describe, expect, it } from 'vitest';
-import { afterAuth, SeriesPick, SeriesSchema, StartGym } from './SeriesSchema.ts';
+import {
+	afterAuth,
+	LobbyPreview,
+	PreviewGym,
+	SeriesPick,
+	SeriesSchema,
+	StartGym
+} from './SeriesSchema.ts';
 
 describe('series setup', () => {
+	it('shares partial scouting settings without making an unnamed gym playable', () => {
+		const fields = { label: '  ', revision: '2', opponents: ['Wash Rotom'] };
+		expect(PreviewGym.parse(fields)).toMatchObject({ label: '', opponents: [10009] });
+		expect(StartGym.safeParse(fields).success).toBe(false);
+		expect(PreviewGym.safeParse({ ...fields, opponents: ['Wash'] }).success).toBe(false);
+		const preview = LobbyPreview.parse({
+			label: '',
+			types: [],
+			levelCap: null,
+			leader: null,
+			team: [10009]
+		});
+		expect(preview.team[0]).toMatchObject({ name: 'Wash Rotom', type: ['Electric', 'Water'] });
+	});
 	it('requires a positive revision and an exact turn on pick submissions', () => {
 		const form = { revision: '4', turn: '2', pokemon_name: 'Pikachu' };
 		expect(SeriesPick.parse(form)).toMatchObject({ revision: 4, turn: 2 });

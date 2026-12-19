@@ -20,6 +20,7 @@
 
 	interface Props {
 		active: boolean;
+		readOnly?: boolean;
 		trainerId: string;
 		resetKey?: string;
 		preview?: IPokemonDetails;
@@ -34,6 +35,7 @@
 	}
 	const {
 		active,
+		readOnly = false,
 		trainerId,
 		resetKey,
 		preview,
@@ -129,7 +131,8 @@
 
 	const submitDraft: SubmitFunction<undefined, { message: string }> = ({ cancel, formElement }) => {
 		const pokemon = selection.selectedPokemon;
-		if (drafting || lookup || !active || !pokemon || drafted?.has(pokemon.name)) return cancel();
+		if (readOnly || drafting || lookup || !active || !pokemon || drafted?.has(pokemon.name))
+			return cancel();
 		// A Realtime insert can clear the preview before the form response arrives.
 		const portrait = formElement
 			.closest('.ob-stack')
@@ -191,7 +194,7 @@
 				<button type="button" disabled class="dex-taken" class:mine={pick.mine}>
 					<PickIndicator {pick} full />
 				</button>
-			{:else}
+			{:else if !readOnly}
 				<form method="POST" action="?/draftPokemon" use:enhance={submitDraft}>
 					{#if turn}
 						<input type="hidden" name="turn" value={turn.number} />

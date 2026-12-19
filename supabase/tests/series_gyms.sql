@@ -35,6 +35,11 @@ begin
 	perform set_config('request.jwt.claim.sub', ben, true);
 	perform public.join_series(code);
 	begin
+		perform public.share_gym_preview(s, 2, 'Imposter', '{}', '', '{}');
+		raise exception 'Member edited the preview';
+	exception when insufficient_privilege then null;
+	end;
+	begin
 		perform public.start_scouted_gym(s, 'Not host', 2, array['Fire']);
 		raise exception 'Member started a scouted gym';
 	exception when insufficient_privilege then null;
@@ -45,6 +50,11 @@ begin
 	exception when insufficient_privilege then null;
 	end;
 	perform set_config('request.jwt.claim.sub', ada, true);
+	begin
+		perform public.share_gym_preview(s, 2, 'Invalid', array['Water', 'Water'], '', '{}');
+		raise exception 'Invalid specialties reached the preview';
+	exception when invalid_parameter_value then null;
+	end;
 	begin
 		perform public.start_series_gym(s, 'Old roster', 1);
 		raise exception 'Started with a stale roster';
@@ -70,8 +80,30 @@ begin
 	end loop;
 	assert (select revision = 2 and status = 'lobby' from public.series where id = s);
 	assert not exists (select from public.series_gyms where series_id = s);
+	rev := public.share_gym_preview(s, 2, '', array['Ice'], 'Frostine', array[131], 45);
+	assert rev = 3;
+	assert public.share_gym_preview(s, rev, '', array['Ice'], 'Frostine', array[131], 45) = rev;
+	assert not exists (select from public.series_turns where series_id = s);
+	begin
+		perform public.share_gym_preview(s, 2, 'Stale', '{}', '', '{}');
+		raise exception 'Overwrote a newer preview';
+	exception when serialization_failure then null;
+	end;
+	perform set_config('request.jwt.claim.sub', cam, true);
+	assert not exists (select gym_preview from public.series where id = s);
+	perform set_config('request.jwt.claim.sub', ben, true);
+	assert (select gym_preview from public.series where id = s) =
+		'{"label":"","types":["Ice"],"leader":"Frostine","levelCap":45,"team":[131]}'::jsonb;
+	perform set_config('request.jwt.claim.sub', ada, true);
 	-- Include a draftable species on the opposing team. It must still be a legal first pick.
-	g := public.start_scouted_gym(s, 'Pewter', 2, array['Water', 'Ice'], 'Nereus', 50, array[1, 260, 10009]);
+	g := public.start_scouted_gym(s, 'Pewter', rev, array['Water', 'Ice'], 'Nereus', 50, array[1, 260, 10009]);
+	rev := rev + 1;
+	assert (select gym_preview is null from public.series where id = s);
+	begin
+		perform public.share_gym_preview(s, rev, 'Late', '{}', '', '{}');
+		raise exception 'Preview updated during a live gym';
+	exception when serialization_failure then null;
+	end;
 	assert public.series_gym_board(s, g)->'scouting' =
 		'{"types":["Water","Ice"],"leader":"Nereus","levelCap":50,"team":[1,260,10009]}'::jsonb;
 	assert not has_table_privilege('authenticated', 'public.series_turns', 'UPDATE');
@@ -118,12 +150,14 @@ begin
 			end;
 		end if;
 		rev := public.pick_series_species(s, g, i, rev, i);
-		assert rev = 3 + i;
+		assert rev = 4 + i;
 	end loop;
 	snapshot := public.series_gym_board(s, g);
 	assert (snapshot->>'complete')::boolean and jsonb_array_length(snapshot->'turns') = 12;
 	perform set_config('request.jwt.claim.sub', ada, true);
+	rev := public.share_gym_preview(s, rev, 'Second gym', '{}', '', '{}');
 	second_gym := public.start_series_gym(s, 'Pewter', rev);
+	assert (select gym_preview is null from public.series where id = s);
 	assert second_gym <> g;
 	assert (select count(*) from public.series_turns where gym_id = second_gym and species_id is null) = 12;
 	assert jsonb_array_length(public.series_gym_board(s, second_gym)->'previous') = 12;
@@ -146,7 +180,9 @@ begin
 		rev := public.pick_series_species(s, second_gym, i, rev, i + 12);
 	end loop;
 	perform set_config('request.jwt.claim.sub', ada, true);
+	rev := public.share_gym_preview(s, rev, 'Cancelled', '{}', '', '{}');
 	perform public.finish_series(s, rev);
+	assert (select gym_preview is null from public.series where id = s);
 	assert (select status from public.series where id = s) = 'complete';
 	begin
 		perform public.start_series_gym(s, 'Closed', rev + 1);

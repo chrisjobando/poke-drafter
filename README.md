@@ -139,11 +139,16 @@ Update it alongside `src/lib/species.json` when expanding the catalog.
 
 ## Private series
 
-After applying the migrations through `20261219050220_gym_scouting.sql` to your development database, open
+After applying the migrations through `20261219061130_series_gym_preview.sql` to your development database, open
 **My series** from the draft board. Create a series to join it as its playing host. Copy the
 group invite into another browser profile, sign in or create a trainer, then select **Join series**.
 Opening the link alone doesn't add a member. Hosts can replace a link without removing members.
 The lobby updates through Realtime; **Refresh** also reloads the roster. Only members can read it.
+
+Before the first gym and between gyms, the host’s valid edits are shared automatically. Other
+trainers can inspect the upcoming gym and expand opponents to see weaknesses. **Prepare your picks**
+shows recommendations for the latest shared settings, excludes earlier picks from the shortlist
+and uses the same browser favorites as the live draft. Browsing cannot reserve or draft a species.
 
 Allow your app's `/auth/confirm` URL (including the `invite` query parameter) in Supabase Auth
 redirect settings for email confirmation. The invite survives sign-in, signup and profile creation.

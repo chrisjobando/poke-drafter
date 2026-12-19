@@ -1,7 +1,8 @@
 import { fail, redirect } from '@sveltejs/kit';
-import { fault, formatError } from '#lib/db/utils.ts';
-import { SeriesCommand, StartGym } from '#lib/db/schema/SeriesSchema.ts';
+import { fault, formatError, success } from '#lib/db/utils.ts';
+import { PreviewGym, SeriesCommand, StartGym } from '#lib/db/schema/SeriesSchema.ts';
 import { getLobby, requireTrainer } from '#lib/server/series/lobby.ts';
+import { previewPokemon } from '#lib/server/series/preview.ts';
 import type { Actions } from './$types.js';
 
 export const load = async ({ locals, params, url, depends }) => {
@@ -12,15 +13,46 @@ export const load = async ({ locals, params, url, depends }) => {
 	};
 };
 
+async function gymFields(request: Request) {
+	const body = await request.formData();
+	return {
+		...Object.fromEntries(body),
+		specialties: body.getAll('specialties'),
+		opponents: body.getAll('opponent')
+	};
+}
+
 export const actions: Actions = {
+	previewPokemon: ({ locals, params, request }) => previewPokemon(locals, request, params.seriesId),
+	share: async ({ locals, params, request }) => {
+		await requireTrainer(locals);
+		const input = PreviewGym.safeParse(await gymFields(request));
+		if (!input.success) {
+			const errors = formatError(input.error);
+			return fail(400, fault(errors.opponents ?? 'Check the gym settings to update the preview.'));
+		}
+		const { label, revision, specialties, leader, cap, opponents } = input.data;
+		const { data, error } = await locals.supabase.rpc('share_gym_preview', {
+			target_id: params.seriesId,
+			expected_revision: revision,
+			gym_label: label,
+			specialties,
+			leader,
+			cap,
+			opponents
+		});
+		if (error?.code === '42501') return fail(403, fault('Only the host can share settings.'));
+		if (error?.code === '40001')
+			return fail(409, fault('The series changed. Review your settings and retry.'));
+		if (error || !data) {
+			console.error('Sharing gym preview failed', error?.code);
+			return fail(500, fault('Could not share gym settings.'));
+		}
+		return success('Preview shared.', { revision: data });
+	},
 	start: async ({ locals, params, request }) => {
 		await requireTrainer(locals);
-		const body = await request.formData();
-		const input = StartGym.safeParse({
-			...Object.fromEntries(body),
-			specialties: body.getAll('specialties'),
-			opponents: body.getAll('opponent')
-		});
+		const input = StartGym.safeParse(await gymFields(request));
 		if (!input.success) {
 			const errors = formatError(input.error);
 			return fail(

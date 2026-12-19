@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { TEAM_SIZE } from '#lib/constants.ts';
 import { gymTypes } from '#lib/typeChart.ts';
-import { findOpponent } from '#lib/series/scouting.ts';
+import { findOpponent, opponentById } from '#lib/series/scouting.ts';
 
 export const SeriesSchema = z.object({
 	name: z.string().trim().min(1, 'Enter a series name.').max(64, 'Use up to 64 characters.')
@@ -29,8 +29,8 @@ const opponent = z
 		});
 		return z.NEVER;
 	});
-export const StartGym = SeriesCommand.extend({
-	label: z.string().trim().min(1, 'Enter a gym name.').max(64, 'Use up to 64 characters.'),
+export const PreviewGym = SeriesCommand.extend({
+	label: z.string().trim().max(64, 'Use up to 64 characters.'),
 	specialties: GymSpecialties.default([]),
 	leader: z.string().trim().max(64, 'Use up to 64 characters.').default(''),
 	cap: z.preprocess(
@@ -43,6 +43,20 @@ export const StartGym = SeriesCommand.extend({
 		.default([])
 		.transform((ids) => ids.filter((id) => id !== null))
 });
+export const StartGym = PreviewGym.extend({
+	label: PreviewGym.shape.label.min(1, 'Enter a gym name.')
+});
+
+export const ScoutingSnapshot = z.object({
+	types: GymSpecialties,
+	leader: z.string().nullable(),
+	levelCap: z.int().min(1).max(100).nullable(),
+	team: z
+		.array(z.int())
+		.max(TEAM_SIZE)
+		.transform((ids) => ids.map(opponentById))
+});
+export const LobbyPreview = ScoutingSnapshot.extend({ label: z.string() });
 export const SpeciesName = z.string().trim().min(1).max(64);
 export const SeriesPick = SeriesCommand.extend({ turn: counter, pokemon_name: SpeciesName });
 

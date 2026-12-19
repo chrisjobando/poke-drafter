@@ -135,6 +135,7 @@ export type Database = {
       series: {
         Row: {
           created_at: string
+          gym_preview: Json | null
           host_id: string
           id: string
           name: string
@@ -144,6 +145,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           created_at?: string
+          gym_preview?: Json | null
           host_id: string
           id?: string
           name: string
@@ -152,6 +154,7 @@ export type Database = {
         }
         Update: {
           created_at?: string
+          gym_preview?: Json | null
           host_id?: string
           id?: string
           name?: string
@@ -381,6 +384,18 @@ export type Database = {
       series_invite_code: {
         Args: { replace_link?: boolean; target_id: string }
         Returns: string
+      }
+      share_gym_preview: {
+        Args: {
+          cap?: number
+          expected_revision: number
+          gym_label: string
+          leader: string
+          opponents: number[]
+          specialties: string[]
+          target_id: string
+        }
+        Returns: number
       }
       start_scouted_gym: {
         Args: {

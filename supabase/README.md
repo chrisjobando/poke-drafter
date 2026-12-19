@@ -47,6 +47,11 @@ Starting locks the roster (minimum two trainers); the first unfilled turn is cur
 `series_gym_board` returns one member-scoped snapshot. The client subscribes to the series
 revision rather than individual turn events.
 
+`share_gym_preview` updates the member-visible `series.gym_preview` only while the host is
+preparing a gym. A changed preview advances the revision without creating turns or closing
+invitations. Starting any gym or ending the series clears the preview. Only the final start
+command sets the saved gym’s scouting data.
+
 `start_scouted_gym` calls `start_series_gym` and saves up to two distinct specialties, leader, level cap
 and opponent IDs in the same transaction. The board snapshot includes these details in live gyms
 and results. A name-only gym still works. Only the scouting roster accepts the alternate form IDs
