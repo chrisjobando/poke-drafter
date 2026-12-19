@@ -8,6 +8,26 @@ export const SeriesSchema = z.object({
 });
 
 export const InviteCode = z.string().regex(/^[0-9a-f]{64}$/);
+export const InviteInput = z
+	.string()
+	.trim()
+	.max(2048)
+	.transform((value, ctx) => {
+		// Only the code is used. Never navigate to a pasted URL.
+		let code = value;
+		if (URL.canParse(value)) {
+			const url = new URL(value);
+			if (url.protocol === 'https:' || url.protocol === 'http:') {
+				code = /^\/join\/([^/]+)\/?$/.exec(url.pathname)?.[1] ?? '';
+			}
+		}
+		if (InviteCode.safeParse(code).success) return code;
+		ctx.addIssue({
+			code: 'custom',
+			message: 'Paste the full invite link or the 64-character code from your host.'
+		});
+		return z.NEVER;
+	});
 
 const counter = z.coerce.number().int().positive().max(2147483647);
 export const SeriesCommand = z.object({ revision: counter });
@@ -72,7 +92,7 @@ export function inviteFrom(url: URL) {
 	return parsed.success ? parsed.data : null;
 }
 
-export function afterAuth(url: URL, fallback = '/') {
+export function afterAuth(url: URL, fallback = '/series') {
 	const invite = inviteFrom(url);
 	return invite ? `/join/${invite}` : fallback;
 }

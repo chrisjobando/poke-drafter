@@ -4,12 +4,16 @@ import { TEAM_SIZE } from '#lib/constants.ts';
 import { seriesProgress } from '#lib/series/progress.ts';
 import { LobbyPreview } from '#lib/db/schema/SeriesSchema.ts';
 
-export async function requireTrainer(locals: App.Locals, invite?: string) {
+export async function requireProfile(locals: App.Locals, invite?: string) {
 	const suffix = invite ? `?invite=${invite}` : '';
 	if (!(await locals.getClaims())) redirect(303, `/auth/signin${suffix}`);
 	const trainer = await locals.getTrainer();
 	if (!trainer) redirect(303, `/auth/create-profile${suffix}`);
-	return trainer.id;
+	return trainer;
+}
+
+export async function requireTrainer(locals: App.Locals, invite?: string) {
+	return (await requireProfile(locals, invite)).id;
 }
 
 export async function listSeries(locals: App.Locals) {

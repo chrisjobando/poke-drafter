@@ -1,9 +1,14 @@
 <script lang="ts">
+	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
 	import { Button, Notice } from '@chrisjobando/obando-ui/svelte';
 	import { FormMessage } from '#lib/components/forms/index.ts';
 
-	const { data, form } = $props();
+	import { TEAM_SIZE } from '#lib/constants.ts';
+	import type { PageProps } from './$types';
+
+	const { data, form }: PageProps = $props();
+	let joining = $state(false);
 </script>
 
 <svelte:head>
@@ -13,17 +18,38 @@
 
 <section class="ob-surface auth-panel m-auto">
 	<div class="summit" aria-hidden="true"></div>
-	<form method="POST" class="auth-form">
+	<form
+		method="POST"
+		class="auth-form"
+		use:enhance={({ cancel }) => {
+			if (joining) return cancel();
+			joining = true;
+			return async ({ update }) => {
+				try {
+					await update();
+				} finally {
+					joining = false;
+				}
+			};
+		}}
+	>
 		{#if data.name}
 			<p>Private series invitation</p>
-			<h1>{data.name}</h1>
-			<p>Joining adds your trainer name to the roster. Only members can see who’s playing.</p>
+			<h1 class="wrap-anywhere">{data.name}</h1>
+			<p>
+				Join as <strong class="wrap-anywhere">{data.trainerName}</strong>. Only members can see the
+				roster and results.
+			</p>
+			<p class="text-sm">
+				Draft {TEAM_SIZE} Pokémon per gym. The order reverses each round, and picked species stay taken
+				for the whole series.
+			</p>
 			<FormMessage {form} />
-			<Button type="submit">Join series</Button>
+			<Button type="submit" busy={joining}>{joining ? 'Joining…' : 'Join series'}</Button>
 		{:else}
 			<h1>Invite unavailable</h1>
 			<Notice kind="error">{data.unavailable}</Notice>
 		{/if}
-		<a href={resolve('/(app)/series')}>My series</a>
+		<a href={resolve('/(app)/series')}>{data.name ? 'Not now' : 'Back to My series'}</a>
 	</form>
 </section>

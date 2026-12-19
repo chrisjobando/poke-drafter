@@ -1,5 +1,5 @@
 import { fail, redirect } from '@sveltejs/kit';
-import { SeriesSchema } from '#lib/db/schema/SeriesSchema.ts';
+import { InviteInput, SeriesSchema } from '#lib/db/schema/SeriesSchema.ts';
 import { fault, formatError } from '#lib/db/utils.ts';
 import { listSeries, requireTrainer } from '#lib/server/series/lobby.ts';
 import type { Actions } from './$types.js';
@@ -7,7 +7,12 @@ import type { Actions } from './$types.js';
 export const load = async ({ locals }) => ({ series: await listSeries(locals) });
 
 export const actions: Actions = {
-	default: async ({ locals, request }) => {
+	invite: async ({ request }) => {
+		const input = InviteInput.safeParse((await request.formData()).get('invite'));
+		if (!input.success) return fail(400, fault('', { inviteError: input.error.issues[0].message }));
+		redirect(303, `/join/${input.data}`);
+	},
+	create: async ({ locals, request }) => {
 		await requireTrainer(locals);
 		const body = await request.formData();
 		const name = body.get('name');

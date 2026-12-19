@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
 	afterAuth,
+	InviteInput,
 	LobbyPreview,
 	PreviewGym,
 	SeriesPick,
@@ -9,6 +10,28 @@ import {
 } from './SeriesSchema.ts';
 
 describe('series setup', () => {
+	it('extracts a local invitation destination without trusting a pasted origin', () => {
+		const code = 'c'.repeat(64);
+		expect(InviteInput.parse(` https://example.org/join/${code}?from=chat `)).toBe(code);
+		expect(InviteInput.parse(`http://localhost:5173/join/${code}/`)).toBe(code);
+		expect(InviteInput.parse(code)).toBe(code);
+		for (const value of [
+			'not a link',
+			`https://example.org/series/${code}`,
+			`https://example.org/join/${code}/more`,
+			`file:///join/${code}`,
+			code.slice(1)
+		]) {
+			expect(InviteInput.safeParse(value).success).toBe(false);
+		}
+	});
+
+	it('lands on My series unless the trainer is continuing an invitation', () => {
+		expect(afterAuth(new URL('https://example.org/auth/signin'))).toBe('/series');
+		expect(afterAuth(new URL('https://example.org/?invite=invalid'))).toBe('/series');
+		const code = 'a'.repeat(64);
+		expect(afterAuth(new URL(`https://example.org/?invite=${code}`))).toBe(`/join/${code}`);
+	});
 	it('shares partial scouting settings without making an unnamed gym playable', () => {
 		const fields = { label: '  ', revision: '2', opponents: ['Wash Rotom'] };
 		expect(PreviewGym.parse(fields)).toMatchObject({ label: '', opponents: [10009] });

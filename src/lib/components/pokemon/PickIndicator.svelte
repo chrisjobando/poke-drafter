@@ -38,7 +38,7 @@
 		<small class="block font-normal">
 			{#if pick.gym}{pick.gym} ·
 			{/if}
-			{pick.round === undefined ? `Pick ${pick.pick}` : `Round ${pick.round} · Pick ${pick.pick}`}
+			Round {pick.round} · Pick {pick.pick}
 		</small>
 	{/if}
 </span>

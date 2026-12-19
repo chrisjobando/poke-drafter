@@ -2,7 +2,9 @@
 	import { Button, TextField } from '@chrisjobando/obando-ui/svelte';
 	import { FormMessage } from '#lib/components/forms/index.ts';
 
-	const { form } = $props();
+	import type { PageProps } from './$types';
+
+	const { form, data }: PageProps = $props();
 </script>
 
 <svelte:head>
@@ -13,7 +15,8 @@
 <form class="auth-form" method="post">
 	<div class="grid gap-2">
 		<h1>Trainer profile</h1>
-		<p>Choose the name other trainers will see on the board.</p>
+		<p>Choose the name your group will see on teams and in the standings.</p>
+		{#if data.invite}<p class="text-sm">Next, review your series invitation before joining.</p>{/if}
 	</div>
 	<FormMessage {form} />
 	<TextField

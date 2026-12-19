@@ -17,7 +17,7 @@ export function toPokeApiSlug(name: string) {
 		.replace(/\s+/g, '-');
 }
 
-/** Keep the draft's stored names in stage order, including split evolutions. */
+/** List all stages in a family, including split evolutions. */
 export function flattenEvolutionChain(family: EvolutionStage | null) {
 	const stages = family ? [family] : [];
 	for (const stage of stages) stages.push(...stage.next);

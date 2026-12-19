@@ -73,7 +73,6 @@ export function preview(name: string): IPokemonDetails | undefined {
 	const type = types.split(' ');
 	return {
 		name: label,
-		pokemon_id: label.toLowerCase(),
 		type,
 		weakness: getWeaknesses(types.toLowerCase().split(' ')).map(capitalizeFirstLetter),
 		evolutionFamily: families.get(label) ?? null,

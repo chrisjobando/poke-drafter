@@ -1,8 +1,8 @@
 <script lang="ts">
-	import type { IPokemon } from '#lib/db/schema/DatabaseTypes.ts';
+	import type { TeamPokemon } from '#lib/db/schema/DatabaseTypes.ts';
 
 	interface IPokemonPreviewProps {
-		pokemon: Pick<IPokemon, 'avatar_url' | 'name'>;
+		pokemon: Pick<TeamPokemon, 'avatar_url' | 'name'>;
 		large?: boolean;
 	}
 

@@ -1,14 +1,14 @@
 import { error, fail, redirect } from '@sveltejs/kit';
 import { InviteCode } from '#lib/db/schema/SeriesSchema.ts';
 import { fault } from '#lib/db/utils.ts';
-import { requireTrainer } from '#lib/server/series/lobby.ts';
+import { requireProfile, requireTrainer } from '#lib/server/series/lobby.ts';
 import type { Actions } from './$types.js';
 
 const unavailable = 'This invite is invalid or closed. Ask the host for a new link.';
 
 export const load = async ({ locals, params }) => {
 	if (!InviteCode.safeParse(params.code).success) return { name: null, unavailable };
-	await requireTrainer(locals, params.code);
+	const trainer = await requireProfile(locals, params.code);
 	const { data, error: failure } = await locals.supabase.rpc('preview_series_invite', {
 		invite_code: params.code
 	});
@@ -16,7 +16,7 @@ export const load = async ({ locals, params }) => {
 		console.error('Loading invitation failed', failure.code);
 		error(500, 'Could not check the invitation. Try again.');
 	}
-	return { name: data, unavailable };
+	return { name: data, trainerName: trainer.display_name, unavailable };
 };
 
 export const actions: Actions = {

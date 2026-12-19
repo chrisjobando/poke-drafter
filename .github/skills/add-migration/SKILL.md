@@ -20,9 +20,9 @@ Follow `.github/instructions/supabase-migrations.instructions.md` for SQL style 
    - Explain the change in a leading comment.
    - Enable RLS on every new table and add explicit policies per operation `to authenticated`,
      using `(select auth.uid())` and `public.trainers.auth_id` for ownership.
-   - Draft rules (active draft, trainer's turn, active gym, one pick per round up to six) are
-     enforced by the pokemon insert policy and the `check_team_pick_limit` trigger; keep the server
-     check in `src/routes/(app)/+page.server.ts` consistent with them.
+   - Enforce draft rules in the series functions and constraints, not the client. Keep
+     `pick_series_species` and `src/routes/(app)/series/[seriesId]/gyms/[gymId]/+page.server.ts`
+     consistent on turn, revision and availability checks.
    - Back-fill existing rows before adding `not null` or unique constraints.
 
 3. Update the code that uses the changed schema. If the change can't be applied yet, edit

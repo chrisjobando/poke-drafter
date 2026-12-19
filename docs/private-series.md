@@ -1,6 +1,6 @@
 # PokeDrafter | Private series
 
-The [connected series flow](../README.md#private-series) runs at `/series` with the series migrations installed. The board at `/` still uses a standalone draft with manually managed turns. The prototype and original delivery plan below are design references.
+The [connected series flow](../README.md#private-series) is the home page. `/` redirects to `/series`. The prototype and original delivery plan below are design references.
 
 ## Try the prototype
 
@@ -40,7 +40,7 @@ This demo uses 60 sample species and saves one mock series in browser storage. *
 
 | Moment        | Player experience                                                                                                                                                      | Host control                                                                                          |
 | ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| My series     | Resume a lobby, live draft or completed series. The current standalone board stays reachable at `/`.                                                                   | Create a named series. The host is automatically its first member.                                    |
+| My series     | Resume a lobby, live draft or completed series. Review an invitation by link or code.                                                                                  | Create a named series. The host is automatically its first member.                                    |
 | Lobby         | Open the invite, sign in or create a profile, join once, see names. Reopening the link doesn't duplicate a member.                                                     | Copy the invite link and name the first gym. Starting the first gym fixes the roster for this series. |
 | Gym start     | See the saved order, current round, who is picking and who is next. Reloading never reshuffles.                                                                        | Start the gym. No manual editing of trainer IDs or round numbers.                                     |
 | My turn       | Search all supported species, see whether one is already taken and where, preview details, commit a pick. A failed pick retains a matching selection and explains why. | Same controls when the host is picking.                                                               |
@@ -51,9 +51,7 @@ This demo uses 60 sample species and saves one mock series in browser storage. *
 
 ## Architecture decision
 
-**Keep the stack.** The existing SvelteKit app, Supabase Auth/Postgres/Realtime, trainer profiles, form actions, Pokémon details, type chart and avatar components are useful. The problem is that the current board uses a global active draft, every trainer account and gym-scoped keys. A dashboard on top of that would faithfully administer the wrong rules.
-
-**Add a series model beside the legacy board.** No rewriting applied migrations, retroactive series inference, destructive backfill, global admin promotion, new service, queue, generic repository framework or second app. Keep legacy `/` and its actions functional. Introduce `/series`, `/join/[code]`, `/series/[seriesId]` and `/series/[seriesId]/gyms/[gymId]` for the new flow. The live and finished gym use the same team display. Add navigation between the old and new experiences; changing the default landing page is a later decision.
+**Scope play to each series.** Use `/series`, `/join/[code]`, `/series/[seriesId]` and `/series/[seriesId]/gyms/[gymId]`. The live and finished gym use the same team display. Earlier global draft records are not imported into series.
 
 | New record       | Responsibility and invariant                                                                                                                                                                                                                                                                                                                                       |
 | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -87,13 +85,9 @@ Settle the shared types and example states first. Then the foundation, lobby and
 | C · Catalog and preview | Species index, server lookup, search and selection       | 0                       | All supported species are searchable. Only the latest preview appears, without reloading the board. Standalone lookup still works.                                                         |
 | D · Turns and results   | Transactional commands and database tests                | A + C                   | The shuffle persists. Successful picks advance exactly once, even across round boundaries. Failed picks and stale retries do not advance. New gyms start empty and exclude previous picks. |
 | E · Scoped board        | Board query, series routes, team components and Realtime | A + B; integrate with D | One scoped read shows the turn, teams and availability. Two clients agree after reconnects and out-of-order events.                                                                        |
-| F · Rehearsal           | Navigation, integration fixtures and documentation       | A–E                     | Complete two gyms, revisit the first gym, verify group isolation and confirm the standalone draft still works.                                                                             |
+| F · Rehearsal           | Navigation, integration fixtures and documentation       | A–E                     | Complete two gyms, revisit the first gym, verify group isolation and confirm the local simulator still works.                                                                              |
 
 **Review points:** show a lobby first (A + B), then a complete cycle (C + D + E), then the two-gym rehearsal (F). Run focused tests for each milestone and the full repository gates after integration: `npm run check`, `npm run lint`, `npm test`. Build off Windows per the [verification guide](../.github/skills/verify/SKILL.md). Follow the [migration guide](../supabase/README.md) and never edit an applied migration.
-
-## Review decisions still open
-
-**Landing page:** keep `/` as the standalone draft initially. Decide whether the series list should become the home page after the first playable release.
 
 ## Audit baseline
 

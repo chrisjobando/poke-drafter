@@ -29,7 +29,6 @@ export async function getPokemonDetails(name: string): Promise<IPokemonDetails> 
 		avatar_url: pokemon.sprites.front_default,
 		evolutionFamily: evolutionChain ? evolutionFamily(evolutionChain.chain) : null,
 		name: species.name,
-		pokemon_id: pokemon.id.toString(),
 		type: types.map(capitalizeFirstLetter),
 		weakness: getWeaknesses(types).map(capitalizeFirstLetter)
 	};

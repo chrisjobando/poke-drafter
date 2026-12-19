@@ -8,7 +8,7 @@ const gym = {
 	levelCap: null,
 	team: [279, 260, 658, 272, 748, 847].map(opponentById)
 };
-const pick = { trainer: 'Ada', pick: 1, mine: true };
+const pick = { trainer: 'Ada', round: 1, pick: 1, mine: true };
 const filters = {
 	query: '',
 	generation: '',

@@ -1,7 +1,7 @@
 # PokeDrafter
 
 A Pokémon draft tool. Trainers take turns picking teams of six. In a private series, a species
-can be picked only once across all gyms. The standalone board limits picks to once per gym.
+can be picked only once across all gyms.
 
 ## Stack
 
@@ -46,10 +46,8 @@ lookups. It uses 33 local species with initials instead of remote sprites.
 
 ### Connected app
 
-The standalone board uses the same preview scan and player and opponent pick animations as the
-demo. Availability follows the active gym, including new picks received through Realtime. Taken
-species can still be previewed. The status shows the trainer and chronological pick number;
-standalone picks don't store the round they were made in. An admin still advances the turn.
+The home page (`/`) opens [My series](#private-series) at `/series`. Create a private group
+or review an invitation. The server advances turns automatically after each accepted pick.
 
 ```bash
 npm ci
@@ -106,7 +104,7 @@ src/
     db/                generated types.ts, zod schemas, form action helpers
     server/            server-only Pokémon lookups and private series queries
   routes/
-    (app)/             standalone draft board, private series and invites
+    (app)/             series home, invites and gym boards
     (auth)/auth/       signin, signup, create-profile, signout, email confirm
 supabase/
   migrations/          SQL migrations (schema + RLS policies)
@@ -140,8 +138,9 @@ Update it alongside `src/lib/species.json` when expanding the catalog.
 ## Private series
 
 After applying the migrations through `20261219161417_series_draft_controls.sql` to your development database, open
-**My series** from the draft board. Create a series to join it as its playing host. Copy the
-group invite into another browser profile, sign in or create a trainer, then select **Join series**.
+**My series**. Create a series to join it as its playing host. Send the group invite to another
+trainer. They can open the link directly or paste the link or code into **Join a series** on the
+home page. Sign in or create a trainer, review the group name, then select **Join series**.
 Opening the link alone doesn't add a member. Hosts can replace a link without removing members.
 The lobby updates through Realtime; **Refresh** also reloads the roster. Only members can read it.
 
@@ -182,23 +181,15 @@ rank trainers by badges only; ties share a place (1, 1, 3). Open a trainer’s r
 series record, badge case and picks by gym. Win rate excludes pending results. Only you see
 your browser’s favorites.
 
-The [design notes](docs/private-series.md) describe the rules. The local simulator and standalone
-board are independent of private series.
+The [design notes](docs/private-series.md) describe the rules. The local simulator is independent
+of private series.
 
 ## Auth and data access
 
 `src/hooks.server.ts` creates a Supabase server client per request and verifies the session JWT
-once with `getClaims()`. All tables have row level security: signed-in users can read standalone draft data,
-and trainers can only create their own profile and team. A pick is accepted only for the trainer's
-own team, on their turn in the active draft's gym, and only once per round: a team may hold at most
-`round_number` Pokémon, up to six. An RLS policy and a locking trigger
-(`check_team_pick_limit`) enforce this, and the draft action re-checks it, re-fetching Pokémon data
-from PokeAPI rather than trusting the client.
-
-Standalone drafts and gyms are managed by an admin in the Supabase dashboard: which draft is active, which gym,
-whose turn it is (`active_trainer`) and the round. Bump `round_number` after every trainer has
-picked, and reset it to 1 when the gym changes; until it is bumped, trainers who already picked
-this round can't pick again. Inserts made in the dashboard aren't limited.
+once with `getClaims()`. Row level security limits series data to members. The server resolves
+species using the bundled catalog. Supabase checks the current gym, revision, turn, trainer and
+species availability before accepting a pick. See the [database guide](supabase/README.md).
 
 ## Deployment
 

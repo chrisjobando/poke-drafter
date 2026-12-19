@@ -15,7 +15,9 @@
 	<div class="grid gap-2">
 		<h1>Welcome back</h1>
 		<p>
-			{data.invite ? 'Sign in to accept your series invitation.' : 'Sign in to join your draft.'}
+			{data.invite
+				? 'Sign in to review your invitation. You’ll choose whether to join.'
+				: 'Sign in to host a series or rejoin your group.'}
 		</p>
 	</div>
 	<FormMessage {form} />

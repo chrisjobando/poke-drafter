@@ -28,10 +28,9 @@ migration.
   each operation the app needs, scoped to the `authenticated` role.
 - Use `(select auth.uid())` in policies and tie writes back to the caller through
   `trainers.auth_id`.
-- Signed-in users can read draft data; trainers only write their own profile, team and picks.
-- `drafts` and `gyms` have no write policies: an admin manages them (advancing `active_trainer`
-  and `round_number`) in the Supabase dashboard with the service role. Picks are capped at
-  `least(6, round_number)` per team by the `check_team_pick_limit` trigger.
+- Trainers create their own profiles. Only series members can read their group’s draft data.
+- The historical `drafts`, `gyms`, `teams` and `pokemon` tables and their policies remain in
+  the database for existing records. The app no longer reads or writes those tables.
 - Tables the draft board listens to must be added to the `supabase_realtime` publication.
 
 ## Private series
