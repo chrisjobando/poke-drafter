@@ -22,6 +22,15 @@ describe('practice gym', () => {
 		const next = board(pick(second, 'Bulbasaur'));
 		expect(next.current).toBe('Ben');
 		expect(next.mine[1].type).toEqual(['Grass', 'Poison']);
+		expect(next.drafted.get('Pikachu')).toEqual({ trainer: player, mine: true, round: 1, pick: 3 });
+		expect(next.drafted.get('Bulbasaur')).toEqual({
+			trainer: player,
+			mine: true,
+			round: 2,
+			pick: 4
+		});
+		expect(next.drafted.get('Raichu')).toEqual({ trainer: 'Cam', mine: false, round: 1, pick: 1 });
+		expect(next.drafted.has('Ivysaur')).toBe(false);
 	});
 
 	it('steps only opponents and stops at the player, without consuming rejected turns', () => {

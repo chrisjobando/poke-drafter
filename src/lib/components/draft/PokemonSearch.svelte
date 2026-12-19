@@ -1,19 +1,29 @@
 <script lang="ts">
 	import { enhance, type SubmitFunction } from '$app/forms';
 	import type { IPokemonDetails } from '#lib/db/schema/DatabaseTypes.ts';
-	import type { IPokemonSelection } from '../store/pokemonSelectionStore.svelte';
+	import type { DraftPick, IPokemonSelection } from '../store/pokemonSelectionStore.svelte.ts';
+	import PickIndicator from '../pokemon/PickIndicator.svelte';
 	import pokemonNames from '#lib/names.json';
 
 	interface Props {
 		selection: IPokemonSelection;
 		names?: string[];
+		drafted?: ReadonlyMap<string, DraftPick>;
 		submit: SubmitFunction<{ selectedPokemon: IPokemonDetails }, { message: string }>;
 		onclear: () => void;
 		disabled: boolean;
 		loading: boolean;
 	}
 
-	const { selection, names = pokemonNames, submit, onclear, disabled, loading }: Props = $props();
+	const {
+		selection,
+		names = pokemonNames,
+		drafted,
+		submit,
+		onclear,
+		disabled,
+		loading
+	}: Props = $props();
 	const pageSize = 6;
 	const query = $derived(selection.pokemonName.trim().toLowerCase());
 	const matches = $derived(names.filter((name) => name.toLowerCase().startsWith(query)));
@@ -50,16 +60,30 @@
 			</button>
 		</div>
 	</form>
-	<form class="dex-keys" action="?/previewPokemon" method="POST" use:enhance={submit}>
+	<form
+		class="dex-keys"
+		class:availability={!!drafted}
+		action="?/previewPokemon"
+		method="POST"
+		use:enhance={submit}
+	>
 		{#each visible as name, index (name)}
+			{@const pick = drafted?.get(name)}
 			<button
+				class:taken={!!pick}
+				class:mine={pick?.mine}
 				type="submit"
 				name="pokemon_name"
 				value={name}
 				{disabled}
 				aria-pressed={selection.selectedPokemon?.name.toLowerCase() === name.toLowerCase()}
 			>
-				<span aria-hidden="true">0{index + 1}</span>{name}
+				{#if pick}
+					<PickIndicator {pick} />
+				{:else}
+					<span class="key-number" aria-hidden="true">0{index + 1}</span>
+				{/if}
+				{name}
 			</button>
 		{:else}
 			<p class="col-span-full self-center p-3 text-sm text-white">

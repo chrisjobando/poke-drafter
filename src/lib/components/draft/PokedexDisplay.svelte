@@ -5,7 +5,8 @@
 	import { onDestroy, untrack } from 'svelte';
 	import type { IPokemonDetails } from '#lib/db/schema/DatabaseTypes.ts';
 	import { capitalizeFirstLetter } from '#lib/utils.ts';
-	import { createPokemonSelection } from '../store/pokemonSelectionStore.svelte.ts';
+	import { createPokemonSelection, type DraftPick } from '../store/pokemonSelectionStore.svelte.ts';
+	import PickIndicator from '../pokemon/PickIndicator.svelte';
 	import PokemonInformationDisplay from '../pokemon/PokemonInformationDisplay.svelte';
 	import PokemonSearch from './PokemonSearch.svelte';
 	import './pokedex.css';
@@ -16,8 +17,20 @@
 		preview?: IPokemonDetails;
 		message?: string;
 		names?: string[];
+		drafted?: ReadonlyMap<string, DraftPick>;
+		onpick?: (name: string) => void;
+		holdOpen?: boolean;
 	}
-	const { active, resetKey, preview, message, names }: Props = $props();
+	const {
+		active,
+		resetKey,
+		preview,
+		message,
+		names,
+		drafted,
+		onpick,
+		holdOpen = false
+	}: Props = $props();
 	const selection = createPokemonSelection(() => preview);
 	let lookup = $state<AbortController>();
 	let errorMessage = $derived(message);
@@ -82,13 +95,15 @@
 		};
 
 	const submitDraft: SubmitFunction<undefined, { message: string }> = ({ cancel }) => {
-		if (drafting || lookup || !active) return cancel();
+		const pokemon = selection.selectedPokemon;
+		if (drafting || lookup || !active || !pokemon || drafted?.has(pokemon.name)) return cancel();
 		drafting = true;
 		errorMessage = undefined;
 		return async ({ result }) => {
 			try {
 				if (result.type === 'success') {
-					// Let the new turn replace the picker before closing any remaining drawer.
+					// The preview is still measurable before the new turn replaces it.
+					onpick?.(pokemon.name);
 					await refreshAll();
 					drawer = false;
 					selection.pokemonName = '';
@@ -106,6 +121,7 @@
 </script>
 
 {#snippet details(pokemon: IPokemonDetails)}
+	{@const pick = drafted?.get(pokemon.name)}
 	<div class="ob-stack">
 		<form
 			class="dex-readout"
@@ -114,28 +130,41 @@
 			use:enhance={submitPreview(true)}
 			aria-busy={!!lookup}
 		>
-			<PokemonInformationDisplay {pokemon} disabled={drafting || !active} />
+			<PokemonInformationDisplay {pokemon} {drafted} disabled={drafting || !active} />
 		</form>
-		<form method="POST" action="?/draftPokemon" use:enhance={submitDraft}>
+		<div aria-live="polite">
 			{#if errorMessage}<Notice kind="error">{errorMessage}</Notice>{/if}
-			<input type="hidden" name="pokemon_name" value={pokemon.name} />
-			<button
-				class="dex-gold w-full"
-				type="submit"
-				disabled={drafting || !!lookup}
-				aria-busy={drafting || !!lookup}
-			>
-				{drafting
-					? 'Drafting…'
-					: lookup
-						? 'Scanning…'
-						: `Draft ${capitalizeFirstLetter(pokemon.name)}`}
-			</button>
-		</form>
+			{#if pick && !lookup}
+				<button type="button" disabled class="dex-taken" class:mine={pick.mine}>
+					<PickIndicator {pick} full />
+				</button>
+			{:else}
+				<form method="POST" action="?/draftPokemon" use:enhance={submitDraft}>
+					<input type="hidden" name="pokemon_name" value={pokemon.name} />
+					<button
+						class="dex-gold w-full"
+						type="submit"
+						disabled={drafting || !!lookup}
+						aria-busy={drafting || !!lookup}
+					>
+						{drafting
+							? 'Drafting…'
+							: lookup
+								? 'Scanning…'
+								: `Draft ${capitalizeFirstLetter(pokemon.name)}`}
+					</button>
+				</form>
+			{/if}
+		</div>
 	</div>
 {/snippet}
 
-<section aria-label="Pokédex" class="dex" class:closed={!active} bind:clientWidth={null, resize}>
+<section
+	aria-label="Pokédex"
+	class="dex"
+	class:closed={!active && !holdOpen}
+	bind:clientWidth={null, resize}
+>
 	<div class="dex-stage" inert={!active}>
 		<div class="dex-shell">
 			<div class="dex-head">
@@ -150,6 +179,7 @@
 						<PokemonSearch
 							{selection}
 							{names}
+							{drafted}
 							submit={submitPreview(false)}
 							onclear={clearPreview}
 							loading={!!lookup}

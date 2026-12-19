@@ -144,6 +144,17 @@ export function board(draft: NonNullable<DemoDraft>) {
 	).flat();
 	const current = turns.at(picks.length) ?? null;
 	const round = Math.min(TEAM_SIZE, Math.floor(picks.length / order.length) + 1);
+	const drafted = new Map(
+		picks.map((name, i) => [
+			name,
+			{
+				trainer: turns[i],
+				mine: turns[i] === player,
+				round: Math.floor(i / order.length) + 1,
+				pick: i + 1
+			}
+		])
+	);
 	const team = (id: string) =>
 		picks
 			.filter((_, i) => turns[i] === id)
@@ -159,7 +170,8 @@ export function board(draft: NonNullable<DemoDraft>) {
 		roundOrder: turns.slice((round - 1) * order.length, round * order.length),
 		lastTrainer: picks.length ? turns[picks.length - 1] : undefined,
 		lastPick: picks.at(-1),
-		available: names.filter((name) => !picks.includes(name)),
+		drafted,
+		available: names.filter((name) => !drafted.has(name)),
 		mine: team(player),
 		others: order
 			.filter((id) => id !== player)

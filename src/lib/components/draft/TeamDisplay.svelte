@@ -22,7 +22,11 @@
 	<ol aria-label={`${name} team`}>
 		{#each { length: TEAM_SIZE }, slot (slot)}
 			{@const pokemon = team[slot]}
-			<li class:vacant={!pokemon} class:next={active && slot === team.length}>
+			<li
+				data-pick={pokemon?.name}
+				class:vacant={!pokemon}
+				class:next={active && slot === team.length}
+			>
 				{#if pokemon}
 					<div class="party-icon"><PokemonPreview {pokemon} /></div>
 					<div class="min-w-0">

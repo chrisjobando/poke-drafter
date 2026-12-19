@@ -1,19 +1,23 @@
 <script lang="ts">
 	import type { EvolutionStage, IPokemonDetails } from '#lib/db/schema/DatabaseTypes.ts';
 	import { capitalizeFirstLetter } from '#lib/utils.ts';
+	import type { DraftPick } from '../store/pokemonSelectionStore.svelte.ts';
+	import PickIndicator from './PickIndicator.svelte';
 	import PokemonPreview from './PokemonPreview.svelte';
 	import TypeBadges from './TypeBadges.svelte';
 
 	interface Props {
 		pokemon: IPokemonDetails;
+		drafted?: ReadonlyMap<string, DraftPick>;
 		disabled: boolean;
 	}
-	const { pokemon, disabled }: Props = $props();
+	const { pokemon, drafted, disabled }: Props = $props();
 </script>
 
 {#snippet stage(entry: EvolutionStage, evolved = false)}
 	{@const current = entry.name === pokemon.name}
 	{@const label = capitalizeFirstLetter(entry.name)}
+	{@const pick = drafted?.get(entry.name)}
 	<span class="inline-flex items-center gap-1">
 		{#if evolved}<span aria-hidden="true" class="text-muted">→</span>{/if}
 		<button
@@ -22,10 +26,11 @@
 			value={entry.name}
 			aria-current={current ? 'step' : undefined}
 			aria-disabled={current}
-			aria-label={current ? label : `Preview ${label}`}
 			{disabled}
 		>
+			{#if !current}<span class="sr-only">Preview </span>{/if}
 			{label}
+			{#if pick}<PickIndicator {pick} />{/if}
 		</button>
 	</span>
 	{#if entry.next.length === 1}

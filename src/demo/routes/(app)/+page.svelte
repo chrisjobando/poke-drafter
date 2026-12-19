@@ -5,7 +5,8 @@
 	import { DraftDisplay, PokedexDisplay } from '#lib/components/draft/index.ts';
 	import { TEAM_SIZE } from '#lib/constants.ts';
 	import type { IPokemonDetails } from '#lib/db/schema/DatabaseTypes.ts';
-	import { board, phases, player, totalPicks, type DemoDraft } from '../../draft.ts';
+	import { board, names, phases, player, totalPicks, type DemoDraft } from '../../draft.ts';
+	import PickCapture, { type Capture } from './PickCapture.svelte';
 
 	interface Props {
 		data: { draft: DemoDraft; warning?: string };
@@ -26,17 +27,42 @@
 	let phaseForm: HTMLFormElement;
 	let phase = $state('');
 	let scenario = $state(0);
+	let boardElement: HTMLDivElement;
+	let capture = $state<Capture>();
+	const arriving = $derived(capture && game?.lastPick === capture.name);
+
+	function capturePick(name: string) {
+		if (!game || pending || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+		const portrait = boardElement.querySelector('.dex-portrait');
+		if (portrait) capture = { name, portrait: portrait.getBoundingClientRect() };
+	}
 
 	const simulate: SubmitFunction = ({ cancel, formElement }) => {
 		if (pending) return cancel();
+		capture = undefined;
 		const switching = formElement !== stepForm;
+		const opponent = switching ? null : game?.current;
+		const previousCount = draft?.picks.length;
 		if (switching) autoplay = false;
 		pending = true;
 		return async ({ result, update }) => {
 			try {
 				if (result.type !== 'success') autoplay = false;
 				await update({ reset: false });
-				if (switching && result.type === 'success') scenario++;
+				if (result.type === 'success') {
+					if (switching) scenario++;
+					else if (
+						opponent &&
+						opponent !== player &&
+						game?.lastTrainer === opponent &&
+						previousCount !== undefined &&
+						draft?.picks.length === previousCount + 1 &&
+						game.lastPick &&
+						!matchMedia('(prefers-reduced-motion: reduce)').matches
+					) {
+						capture = { name: game.lastPick, trainer: opponent };
+					}
+				}
 				if (!game?.current) autoplay = false;
 			} finally {
 				phase = '';
@@ -58,7 +84,7 @@
 </svelte:head>
 
 <AppShell>
-	<div class="grid gap-5">
+	<div class="practice-board relative grid gap-5" bind:this={boardElement}>
 		<section class="ob-surface flex flex-wrap items-end gap-x-4 gap-y-2" aria-label="Demo controls">
 			<div class="mr-auto">
 				<h2 class="text-lg">Local demo</h2>
@@ -126,8 +152,11 @@
 			</div>
 			<PokedexDisplay
 				active={myTurn}
+				onpick={capturePick}
+				holdOpen={arriving && capture && 'portrait' in capture}
 				resetKey={`${scenario}:${draft.picks.length}`}
-				names={game.available}
+				{names}
+				drafted={game.drafted}
 				preview={form?.selectedPokemon}
 				message={form && !form.success ? form.message : undefined}
 			/>
@@ -139,6 +168,11 @@
 				userActive={myTurn}
 				teamFull={game.mine.length === TEAM_SIZE}
 			/>
+			{#if capture && arriving}
+				{#key capture.name}
+					<PickCapture {capture} onfinish={() => (capture = undefined)} />
+				{/key}
+			{/if}
 		{:else}
 			<section class="ob-surface auth-panel mx-auto">
 				<div class="summit min-h-32 min-[46rem]:min-h-96" aria-hidden="true"></div>
@@ -160,3 +194,48 @@
 		{/if}
 	</div>
 </AppShell>
+
+<style>
+	@media (prefers-reduced-motion: no-preference) {
+		.practice-board :global(.dex-entry) {
+			position: relative;
+			overflow: clip;
+			overflow-clip-margin: 3px;
+		}
+		.practice-board :global(.dex-entry)::after {
+			content: '';
+			position: absolute;
+			inset: 0;
+			pointer-events: none;
+			background: linear-gradient(transparent 77%, #49dfed38 98%, #48d9de 99%, #defeff);
+			animation: scan 420ms ease-out both;
+		}
+		.practice-board :global(.dex-portrait > *) {
+			animation: resolve-portrait 340ms var(--ob-ease);
+		}
+	}
+	@keyframes scan {
+		from {
+			transform: translateY(-100%);
+		}
+		80% {
+			opacity: 1;
+		}
+		to {
+			transform: translateY(0);
+			opacity: 0;
+		}
+	}
+	@keyframes resolve-portrait {
+		from {
+			opacity: 0.3;
+			transform: scale(0.65);
+		}
+		65% {
+			transform: scale(1.1);
+		}
+		to {
+			transform: scale(1);
+		}
+	}
+</style>

@@ -23,8 +23,14 @@ No `.env`, account or database is needed. This separate SvelteKit app in `src/de
 board components and styles, not the production hooks, page actions, Realtime client or API
 lookups. It uses 33 local species with initials instead of remote sprites.
 
-- Play as Ada. Select a name in the evolution family to switch previews without making a pick.
-  Use **Draft** to confirm your choice. **Simulate** makes one opponent pick;
+- Play as Ada. Press a blue key or enter a name and choose **Preview** to scan a Pokémon.
+  Select a name in the evolution family to switch previews without making a pick.
+  A lock marks another trainer's pick and a check marks yours. Both stay available to preview,
+  with the trainer, round and overall pick number shown instead of **Draft**.
+  Use **Draft** to confirm your choice. A capsule carries your pick to its team slot. Interact
+  again to skip the animation, or enable reduced motion to skip it entirely.
+- **Simulate** makes one opponent pick. A shorter capsule drop highlights the new team slot.
+  If the slot is offscreen, a compact reveal shows the pick without scrolling the board.
   **Autoplay opponents** runs Ben and Cam every 1.5 seconds and waits on your turns.
 - **Draft phase** replaces the current practice gym with a preset. Try **Snake reversal** for
   two consecutive turns, **Last pick** to reach results, or **No active draft** to start with

@@ -1,5 +1,12 @@
 import type { IPokemonDetails } from '#lib/db/schema/DatabaseTypes.ts';
 
+export interface DraftPick {
+	trainer: string;
+	mine: boolean;
+	round: number;
+	pick: number;
+}
+
 export interface IPokemonSelection {
 	pokemonName: string;
 	selectedPokemon: IPokemonDetails | undefined;
