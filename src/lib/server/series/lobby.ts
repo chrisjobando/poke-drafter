@@ -1,9 +1,8 @@
 import { error, redirect } from '@sveltejs/kit';
 import { z } from 'zod';
 import { TEAM_SIZE } from '#lib/constants.ts';
-import { catalog } from '#lib/series/catalog.ts';
+import { seriesProgress } from '#lib/series/progress.ts';
 import { LobbyPreview } from '#lib/db/schema/SeriesSchema.ts';
-import type { DraftPick } from '#lib/components/store/pokemonSelectionStore.svelte.ts';
 
 export async function requireTrainer(locals: App.Locals, invite?: string) {
 	const suffix = invite ? `?invite=${invite}` : '';
@@ -38,7 +37,11 @@ export async function getLobby(locals: App.Locals, id: string, origin: string) {
 	const { data, error: failure } = await locals.supabase
 		.from('series')
 		.select(
-			'id, name, host_id, status, revision, gym_preview, series_members(trainer_id, display_name, joined_at), series_gyms(id, position, label, completed_at)'
+			`id, name, host_id, status, revision, gym_preview,
+			series_members(trainer_id, display_name, joined_at),
+			series_gyms(id, position, label, gym_types, completed_at, paused,
+				series_gym_results(trainer_id, outcome),
+				series_turns(species_id, trainer_id, round_number, turn_number))`
 		)
 		.eq('id', id)
 		.maybeSingle();
@@ -59,41 +62,19 @@ export async function getLobby(locals: App.Locals, id: string, origin: string) {
 		}
 		inviteUrl = `${origin}/join/${code}`;
 	}
-	const gyms = data.series_gyms.sort((a, b) => b.position - a.position);
+	const { members, gyms, drafted, remaining } = seriesProgress(
+		data.series_members,
+		data.series_gyms,
+		viewerId,
+		data.host_id
+	);
 	const needed = data.series_members.length * TEAM_SIZE;
 	const waiting = data.status !== 'complete' && gyms.every((gym) => gym.completed_at);
-	const drafted = new Map<string, DraftPick>();
-	if (waiting && gyms.length) {
-		const { data: history, error: historyError } = await locals.supabase
-			.from('series_gyms')
-			.select('position, label, series_turns(species_id, trainer_id, round_number, turn_number)')
-			.eq('series_id', id)
-			.not('completed_at', 'is', null);
-		if (historyError) {
-			console.error('Loading earlier picks failed', historyError.code);
-			error(500, 'Could not load earlier picks.');
-		}
-		const trainers = new Map(data.series_members.map((m) => [m.trainer_id, m.display_name]));
-		for (const gym of history) {
-			for (const turn of gym.series_turns) {
-				const species = turn.species_id && catalog.get(turn.species_id);
-				const trainer = trainers.get(turn.trainer_id);
-				if (!species || !trainer) error(500, 'Invalid pick in gym history.');
-				drafted.set(species.name, {
-					trainer,
-					mine: turn.trainer_id === viewerId,
-					round: turn.round_number,
-					pick: turn.turn_number,
-					gym: `Gym ${gym.position}: ${gym.label}`
-				});
-			}
-		}
-	}
 	return {
 		id,
 		viewerId,
 		waiting,
-		drafted,
+		drafted: waiting ? drafted : undefined,
 		preview: data.gym_preview === null ? undefined : LobbyPreview.parse(data.gym_preview),
 		name: data.name,
 		status: data.status,
@@ -101,15 +82,8 @@ export async function getLobby(locals: App.Locals, id: string, origin: string) {
 		isHost: data.host_id === viewerId,
 		gyms,
 		needed,
-		remaining: catalog.size - gyms.filter((gym) => gym.completed_at).length * needed,
+		remaining,
 		inviteUrl,
-		members: data.series_members
-			.sort((a, b) => a.joined_at.localeCompare(b.joined_at))
-			.map((member) => ({
-				id: member.trainer_id,
-				name: member.display_name,
-				host: member.trainer_id === data.host_id,
-				you: member.trainer_id === viewerId
-			}))
+		members
 	};
 }

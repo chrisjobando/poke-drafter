@@ -1,15 +1,18 @@
 <script lang="ts">
 	import { invalidate } from '$app/navigation';
+	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
 	import { untrack } from 'svelte';
 	import { Button, Notice } from '@chrisjobando/obando-ui/svelte';
 	import {
 		DraftDisplay,
+		GymBadge,
 		PickCapture,
 		PokedexDisplay,
 		type Capture
 	} from '#lib/components/draft/index.ts';
 	import { TEAM_SIZE } from '#lib/constants.ts';
+	import { FormMessage } from '#lib/components/forms/index.ts';
 	import { TypeBadges } from '#lib/components/pokemon/index.ts';
 	import { getWeaknesses } from '#lib/typeChart.ts';
 	import { capitalizeFirstLetter } from '#lib/utils.ts';
@@ -21,24 +24,32 @@
 	const scouting = $derived(board.scouting);
 	const seriesId = $derived(board.seriesId);
 	const gymId = $derived(board.gymId);
+	const complete = $derived(board.complete);
 	const client = $derived(data.supabase);
 	let offline = $state(false);
+	let saving = $state<string>();
+	let controlling = $state(false);
+	let confirmUndo = $state<number>();
 	let conflict = $state<{ message: string; revision: number }>();
 	let capture = $state<Capture>();
 	const arriving = $derived(capture && board.last?.name === capture.name);
 
 	$effect(() => {
 		const gym = gymId;
-		if (untrack(() => board.complete)) return;
 		let last = untrack(() => board.last?.number ?? 0);
 		return watchSeries(
 			client,
 			seriesId,
+			complete ? { gymId: gym } : 'draft',
 			() => board.revision,
 			(value) => (offline = value),
 			() => {
 				const pick = board.last;
-				if (board.gymId !== gym || !pick || pick.number <= last) return;
+				if (board.gymId !== gym) return;
+				if (!pick || pick.number <= last) {
+					last = pick?.number ?? 0;
+					return;
+				}
 				last = pick.number;
 				if (!pick.mine && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
 					capture = { name: pick.name, trainer: pick.trainer };
@@ -62,15 +73,17 @@
 		>
 			← {board.name}
 		</a>
-		{#if !board.complete}
-			<Button variant="secondary" onclick={refresh}>Refresh</Button>
-		{/if}
+		<Button variant="secondary" onclick={refresh}>Refresh</Button>
 	</nav>
 	<div
 		class="board-banner grid justify-items-start gap-2 rounded-2xl border border-line p-5 @min-[40rem]/app:p-7"
 	>
 		<p class="text-sm font-semibold">
-			Gym {board.position} · {board.complete ? 'Results' : 'Live draft'}
+			Gym {board.position} · {board.complete
+				? 'Results'
+				: board.paused
+					? 'Draft paused'
+					: 'Live draft'}
 		</p>
 		<div class="ob-cluster">
 			<h1 class="ob-title">{board.label}</h1>
@@ -90,17 +103,85 @@
 		<p class="draft-status max-w-full rounded-md py-1 pr-2 font-medium wrap-anywhere" role="status">
 			{#if board.current}
 				Round {board.current.round} of {TEAM_SIZE} ·
-				{#if board.myTurn}
+				{#if board.paused}
+					{board.current.name} picks when the host resumes
+				{:else if board.myTurn}
 					{board.last?.mine ? 'Your pick again' : 'Your pick'}
 				{:else}
 					{board.current.name} is picking
 				{/if}
 				· {board.next ? `Next: ${board.next}` : 'Last pick'}
 			{:else}
-				Gym complete · All {board.total} picks saved
+				Draft complete · All {board.total} picks saved
 			{/if}
 		</p>
 	</div>
+	{#if board.current && board.isHost}
+		<form
+			class="ob-surface ob-cluster justify-between"
+			aria-label="Host controls"
+			method="POST"
+			action="?/control"
+			use:enhance={({ cancel }) => {
+				if (controlling) return cancel();
+				controlling = true;
+				return async ({ result, update }) => {
+					try {
+						confirmUndo = undefined;
+						await update({ reset: false, invalidateAll: false });
+						if (result.type === 'success' || result.status === 409) await refresh();
+					} finally {
+						controlling = false;
+					}
+				};
+			}}
+		>
+			<input type="hidden" name="revision" value={board.revision} />
+			{#if board.paused && board.last && confirmUndo === board.revision}
+				<p class="min-w-0 wrap-anywhere">
+					Return <strong>{board.last.name}</strong> to the pool and give pick {board.last.number}
+					back to {board.last.trainer}? The draft will stay paused.
+				</p>
+				<div class="ob-cluster">
+					<Button type="submit" name="command" value="undo" disabled={controlling}>
+						Confirm undo
+					</Button>
+					<Button
+						type="button"
+						variant="secondary"
+						disabled={controlling}
+						onclick={() => (confirmUndo = undefined)}
+					>
+						Cancel
+					</Button>
+				</div>
+			{:else}
+				<strong>Host controls</strong>
+				<div class="ob-cluster">
+					{#if board.paused && board.last}
+						<Button
+							type="button"
+							variant="secondary"
+							disabled={controlling}
+							onclick={() => (confirmUndo = board.revision)}
+						>
+							Undo last pick
+						</Button>
+					{/if}
+					<Button
+						type="submit"
+						name="command"
+						value={board.paused ? 'resume' : 'pause'}
+						variant={board.paused ? 'primary' : 'secondary'}
+						disabled={controlling}
+					>
+						{board.paused ? 'Resume draft' : 'Pause draft'}
+					</Button>
+				</div>
+			{/if}
+		</form>
+	{/if}
+	{#if !board.complete && form && !form.success}<FormMessage {form} />{/if}
 	{#if scouting && (scouting.types.length || scouting.team.length)}
 		<details class="ob-surface">
 			<summary class="cursor-pointer font-heading text-lg font-semibold">
@@ -129,8 +210,84 @@
 			</p>
 		</details>
 	{/if}
-	{#if offline && !board.complete}
-		<Notice kind="info">Live updates are unavailable. Refresh to see the latest picks.</Notice>
+	{#if offline}
+		<Notice kind="info">
+			Live updates are unavailable. Refresh to see the latest {board.complete
+				? 'results'
+				: 'picks'}.
+		</Notice>
+	{/if}
+	{#if board.complete}
+		<section class="ob-surface grid gap-3" aria-labelledby="battle-results">
+			<h2 id="battle-results">Battle results</h2>
+			<p class="text-sm text-muted">
+				{board.isHost
+					? 'Record each trainer’s battle against the gym leader. Change or clear a result to correct it.'
+					: 'The host records each trainer’s battle against the gym leader.'}
+				Each win earns one badge.
+			</p>
+			<FormMessage {form} />
+			<ul class="divide-y divide-line/30">
+				{#each [board.mine, ...board.others] as { trainerData: trainer, outcome } (trainer.id)}
+					<li class="ob-cluster justify-between py-3">
+						<div class="flex min-w-0 items-center gap-3">
+							{#if outcome === 'win'}
+								<GymBadge position={board.position} types={scouting?.types ?? []} />
+							{/if}
+							<div class="min-w-0 wrap-anywhere">
+								<strong>
+									{trainer.display_name}{trainer.id === board.mine.trainerData.id ? ' (you)' : ''}
+								</strong>
+								<p class="text-sm text-muted">
+									{saving === trainer.id
+										? 'Saving…'
+										: outcome === 'win'
+											? 'Win · Badge earned'
+											: outcome === 'loss'
+												? 'Loss'
+												: 'Pending'}
+								</p>
+							</div>
+						</div>
+						{#if board.isHost}
+							<form
+								method="POST"
+								action="?/result"
+								class="flex flex-wrap gap-2"
+								aria-label={`Result for ${trainer.display_name}`}
+								use:enhance={({ cancel }) => {
+									if (saving) return cancel();
+									saving = trainer.id;
+									return async ({ result, update }) => {
+										try {
+											await update({ reset: false, invalidateAll: false });
+											if (result.type === 'success' || result.status === 409) await refresh();
+										} finally {
+											saving = undefined;
+										}
+									};
+								}}
+							>
+								<input type="hidden" name="trainer" value={trainer.id} />
+								<input type="hidden" name="expected" value={outcome} />
+								{#each ['win', 'loss', 'pending'] as value (value)}
+									<button
+										type="submit"
+										name="outcome"
+										{value}
+										class="min-h-11 cursor-pointer rounded-lg border border-line/50 px-4 text-sm font-semibold hover:bg-accent/10 disabled:cursor-default disabled:opacity-50 aria-pressed:bg-accent aria-pressed:text-[var(--ob-on-accent)] aria-pressed:opacity-100"
+										aria-pressed={value === 'pending' ? undefined : value === outcome}
+										disabled={!!saving || value === outcome}
+									>
+										{value === 'win' ? 'Win' : value === 'loss' ? 'Loss' : 'Clear'}
+									</button>
+								{/each}
+							</form>
+						{/if}
+					</li>
+				{/each}
+			</ul>
+		</section>
 	{/if}
 	{#if conflict?.revision === board.revision}<Notice kind="error">{conflict.message}</Notice>{/if}
 	{#if board.current}
@@ -144,7 +301,7 @@
 				</p>{/if}
 		</div>
 	{/if}
-	{#if board.current || arriving}
+	{#if !board.paused && (board.current || arriving)}
 		{#key gymId}
 			<PokedexDisplay
 				active={board.myTurn}
@@ -156,7 +313,6 @@
 				drafted={board.drafted}
 				{scouting}
 				preview={form?.success && 'selectedPokemon' in form ? form.selectedPokemon : undefined}
-				message={form && !form.success ? form.message : undefined}
 				onpick={(pick) => {
 					conflict = undefined;
 					capture = pick;
@@ -170,7 +326,8 @@
 		{/key}
 	{/if}
 	<DraftDisplay
-		activeTrainer={board.current?.trainer ?? null}
+		activeTrainer={board.paused ? null : (board.current?.trainer ?? null)}
+		paused={board.paused}
 		trainerName={board.mine.trainerData.display_name}
 		trainerPokemonData={board.mine.teamPokemonData}
 		otherTrainerData={board.others}

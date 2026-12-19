@@ -12,6 +12,7 @@
 		}[];
 		userActive: boolean;
 		teamFull: boolean;
+		paused?: boolean;
 	}
 
 	const {
@@ -20,14 +21,17 @@
 		trainerPokemonData,
 		otherTrainerData,
 		userActive,
-		teamFull
+		teamFull,
+		paused = false
 	}: Props = $props();
 </script>
 
 <section class="grid gap-4" aria-labelledby="teams">
 	<div class="ob-cluster justify-between">
 		<h2 id="teams">Teams</h2>
-		{#if !userActive && !teamFull}
+		{#if paused}
+			<p class="text-sm text-muted">Picks are paused.</p>
+		{:else if !userActive && !teamFull}
 			<p class="text-sm text-muted">The Pokédex opens when it’s your turn.</p>
 		{/if}
 	</div>

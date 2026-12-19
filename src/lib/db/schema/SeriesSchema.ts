@@ -11,6 +11,7 @@ export const InviteCode = z.string().regex(/^[0-9a-f]{64}$/);
 
 const counter = z.coerce.number().int().positive().max(2147483647);
 export const SeriesCommand = z.object({ revision: counter });
+export const DraftControl = SeriesCommand.extend({ command: z.enum(['pause', 'resume', 'undo']) });
 export const GymSpecialties = z
 	.array(z.enum(gymTypes))
 	.max(2, 'Choose up to two specialties.')
@@ -59,6 +60,12 @@ export const ScoutingSnapshot = z.object({
 export const LobbyPreview = ScoutingSnapshot.extend({ label: z.string() });
 export const SpeciesName = z.string().trim().min(1).max(64);
 export const SeriesPick = SeriesCommand.extend({ turn: counter, pokemon_name: SpeciesName });
+export const GymOutcome = z.enum(['pending', 'win', 'loss']);
+export const RecordGymResult = z.object({
+	trainer: z.uuid(),
+	expected: GymOutcome,
+	outcome: GymOutcome
+});
 
 export function inviteFrom(url: URL) {
 	const parsed = InviteCode.safeParse(url.searchParams.get('invite'));

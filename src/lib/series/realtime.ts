@@ -7,6 +7,7 @@ let subscription = 0;
 export function watchSeries(
 	client: SupabaseClient<Database>,
 	id: string,
+	scope: 'lobby' | 'draft' | { gymId: string },
 	revision: () => number,
 	connection: (offline: boolean) => void,
 	updated?: () => void
@@ -32,9 +33,9 @@ export function watchSeries(
 		}
 	}
 	// Supabase reuses topics, and the previous page's unsubscribe may still be pending.
-	const channel = client
-		.channel(`series:${id}:${++subscription}`)
-		.on(
+	const channel = client.channel(`series:${id}:${++subscription}`);
+	if (typeof scope === 'string') {
+		channel.on(
 			'postgres_changes',
 			{
 				event: 'UPDATE',
@@ -45,12 +46,25 @@ export function watchSeries(
 			({ new: row }) => {
 				if (row.revision > revision()) void refresh();
 			}
-		)
-		.subscribe((status) => {
-			if (stopped) return;
-			connection(status !== 'SUBSCRIBED');
-			if (status === 'SUBSCRIBED') void refresh();
-		});
+		);
+	}
+	if (scope !== 'draft') {
+		channel.on(
+			'postgres_changes',
+			{
+				event: '*',
+				schema: 'public',
+				table: 'series_gym_results',
+				filter: scope === 'lobby' ? `series_id=eq.${id}` : `gym_id=eq.${scope.gymId}`
+			},
+			() => void refresh()
+		);
+	}
+	channel.subscribe((status) => {
+		if (stopped) return;
+		connection(status !== 'SUBSCRIBED');
+		if (status === 'SUBSCRIBED') void refresh();
+	});
 	return () => {
 		stopped = true;
 		void client.removeChannel(channel);

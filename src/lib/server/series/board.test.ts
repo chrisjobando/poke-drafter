@@ -11,9 +11,11 @@ const gym = {
 	label: 'Harbor',
 	position: 2,
 	complete: false,
+	paused: false,
+	host: ada,
 	members: [
-		{ id: ada, name: 'Ada' },
-		{ id: ben, name: 'Ben' }
+		{ id: ada, name: 'Ada', outcome: 'pending' },
+		{ id: ben, name: 'Ben', outcome: 'pending' }
 	],
 	turns: [
 		{ number: 1, round: 1, trainer: ada, species: 25 },
@@ -25,6 +27,16 @@ const gym = {
 };
 
 describe('series gym board', () => {
+	it('holds the current turn for its owner while only the host has controls', () => {
+		const paused = { ...gym, paused: true };
+		expect(projectBoard(paused, ben)).toMatchObject({
+			current: { name: 'Ben', number: 3 },
+			myTurn: false,
+			isHost: false
+		});
+		expect(projectBoard(paused, ada)).toMatchObject({ myTurn: false, isHost: true });
+		expect(projectBoard(gym, ben).myTurn).toBe(true);
+	});
 	it('shows the saved leader roster without adding anyone to the draft or taking species', () => {
 		const board = projectBoard(
 			{

@@ -6,7 +6,7 @@
 	import { onDestroy, untrack } from 'svelte';
 	import { rankDex } from '#lib/series/pokedex.ts';
 	import { findSpecies } from '#lib/series/catalog.ts';
-	import { createFavorites } from '../store/favorites.svelte.ts';
+	import { createFavorites, type Favorites } from '../store/favorites.svelte.ts';
 	import type { IPokemonDetails } from '#lib/db/schema/DatabaseTypes.ts';
 	import type { Scouting } from '#lib/series/scouting.ts';
 	import { capitalizeFirstLetter } from '#lib/utils.ts';
@@ -22,6 +22,7 @@
 		active: boolean;
 		readOnly?: boolean;
 		trainerId: string;
+		favorites?: Favorites;
 		resetKey?: string;
 		preview?: IPokemonDetails;
 		message?: string;
@@ -37,6 +38,7 @@
 		active,
 		readOnly = false,
 		trainerId,
+		favorites = createFavorites(() => trainerId),
 		resetKey,
 		preview,
 		message,
@@ -49,7 +51,6 @@
 		onconflict
 	}: Props = $props();
 	const selection = createPokemonSelection(() => preview);
-	const favorites = createFavorites(() => trainerId);
 	const entries = $derived(active ? rankDex(drafted, scouting, names) : []);
 	const selectedId = $derived(
 		selection.selectedPokemon && findSpecies(selection.selectedPokemon.name)?.id

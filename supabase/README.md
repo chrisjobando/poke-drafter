@@ -52,6 +52,15 @@ preparing a gym. A changed preview advances the revision without creating turns 
 invitations. Starting any gym or ending the series clears the preview. Only the final start
 command sets the saved gym’s scouting data.
 
+`record_gym_result` lets the host set or correct a member's outcome for a completed gym.
+The expected outcome prevents stale edits. Missing and cleared results are pending. Wins in
+`series_gym_results` are the only source of badges. Lobby and results pages subscribe to this
+member-only table separately so corrections never advance the series revision or invalidate a pick.
+
+`control_series_draft` shares the series lock and revision check used for picks. The host can
+pause or resume an unfinished gym, or clear the last filled slot while paused. A trigger blocks
+new picks while paused. The board snapshot includes pause state, host and member outcomes.
+
 `start_scouted_gym` calls `start_series_gym` and saves up to two distinct specialties, leader, level cap
 and opponent IDs in the same transaction. The board snapshot includes these details in live gyms
 and results. A name-only gym still works. Only the scouting roster accepts the alternate form IDs

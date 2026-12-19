@@ -31,6 +31,9 @@ This demo uses 60 sample species and saves one mock series in browser storage. *
 - Shuffle once at the start of **each gym**, then snake each round. **Advance automatically on a successful pick** (supersedes the earlier manual confirmation decision). The host starts each gym, not each turn.
 - Up to two gym specialties, leader, level cap and opposing team are optional scouting information, not eligibility controls. A pick removes that species in all forms for the entire series, for everyone. Evolutions remain separate: Pikachu removes neither Pichu nor Raichu.
 - Save viewable teams by gym. No export or in-app battles. Existing teams and picks stay separate and unchanged; no import, deletion or carry-over.
+- After drafting, the host can record or correct each trainer’s battle result. Each win earns one gym badge. Pending results do not block progression.
+- The host can pause, undo the latest pick while paused and resume. No skip, automatic timer or substitute picks. Completed drafts stay locked.
+- Standings use badge counts only, with shared ranks for ties. Trainer records and draft history are scoped to the series.
 - Deployment is deferred.
 
 ## Walk through one game
@@ -90,8 +93,7 @@ Settle the shared types and example states first. Then the foundation, lobby and
 
 ## Review decisions still open
 
-1. **Interrupted games:** propose resume from the current turn, no skip, automatic timer or undo in the first slice. A missing player would pause the group. Decide before live play whether host correction or substitute picks are needed.
-2. **Landing page:** keep `/` as the standalone draft initially. Decide whether the series list should become the home page after the first playable release.
+**Landing page:** keep `/` as the standalone draft initially. Decide whether the series list should become the home page after the first playable release.
 
 ## Audit baseline
 

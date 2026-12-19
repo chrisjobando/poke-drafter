@@ -139,7 +139,7 @@ Update it alongside `src/lib/species.json` when expanding the catalog.
 
 ## Private series
 
-After applying the migrations through `20261219061130_series_gym_preview.sql` to your development database, open
+After applying the migrations through `20261219161417_series_draft_controls.sql` to your development database, open
 **My series** from the draft board. Create a series to join it as its playing host. Copy the
 group invite into another browser profile, sign in or create a trainer, then select **Join series**.
 Opening the link alone doesn't add a member. Hosts can replace a link without removing members.
@@ -162,13 +162,25 @@ redirect settings for email confirmation. The invite survives sign-in, signup an
    draft from the series page.
 2. The order is shuffled once per gym and reverses each round. Each accepted pick advances the
    turn automatically. At a reversal the same trainer makes two separate picks. If someone
-   disconnects, the turn waits for them. **Refresh** reloads the saved board.
+   disconnects, the turn waits for them. **Refresh** reloads the saved board. The host can **Pause draft**
+   to block picks. While paused, **Undo last pick** asks for confirmation, returns that species to
+   the pool and restores its trainer’s turn. **Resume draft** continues the same order. A completed
+   draft cannot be reopened.
    Open **Scout the gym** to inspect the opposition. In the Pokédex, **Moves vs. leader’s team**
    compares attacks of the previewed species' types against each opponent's combined types.
    These multipliers ignore abilities, items and movesets. The leader's roster never reserves picks.
 3. After six rounds, return to the series to review results. The host can start a fresh gym or
    permanently **End series**. Earlier picks stay unavailable, but their evolutions remain
    separate species. Saved teams are still readable if PokéAPI is unavailable.
+4. After playing outside the app, open a completed draft under **Gym results**. The host records
+   **Win** or **Loss** for each trainer, including themselves. **Clear** restores **Pending**.
+   A win earns one badge for that gym. Corrections update the badge count, even after the series
+   ends. Recording results is optional and never blocks the next draft.
+
+The series dashboard shows the current draft, remaining species and gym history. Standings
+rank trainers by badges only; ties share a place (1, 1, 3). Open a trainer’s row for their
+series record, badge case and picks by gym. Win rate excludes pending results. Only you see
+your browser’s favorites.
 
 The [design notes](docs/private-series.md) describe the rules. The local simulator and standalone
 board are independent of private series.

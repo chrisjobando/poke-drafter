@@ -1,5 +1,5 @@
 import { fail } from '@sveltejs/kit';
-import { SeriesPick } from '#lib/db/schema/SeriesSchema.ts';
+import { DraftControl, RecordGymResult, SeriesPick } from '#lib/db/schema/SeriesSchema.ts';
 import { fault, success } from '#lib/db/utils.ts';
 import { findSpecies } from '#lib/series/catalog.ts';
 import { previewPokemon } from '#lib/server/series/preview.ts';
@@ -13,6 +13,48 @@ export const load = async ({ locals, params, depends }) => {
 };
 
 export const actions: Actions = {
+	control: async ({ locals, params, request }) => {
+		await requireTrainer(locals);
+		const input = DraftControl.safeParse(Object.fromEntries(await request.formData()));
+		if (!input.success) return fail(400, fault('Refresh the draft and try again.'));
+		const { data, error } = await locals.supabase.rpc('control_series_draft', {
+			target_id: params.seriesId,
+			target_gym: params.gymId,
+			command: input.data.command,
+			expected_revision: input.data.revision
+		});
+		if (error?.code === '42501') return fail(403, fault('Only the host can control the draft.'));
+		if (error?.code === '40001' || error?.code === '22023')
+			return fail(409, fault('The draft changed. Check the latest turn before trying again.'));
+		if (error || !data) {
+			console.error('Changing draft state failed', error?.code);
+			return fail(500, fault('Could not update the draft. Try again.'));
+		}
+		return success('', { revision: data });
+	},
+	result: async ({ locals, params, request }) => {
+		await requireTrainer(locals);
+		const input = RecordGymResult.safeParse(Object.fromEntries(await request.formData()));
+		if (!input.success) return fail(400, fault('Choose a trainer and a valid result.'));
+		const { trainer, expected, outcome } = input.data;
+		const { error } = await locals.supabase.rpc('record_gym_result', {
+			target_id: params.seriesId,
+			target_gym: params.gymId,
+			target_trainer: trainer,
+			expected_outcome: expected,
+			result: outcome
+		});
+		if (error?.code === '42501') return fail(403, fault('Only the host can record results.'));
+		if (error?.code === '40001')
+			return fail(409, fault('The result changed. Check the latest result before trying again.'));
+		if (error?.code === '22023')
+			return fail(400, fault('Choose a trainer from a completed draft.'));
+		if (error) {
+			console.error('Recording gym result failed', error.code);
+			return fail(500, fault('Could not save this result. Try again.'));
+		}
+		return success('Result saved.');
+	},
 	previewPokemon: ({ locals, params, request }) =>
 		previewPokemon(locals, request, params.seriesId, params.gymId),
 	draftPokemon: async ({ locals, params, request }) => {

@@ -3,7 +3,13 @@
 	import { resolve } from '$app/paths';
 	import { Button, Notice, TextField } from '@chrisjobando/obando-ui/svelte';
 	import { FormMessage, GymSetup } from '#lib/components/forms/index.ts';
-	import { GymPreview, PokedexDisplay } from '#lib/components/draft/index.ts';
+	import {
+		GymBadge,
+		GymPreview,
+		PokedexDisplay,
+		TrainerStandings
+	} from '#lib/components/draft/index.ts';
+	import { createFavorites } from '#lib/components/store/favorites.svelte.ts';
 	import { TEAM_SIZE } from '#lib/constants.ts';
 	import { watchSeries } from '#lib/series/realtime.ts';
 	import type { PageProps } from './$types';
@@ -19,6 +25,7 @@
 	let ending = $state(false);
 	const live = $derived(lobby.gyms.find((gym) => !gym.completed_at));
 	const history = $derived(lobby.gyms.filter((gym) => gym.completed_at));
+	const favorites = createFavorites(() => lobby.viewerId);
 
 	async function copy(link: string) {
 		try {
@@ -35,6 +42,7 @@
 		watchSeries(
 			client,
 			seriesId,
+			'lobby',
 			() => lobby.revision,
 			(offline) => (disconnected = offline)
 		)
@@ -52,25 +60,51 @@
 				: lobby.status === 'complete'
 					? 'Complete'
 					: live
-						? 'Drafting'
+						? live.paused
+							? 'Paused'
+							: 'Drafting'
 						: 'Between gyms'}
 		</p>
 		<h1 class="ob-title">{lobby.name}</h1>
+		{#if lobby.gyms.length}
+			<p class="draft-status rounded-md py-1 pr-2 text-sm font-medium tabular-nums">
+				{history.length}
+				{history.length === 1 ? 'draft' : 'drafts'} complete · {lobby.members.length} trainers · {lobby.remaining}
+				species available
+			</p>
+		{/if}
 	</div>
 	<FormMessage {form} />
 	{#if live}
 		<a
-			class="ob-surface ob-cluster justify-between"
+			class="ob-surface ob-cluster justify-between no-underline"
 			href={resolve('/(app)/series/[seriesId]/gyms/[gymId]', { seriesId, gymId: live.id })}
 		>
-			<strong class="wrap-anywhere">Gym {live.position} · {live.label}</strong>
-			Open live draft →
+			<span class="min-w-0 flex-1 basis-64 wrap-anywhere">
+				<strong class="block">Gym {live.position} · {live.label}</strong>
+				{#if live.current}
+					<span class="block text-sm text-muted">
+						Round {live.current.round} · {live.paused
+							? `Paused on ${live.current.trainer}’s pick`
+							: `${live.current.trainer} is picking`} · {live.current.number - 1} / {lobby.needed} picked
+					</span>
+					<progress
+						class="mt-2 block h-2 w-full accent-[var(--ob-accent)]"
+						aria-label="Draft progress"
+						max={lobby.needed}
+						value={live.current.number - 1}
+					></progress>
+				{/if}
+			</span>
+			<span class="font-semibold text-focus underline underline-offset-4">
+				{live.paused ? 'Open paused draft' : 'Open live draft'} →
+			</span>
 		</a>
 	{/if}
 	<div class="grid items-start gap-5 @min-[64rem]/app:grid-cols-[1fr_1.25fr]">
 		<section class="ob-surface ob-stack">
 			<div class="ob-cluster justify-between">
-				<h2>Trainers ({lobby.members.length})</h2>
+				<h2>{history.length ? 'Standings' : `Trainers (${lobby.members.length})`}</h2>
 				<Button variant="secondary" onclick={() => invalidate(`series:${lobby.id}`)}>
 					Refresh
 				</Button>
@@ -80,29 +114,19 @@
 					Live updates are unavailable. Refresh to check the roster and gym settings.
 				</Notice>
 			{/if}
-			<ul class="divide-y divide-line/20">
-				{#each lobby.members as member (member.id)}
-					<li class="flex items-center gap-3 py-3">
-						<span
-							class="grid size-10 shrink-0 place-items-center rounded-xl border border-line/40 bg-accent/15 font-heading text-lg font-bold text-focus uppercase"
-							aria-hidden="true"
-						>
-							{member.name[0]}
-						</span>
-						<strong class="min-w-0 wrap-anywhere">{member.name}{member.you ? ' (you)' : ''}</strong>
-						{#if member.host}<span
-								class="ml-auto rounded-md bg-amber-100 px-2 py-1 text-sm font-semibold text-amber-950"
-							>
-								Host
-							</span>{/if}
-					</li>
-				{/each}
-			</ul>
+			{#if history.length}
+				<p class="text-sm text-muted">Ranked by badges. Tied trainers share a place.</p>
+			{/if}
+			{#key seriesId}
+				<TrainerStandings {seriesId} members={lobby.members} gyms={lobby.gyms} {favorites} />
+			{/key}
 			{#if lobby.waiting}
 				<div class="border-t border-line/30 pt-4">
 					<div class="ob-cluster justify-between">
 						<h2>Draft rules</h2>
-						<strong class="text-sm text-focus">{lobby.remaining} species available</strong>
+						{#if !history.length}<strong class="text-sm text-focus">
+								{lobby.remaining} species available
+							</strong>{/if}
 					</div>
 					<p class="mt-2 text-sm">
 						{TEAM_SIZE} picks per trainer. The order is shuffled for each gym and reverses every round.
@@ -154,10 +178,22 @@
 				<h2>Gym results</h2>
 				{#each history as gym (gym.id)}
 					<a
-						class="wrap-anywhere"
+						class="flex items-center justify-between gap-3 border-t border-line/30 py-2 no-underline"
 						href={resolve('/(app)/series/[seriesId]/gyms/[gymId]', { seriesId, gymId: gym.id })}
 					>
-						Gym {gym.position} · {gym.label}
+						<span class="min-w-0 wrap-anywhere">
+							<strong class="underline underline-offset-4">Gym {gym.position} · {gym.label}</strong>
+							<span class="mt-1 block text-sm text-muted">
+								{gym.myResult === 'win'
+									? 'You won · Badge earned'
+									: gym.myResult === 'loss'
+										? 'You lost'
+										: 'Your result is pending'}
+							</span>
+						</span>
+						{#if gym.myResult === 'win'}
+							<GymBadge position={gym.position} types={gym.gym_types} />
+						{/if}
 					</a>
 				{/each}
 			{:else if live}
@@ -213,6 +249,7 @@
 				<PokedexDisplay
 					active
 					readOnly
+					{favorites}
 					trainerId={lobby.viewerId}
 					drafted={lobby.drafted}
 					scouting={lobby.preview}

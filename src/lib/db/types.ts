@@ -171,6 +171,43 @@ export type Database = {
           },
         ]
       }
+      series_gym_results: {
+        Row: {
+          gym_id: string
+          outcome: string
+          series_id: string
+          trainer_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          gym_id: string
+          outcome: string
+          series_id: string
+          trainer_id: string
+        }
+        Update: {
+          gym_id?: string
+          outcome?: string
+          series_id?: string
+          trainer_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "series_gym_results_series_id_gym_id_fkey"
+            columns: ["series_id", "gym_id"]
+            isOneToOne: false
+            referencedRelation: "series_gyms"
+            referencedColumns: ["series_id", "id"]
+          },
+          {
+            foreignKeyName: "series_gym_results_series_id_trainer_id_fkey"
+            columns: ["series_id", "trainer_id"]
+            isOneToOne: false
+            referencedRelation: "series_members"
+            referencedColumns: ["series_id", "trainer_id"]
+          },
+        ]
+      }
       series_gyms: {
         Row: {
           completed_at: string | null
@@ -180,6 +217,7 @@ export type Database = {
           leader_name: string | null
           leader_team: number[]
           level_cap: number | null
+          paused: boolean
           position: number
           series_id: string
         }
@@ -192,6 +230,7 @@ export type Database = {
           leader_name?: string | null
           leader_team?: number[]
           level_cap?: number | null
+          paused?: boolean
           position: number
           series_id: string
         }
@@ -203,6 +242,7 @@ export type Database = {
           leader_name?: string | null
           leader_team?: number[]
           level_cap?: number | null
+          paused?: boolean
           position?: number
           series_id?: string
         }
@@ -360,6 +400,15 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      control_series_draft: {
+        Args: {
+          command: string
+          expected_revision: number
+          target_gym: string
+          target_id: string
+        }
+        Returns: number
+      }
       create_series: { Args: { series_name: string }; Returns: string }
       finish_series: {
         Args: { expected_revision: number; target_id: string }
@@ -377,6 +426,16 @@ export type Database = {
         Returns: number
       }
       preview_series_invite: { Args: { invite_code: string }; Returns: string }
+      record_gym_result: {
+        Args: {
+          expected_outcome: string
+          result: string
+          target_gym: string
+          target_id: string
+          target_trainer: string
+        }
+        Returns: undefined
+      }
       series_gym_board: {
         Args: { target_gym: string; target_id: string }
         Returns: Json

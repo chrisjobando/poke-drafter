@@ -23,8 +23,14 @@ declare
 	rev integer := 3;
 	snapshot jsonb;
 	invalid_types text[];
+	ada_id uuid;
+	ben_id uuid;
+	cam_id uuid;
 begin
 	perform set_config('request.jwt.claim.sub', ada, true);
+	select id into strict ada_id from public.trainers where auth_id = ada::uuid;
+	select id into strict ben_id from public.trainers where auth_id = ben::uuid;
+	select id into strict cam_id from public.trainers where auth_id = cam::uuid;
 	s := public.create_series('Circuit');
 	code := public.series_invite_code(s);
 	begin
@@ -109,6 +115,12 @@ begin
 	assert not has_table_privilege('authenticated', 'public.series_turns', 'UPDATE');
 	assert not has_function_privilege('anon', 'public.start_series_gym(uuid,text,integer)', 'EXECUTE');
 	assert (select count(*) from public.series_turns where gym_id = g) = 12;
+	assert not has_table_privilege('authenticated', 'public.series_gym_results', 'UPDATE');
+	begin
+		perform public.record_gym_result(s, g, ada_id, 'pending', 'win');
+		raise exception 'Recorded a battle before the draft finished';
+	exception when invalid_parameter_value then null;
+	end;
 	assert (select count(*) from public.series_turns where gym_id = g and trainer_id =
 		(select id from public.trainers where auth_id = ada::uuid)) = 6;
 	select array_agg(p.auth_id::text order by t.turn_number) into players
@@ -154,11 +166,38 @@ begin
 	end loop;
 	snapshot := public.series_gym_board(s, g);
 	assert (snapshot->>'complete')::boolean and jsonb_array_length(snapshot->'turns') = 12;
+	perform set_config('request.jwt.claim.sub', ben, true);
+	begin
+		perform public.record_gym_result(s, g, ben_id, 'pending', 'win');
+		raise exception 'A non-host awarded a badge';
+	exception when insufficient_privilege then null;
+	end;
+	perform set_config('request.jwt.claim.sub', ada, true);
+	begin
+		perform public.record_gym_result(s, g, cam_id, 'pending', 'win');
+		raise exception 'Recorded a result for a nonmember';
+	exception when invalid_parameter_value then null;
+	end;
+	perform public.record_gym_result(s, g, ada_id, 'pending', 'win');
+	perform public.record_gym_result(s, g, ben_id, 'pending', 'loss');
+	begin
+		perform public.record_gym_result(s, g, ben_id, 'pending', 'win');
+		raise exception 'Stale edit overwrote a result';
+	exception when serialization_failure then null;
+	end;
+	perform set_config('request.jwt.claim.sub', cam, true);
+	assert not exists (select from public.series_gym_results where gym_id = g);
+	perform set_config('request.jwt.claim.sub', ben, true);
+	assert (select count(*) from public.series_gym_results where gym_id = g) = 2;
+	assert (select outcome from public.series_gym_results where gym_id = g and trainer_id = ben_id) = 'loss';
 	perform set_config('request.jwt.claim.sub', ada, true);
 	rev := public.share_gym_preview(s, rev, 'Second gym', '{}', '', '{}');
 	second_gym := public.start_series_gym(s, 'Pewter', rev);
 	assert (select gym_preview is null from public.series where id = s);
 	assert second_gym <> g;
+	perform public.record_gym_result(s, g, ben_id, 'loss', 'win');
+	assert (select count(*) from public.series_gym_results where gym_id = g and outcome = 'win') = 2;
+	assert not exists (select from public.series_gym_results where gym_id = second_gym);
 	assert (select count(*) from public.series_turns where gym_id = second_gym and species_id is null) = 12;
 	assert jsonb_array_length(public.series_gym_board(s, second_gym)->'previous') = 12;
 	assert public.series_gym_board(s, g)->'turns' = snapshot->'turns';
@@ -184,6 +223,9 @@ begin
 	perform public.finish_series(s, rev);
 	assert (select gym_preview is null from public.series where id = s);
 	assert (select status from public.series where id = s) = 'complete';
+	perform public.record_gym_result(s, g, ada_id, 'win', 'pending');
+	assert (select count(*) from public.series_gym_results where gym_id = g and outcome = 'win') = 1;
+	assert public.series_gym_board(s, g)->'turns' = snapshot->'turns';
 	begin
 		perform public.start_series_gym(s, 'Closed', rev + 1);
 		raise exception 'Reopened a completed series';
@@ -217,6 +259,49 @@ begin
 	exception when serialization_failure then null;
 	end;
 	assert public.pick_series_species(s, g, 1, 4, 1) = 5;
+	perform set_config('request.jwt.claim.sub', ben, true);
+	begin
+		perform public.control_series_draft(s, g, 5, 'pause');
+		raise exception 'Member paused the draft';
+	exception when insufficient_privilege then null;
+	end;
+	perform set_config('request.jwt.claim.sub', ada, true);
+	begin
+		perform public.control_series_draft(s, g, 5, 'undo');
+		raise exception 'Undid a pick without pausing';
+	exception when invalid_parameter_value then null;
+	end;
+	begin
+		perform public.control_series_draft(s, second_gym, 5, 'pause');
+		raise exception 'Paused a different gym';
+	exception when serialization_failure then null;
+	end;
+	perform set_config('request.jwt.claim.sub', players[2], true);
+	rev := public.pick_series_species(s, g, 2, 5, 25);
+	perform set_config('request.jwt.claim.sub', ada, true);
+	rev := public.control_series_draft(s, g, rev, 'pause');
+	assert rev = 7 and (public.series_gym_board(s, g)->>'paused')::boolean;
+	perform set_config('request.jwt.claim.sub', players[3], true);
+	begin
+		perform public.pick_series_species(s, g, 3, rev, 26);
+		raise exception 'Assigned player picked while paused';
+	exception when serialization_failure then null;
+	end;
+	perform set_config('request.jwt.claim.sub', ada, true);
+	rev := public.control_series_draft(s, g, rev, 'undo');
+	assert (public.series_gym_board(s, g)->>'paused')::boolean;
+	assert (select species_id = 1 from public.series_turns where gym_id = g and turn_number = 1);
+	assert (select species_id is null and picked_at is null from public.series_turns
+		where gym_id = g and turn_number = 2);
+	begin
+		perform public.control_series_draft(s, g, rev - 1, 'undo');
+		raise exception 'Repeated submission removed another pick';
+	exception when serialization_failure then null;
+	end;
+	rev := public.control_series_draft(s, g, rev, 'resume');
+	assert rev = 9 and not (public.series_gym_board(s, g)->>'paused')::boolean;
+	perform set_config('request.jwt.claim.sub', players[2], true);
+	assert public.pick_series_species(s, g, 2, rev, 25) = 10;
 end;
 $$;
 rollback;

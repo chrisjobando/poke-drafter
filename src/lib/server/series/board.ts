@@ -3,7 +3,7 @@ import { z } from 'zod';
 import type { DraftPick } from '#lib/components/store/pokemonSelectionStore.svelte.ts';
 import type { TeamPokemon } from '#lib/db/schema/DatabaseTypes.ts';
 import { catalog } from '#lib/series/catalog.ts';
-import { ScoutingSnapshot } from '#lib/db/schema/SeriesSchema.ts';
+import { GymOutcome, ScoutingSnapshot } from '#lib/db/schema/SeriesSchema.ts';
 import { requireTrainer } from './lobby.ts';
 
 const turn = z.object({
@@ -18,8 +18,10 @@ const snapshot = z.object({
 	position: z.int().positive(),
 	revision: z.int().positive(),
 	complete: z.boolean(),
+	paused: z.boolean(),
+	host: z.uuid(),
 	scouting: ScoutingSnapshot.optional(),
-	members: z.array(z.object({ id: z.uuid(), name: z.string() })),
+	members: z.array(z.object({ id: z.uuid(), name: z.string(), outcome: GymOutcome })),
 	turns: z.array(turn.extend({ species: turn.shape.species.nullable() })),
 	previous: z.array(turn.extend({ gym: z.string(), position: z.int().positive() }))
 });
@@ -27,9 +29,9 @@ const snapshot = z.object({
 export function projectBoard(input: unknown, viewerId: string) {
 	const { members, turns, previous, ...gym } = snapshot.parse(input);
 	const teams = new Map(
-		members.map(({ id, name }) => {
+		members.map(({ id, name, outcome }) => {
 			const teamPokemonData: TeamPokemon[] = [];
-			return [id, { trainerData: { id, display_name: name }, teamPokemonData }];
+			return [id, { trainerData: { id, display_name: name }, teamPokemonData, outcome }];
 		})
 	);
 	function team(id: string) {
@@ -76,7 +78,8 @@ export function projectBoard(input: unknown, viewerId: string) {
 		current: current && { ...current, name: team(current.trainer).trainerData.display_name },
 		next: next ? team(next.trainer).trainerData.display_name : null,
 		order,
-		myTurn: current?.trainer === viewerId,
+		isHost: gym.host === viewerId,
+		myTurn: !gym.paused && current?.trainer === viewerId,
 		mine: team(viewerId),
 		// Keep the cards in their original seats as each round reverses.
 		others: turns
