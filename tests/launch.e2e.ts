@@ -1,8 +1,13 @@
 import { expect, test, type Page } from '@playwright/test';
 
-async function signIn(page: Page, trainer: string) {
-	await page.goto('/auth/signin');
+async function openPage(page: Page, url: string) {
+	await page.goto(url);
+	// The preview height is zero until hydration wires up enhanced forms.
 	await expect(page.getByLabel('Preview size')).toHaveText(/× [1-9]/);
+}
+
+async function signIn(page: Page, trainer: string) {
+	await openPage(page, '/auth/signin');
 	await page.getByLabel('Email address').fill(`${trainer}@example.invalid`);
 	await page.getByLabel('Password', { exact: true }).fill(crypto.randomUUID());
 	await page.getByRole('button', { name: 'Sign in' }).click();
@@ -59,8 +64,9 @@ test('password recovery handles an expired link and preserves the invitation', a
 	baseURL
 }) => {
 	const invite = 'a'.repeat(64);
-	await page.goto(`/auth/signin?invite=${invite}`);
+	await openPage(page, `/auth/signin?invite=${invite}`);
 	await page.getByRole('link', { name: 'Forgot password?' }).click();
+	await expect(page.getByRole('heading', { name: 'Reset password' })).toBeVisible();
 	await page.getByLabel('Email address').fill('cam@example.invalid');
 	await page.getByRole('button', { name: 'Send reset link' }).click();
 	await expect(page.getByRole('heading', { name: 'Check your email' })).toBeVisible();
@@ -69,9 +75,9 @@ test('password recovery handles an expired link and preserves the invitation', a
 	expect(link.origin).toBe(baseURL);
 	const expired = new URL(link);
 	expired.searchParams.set('code', 'expired');
-	await page.goto(expired.href);
+	await openPage(page, expired.href);
 	await expect(page.getByText(/reset link expired/)).toBeVisible();
-	await page.goto(link.href);
+	await openPage(page, link.href);
 	const password = crypto.randomUUID();
 	await page.getByLabel('New password', { exact: true }).fill(password);
 	const confirmation = page.getByLabel('Confirm new password');
@@ -101,7 +107,7 @@ test('two trainers reconnect, finish a snake draft and see corrected results', a
 		await host.getByRole('button', { name: 'Create series' }).click();
 		const invite = await host.getByLabel('Group invite link').inputValue();
 		expect(new URL(invite).origin).toBe(baseURL);
-		await guest.goto(invite);
+		await openPage(guest, invite);
 		await guest.getByRole('button', { name: 'Join series', exact: true }).click();
 		await expect(host.getByRole('heading', { name: 'Trainers (2)' })).toBeVisible();
 		await host.getByLabel('Gym name').fill('Ridge');
