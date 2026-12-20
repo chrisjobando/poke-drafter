@@ -1,9 +1,13 @@
 <script lang="ts">
+	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
 	import { Button, TextField } from '@chrisjobando/obando-ui/svelte';
+	import { createAuthSubmission } from '#lib/components/forms/authSubmission.svelte.ts';
 	import { FormMessage } from '#lib/components/forms/index.ts';
+	import type { PageProps } from './$types';
 
-	const { form, data } = $props();
+	const { form, data }: PageProps = $props();
+	const submission = createAuthSubmission();
 	const errors = $derived(form && !form.success ? form.errors : undefined);
 </script>
 
@@ -12,14 +16,16 @@
 	<meta name="description" content="Sign up for PokeDrafter" />
 </svelte:head>
 
-<form class="auth-form" method="post">
+<form class="auth-form" method="post" use:enhance={submission.submit}>
 	<h1>Create account</h1>
 	{#if data.invite}
 		<p class="text-sm">
 			Your invitation will be waiting after you confirm your email and choose a trainer name.
 		</p>
 	{/if}
-	<FormMessage {form} />
+	{#if !submission.pending}
+		<FormMessage form={submission.failure ?? form} />
+	{/if}
 	{#if !form?.success}
 		<TextField
 			label="Email address"
@@ -51,7 +57,9 @@
 			required
 			error={errors?.confirm_password}
 		/>
-		<Button type="submit">Create account</Button>
+		<Button type="submit" busy={submission.pending}>
+			{submission.pending ? 'Creating account…' : 'Create account'}
+		</Button>
 	{/if}
 	<p class="text-center text-sm">
 		Already registered? <a

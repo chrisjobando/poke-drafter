@@ -4,7 +4,10 @@ import { fault, formatError } from '#lib/db/utils.ts';
 import { listSeries, requireTrainer } from '#lib/server/series/lobby.ts';
 import type { Actions } from './$types.js';
 
-export const load = async ({ locals }) => ({ series: await listSeries(locals) });
+export const load = async ({ locals, depends }) => {
+	depends('series:list');
+	return { series: await listSeries(locals) };
+};
 
 export const actions: Actions = {
 	invite: async ({ request }) => {

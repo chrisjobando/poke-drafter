@@ -40,6 +40,11 @@ migration.
 function rather than direct writes. Replacing the link rotates its private seed. Only the
 series revision is needed to trigger a roster refresh; invitation seeds are not published.
 
+`series_overview` reads the first unfilled turn per live gym under the caller's RLS policies.
+`manage_series` locks the series and checks the host and revision. Removing a guest in the
+lobby also rotates the invitation in the same transaction. Archiving is a reversible list
+change on completed series only and does not alter results or membership.
+
 `start_series_gym`, `pick_series_species` and `finish_series` lock the series row and check
 the caller and expected revision. App users cannot write gyms or turns directly.
 Starting locks the roster (minimum two trainers); the first unfilled turn is current.

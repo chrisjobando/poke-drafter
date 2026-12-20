@@ -1,9 +1,13 @@
 <script lang="ts">
+	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
 	import { Button, TextField } from '@chrisjobando/obando-ui/svelte';
+	import { createAuthSubmission } from '#lib/components/forms/authSubmission.svelte.ts';
 	import { FormMessage } from '#lib/components/forms/index.ts';
+	import type { PageProps } from './$types';
 
-	const { form, data } = $props();
+	const { form, data }: PageProps = $props();
+	const submission = createAuthSubmission();
 </script>
 
 <svelte:head>
@@ -11,7 +15,7 @@
 	<meta name="description" content="Sign in to PokeDrafter" />
 </svelte:head>
 
-<form class="auth-form" method="post">
+<form class="auth-form" method="post" use:enhance={submission.submit}>
 	<div class="grid gap-2">
 		<h1>Welcome back</h1>
 		<p>
@@ -20,7 +24,9 @@
 				: 'Sign in to host a series or rejoin your group.'}
 		</p>
 	</div>
-	<FormMessage {form} />
+	{#if !submission.pending}
+		<FormMessage form={submission.failure ?? form} />
+	{/if}
 	<TextField
 		label="Email address"
 		id="email"
@@ -41,7 +47,9 @@
 		required
 		error={form?.errors?.password}
 	/>
-	<Button type="submit" class="mt-1">Sign in</Button>
+	<Button type="submit" class="mt-1" busy={submission.pending}>
+		{submission.pending ? 'Signing in…' : 'Sign in'}
+	</Button>
 	<p class="text-center text-sm">
 		New trainer? <a
 			href={resolve(data.invite ? `auth/signup?invite=${data.invite}` : 'auth/signup')}

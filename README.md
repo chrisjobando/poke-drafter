@@ -91,7 +91,8 @@ npm run db:pull          # regenerate src/lib/db/types.ts and commit it
 | `npm test`            | Run the Vitest suite once                                           |
 | `npm run db:pull`     | Generate `src/lib/db/types.ts` from the hosted schema (needs login) |
 
-Before opening a PR, run `npm run check`, `npm run lint` and `npm test` (CI runs the same).
+Before opening a PR, run `npm run check`, `npm run lint` and `npm test`. Linux CI also runs
+`npm run build` to verify the production output without deploying it.
 
 ## Project layout
 
@@ -137,12 +138,27 @@ Update it alongside `src/lib/species.json` when expanding the catalog.
 
 ## Private series
 
-After applying the migrations through `20261219161417_series_draft_controls.sql` to your development database, open
+After applying the migrations through `20261219230514_series_management.sql` to your development database, open
 **My series**. Create a series to join it as its playing host. Send the group invite to another
 trainer. They can open the link directly or paste the link or code into **Join a series** on the
 home page. Sign in or create a trainer, review the group name, then select **Join series**.
 Opening the link alone doesn't add a member. Hosts can replace a link without removing members.
 The lobby updates through Realtime; **Refresh** also reloads the roster. Only members can read it.
+If you lose your connection, the app reloads the latest state when you reconnect. If a save
+is unconfirmed, refresh and check whether it was recorded before submitting again.
+
+**My series** puts groups awaiting your pick first. The page and browser tab show **Your turn**
+for an active, unpaused pick. The series dashboard and gym tab show the same cue for that group.
+**Turn sound** is off by default. Switch it on to preview Dex Ping and hear it for new picks
+in this tab, including consecutive snake turns. Refreshing or opening a page does not replay
+the current turn. The switch applies only to this tab, not to other trainers or devices.
+`static/dex-ping.wav` is an original 272 ms cue rendered with [ZzFX](https://github.com/KilledByAPixel/ZzFX);
+playback needs no synth dependency. Visual alerts work even when the browser blocks sound.
+
+The host can use **Manage series** to rename the group. Before the first draft, removing a trainer
+also replaces the invite link. Send the new link to anyone still joining. Completed groups can be
+archived for everyone. Open **Archived** in My series to review results or restore a group as the
+host. Restoring does not reopen the draft.
 
 Before the first gym and between gyms, the host’s valid edits are shared automatically. Other
 trainers can inspect the upcoming gym and expand opponents to see weaknesses. **Prepare your picks**
@@ -193,8 +209,18 @@ species availability before accepting a pick. See the [database guide](supabase/
 
 ## Deployment
 
-The app deploys to Vercel; set `PUBLIC_SUPABASE_URL` and `PUBLIC_SUPABASE_ANON_KEY` in the
-Vercel project.
+1. Import the repository into Vercel from `main` using the SvelteKit preset, repository root,
+   Node.js 24 and `npm run build`. Set `PUBLIC_SUPABASE_URL` and `PUBLIC_SUPABASE_ANON_KEY`
+   in the production environment before building. Use the public browser key, never a service key.
+2. In Supabase Auth, set the site URL to your deployed HTTPS origin and allow the app's
+   `/auth/confirm` callback with both `invite` and `next` query variants. Check that a fresh
+   sign-up from an invitation returns to the correct group after email confirmation.
+3. In two separate browser profiles, sign in with different test trainers. Create a dedicated
+   private series, join it, and verify that the roster and gym preview update without refreshing.
+   Pause, resume, and draft across a snake reversal. Disconnect one client for a pick and
+   reconnect it. Confirm the teams agree, earlier picks stay taken in the next gym and
+   badge corrections update both standings. This rehearsal writes real data; archive the
+   completed test group when finished.
 
 On Windows, `npm run build` can fail with `EPERM` when `adapter-vercel` creates symlinks.
 Enable Windows Developer Mode or build on Linux, then rerun the build. This permission issue

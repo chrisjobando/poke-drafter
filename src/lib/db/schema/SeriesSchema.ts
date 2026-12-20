@@ -31,6 +31,11 @@ export const InviteInput = z
 
 const counter = z.coerce.number().int().positive().max(2147483647);
 export const SeriesCommand = z.object({ revision: counter });
+export const ManageSeries = z.discriminatedUnion('command', [
+	SeriesCommand.extend({ command: z.literal('rename'), name: SeriesSchema.shape.name }),
+	SeriesCommand.extend({ command: z.literal('remove'), member: z.uuid() }),
+	SeriesCommand.extend({ command: z.enum(['archive', 'restore']) })
+]);
 export const DraftControl = SeriesCommand.extend({ command: z.enum(['pause', 'resume', 'undo']) });
 export const GymSpecialties = z
 	.array(z.enum(gymTypes))

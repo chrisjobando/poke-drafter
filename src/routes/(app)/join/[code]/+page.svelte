@@ -3,7 +3,7 @@
 	import { resolve } from '$app/paths';
 	import { Button, Notice } from '@chrisjobando/obando-ui/svelte';
 	import { FormMessage } from '#lib/components/forms/index.ts';
-
+	import { unconfirmed } from '#lib/components/forms/unconfirmed.ts';
 	import { TEAM_SIZE } from '#lib/constants.ts';
 	import type { PageProps } from './$types';
 
@@ -24,8 +24,12 @@
 		use:enhance={({ cancel }) => {
 			if (joining) return cancel();
 			joining = true;
-			return async ({ update }) => {
+			return async ({ result, update }) => {
 				try {
+					if (result.type === 'error') {
+						await unconfirmed('Could not confirm you joined. Check My series before trying again.');
+						return;
+					}
 					await update();
 				} finally {
 					joining = false;

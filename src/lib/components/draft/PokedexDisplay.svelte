@@ -119,6 +119,8 @@
 					if (!fromFamily) drawer = narrow && (!fromBrowser || browsing);
 				} else if (result.type === 'failure') {
 					errorMessage = result.data?.message || 'Could not load this Pokémon.';
+				} else if (result.type === 'error') {
+					errorMessage = 'Could not load this Pokémon. Check your connection and try again.';
 				} else {
 					await applyAction(result);
 				}
@@ -159,6 +161,8 @@
 						drawer = false;
 						await onconflict(problem);
 					} else errorMessage = problem;
+				} else if (result.type === 'error') {
+					errorMessage = 'Could not confirm your pick. Refresh the board before trying again.';
 				} else {
 					await applyAction(result);
 				}

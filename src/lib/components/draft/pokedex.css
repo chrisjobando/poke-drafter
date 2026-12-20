@@ -167,7 +167,7 @@
 	font-size: 2.5rem;
 }
 .dex-family button {
-	min-height: 2rem;
+	min-height: 44px;
 	padding-inline: 0.3rem;
 	border-radius: 5px;
 	color: light-dark(#225f58, #97e4d4);
@@ -422,6 +422,7 @@
 
 .dex-terminal input::placeholder {
 	color: #476457;
+	font-size: clamp(0.875rem, 5cqw, 1rem);
 }
 .dex-keys {
 	display: grid;
@@ -465,7 +466,7 @@
 	display: block;
 	margin-top: 2px;
 	font: 550 0.73rem/1.2 var(--ob-body);
-	color: #1a526a;
+	color: #153e50;
 }
 .dex-keys button[aria-pressed='true'] {
 	background: #e0f6ff;
@@ -606,8 +607,14 @@
 	.dex-terminal {
 		padding: 10px;
 	}
+	.dex-terminal .dex-gold {
+		padding-inline: 8px;
+	}
+	.dex-search {
+		gap: var(--ob-space-2);
+	}
 	.dex-keys button {
-		padding-inline: 7px;
+		padding: 4px 7px;
 		gap: 4px;
 		font-size: 0.875rem;
 	}

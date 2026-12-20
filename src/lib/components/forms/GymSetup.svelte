@@ -8,6 +8,7 @@
 	import { pixelmonGyms, scoutingForms, type Scouting } from '#lib/series/scouting.ts';
 	import { gymTypes } from '#lib/typeChart.ts';
 	import { TypeBadges } from '../pokemon/index.ts';
+	import { unconfirmed } from './unconfirmed.ts';
 
 	interface Props {
 		revision: number;
@@ -54,7 +55,15 @@
 			starting = true;
 			return async ({ result, update }) => {
 				try {
+					if (result.type === 'error') {
+						changed = false;
+						await unconfirmed(
+							'Could not confirm the gym started. Refresh the series before trying again.'
+						);
+						return;
+					}
 					await update({ reset: false });
+					if (result.status === 409) await invalidate(`series:${seriesId}`);
 				} finally {
 					starting = false;
 					if (result.type === 'failure' && changed && shareButton?.isConnected) scheduleShare();

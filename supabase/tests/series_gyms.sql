@@ -223,11 +223,22 @@ begin
 	perform public.finish_series(s, rev);
 	assert (select gym_preview is null from public.series where id = s);
 	assert (select status from public.series where id = s) = 'complete';
+	rev := public.manage_series(s, rev + 1, 'archive');
+	perform set_config('request.jwt.claim.sub', ben, true);
+	assert (select archived and not my_turn from public.series_overview() where id = s);
+	begin
+		perform public.manage_series(s, rev, 'restore');
+		raise exception 'Guest restored an archived series';
+	exception when insufficient_privilege then null;
+	end;
+	perform set_config('request.jwt.claim.sub', ada, true);
+	rev := public.manage_series(s, rev, 'restore');
+	assert (select not archived and status = 'complete' from public.series_overview() where id = s);
 	perform public.record_gym_result(s, g, ada_id, 'win', 'pending');
 	assert (select count(*) from public.series_gym_results where gym_id = g and outcome = 'win') = 1;
 	assert public.series_gym_board(s, g)->'turns' = snapshot->'turns';
 	begin
-		perform public.start_series_gym(s, 'Closed', rev + 1);
+		perform public.start_series_gym(s, 'Closed', rev);
 		raise exception 'Reopened a completed series';
 	exception when serialization_failure then null;
 	end;
@@ -248,6 +259,7 @@ begin
 	assert players[1:6] = array[players[1], players[2], players[3], players[3], players[2], players[1]];
 	assert players[1:6] = players[7:12] and players[1:6] = players[13:18];
 	perform set_config('request.jwt.claim.sub', players[1], true);
+	assert (select my_turn and turn_number = 1 from public.series_overview() where id = s);
 	begin
 		perform public.pick_series_species(s, g, 1, 4, 10001);
 		raise exception 'Accepted a form ID';
@@ -259,6 +271,7 @@ begin
 	exception when serialization_failure then null;
 	end;
 	assert public.pick_series_species(s, g, 1, 4, 1) = 5;
+	assert (select not my_turn from public.series_overview() where id = s);
 	perform set_config('request.jwt.claim.sub', ben, true);
 	begin
 		perform public.control_series_draft(s, g, 5, 'pause');
@@ -266,6 +279,11 @@ begin
 	exception when insufficient_privilege then null;
 	end;
 	perform set_config('request.jwt.claim.sub', ada, true);
+	begin
+		perform public.manage_series(s, 5, 'remove', member_id => ben_id);
+		raise exception 'Member removed during a live draft';
+	exception when invalid_parameter_value then null;
+	end;
 	begin
 		perform public.control_series_draft(s, g, 5, 'undo');
 		raise exception 'Undid a pick without pausing';
@@ -282,6 +300,7 @@ begin
 	rev := public.control_series_draft(s, g, rev, 'pause');
 	assert rev = 7 and (public.series_gym_board(s, g)->>'paused')::boolean;
 	perform set_config('request.jwt.claim.sub', players[3], true);
+	assert (select paused and not my_turn from public.series_overview() where id = s);
 	begin
 		perform public.pick_series_species(s, g, 3, rev, 26);
 		raise exception 'Assigned player picked while paused';
@@ -301,6 +320,7 @@ begin
 	rev := public.control_series_draft(s, g, rev, 'resume');
 	assert rev = 9 and not (public.series_gym_board(s, g)->>'paused')::boolean;
 	perform set_config('request.jwt.claim.sub', players[2], true);
+	assert (select not paused and my_turn and turn_number = 2 from public.series_overview() where id = s);
 	assert public.pick_series_species(s, g, 2, rev, 25) = 10;
 end;
 $$;

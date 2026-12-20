@@ -1,19 +1,50 @@
 <script lang="ts">
 	import { enhance, type SubmitFunction } from '$app/forms';
 	import { resolve } from '$app/paths';
-	import { Button, TextField } from '@chrisjobando/obando-ui/svelte';
-	import { FormMessage } from '#lib/components/forms/index.ts';
+	import { Button, Notice, TextField } from '@chrisjobando/obando-ui/svelte';
+	import { FormMessage, RefreshSeries } from '#lib/components/forms/index.ts';
+	import { unconfirmed } from '#lib/components/forms/unconfirmed.ts';
+	import { TurnSound } from '#lib/components/draft/index.ts';
 	import { TEAM_SIZE } from '#lib/constants.ts';
+	import { watchSeries } from '#lib/series/realtime.ts';
 	import type { PageProps } from './$types';
 
 	const { data, form }: PageProps = $props();
 	let pending = $state<'create' | 'invite'>();
 	const firstVisit = $derived(data.series.length === 0);
+	const client = $derived(data.supabase);
+	const groups = $derived(
+		data.series
+			.filter((group) => !group.archived)
+			.sort((a, b) => Number(b.myTurn) - Number(a.myTurn))
+	);
+	const archived = $derived(data.series.filter((group) => group.archived));
+	const turns = $derived(
+		groups.filter((group) => group.myTurn).map((group) => `${group.id}:${group.turnNumber}`)
+	);
+	let offline = $state(false);
+	$effect(() =>
+		watchSeries(
+			client,
+			'list',
+			'list',
+			(id) => data.series.find((group) => group.id === id)?.revision ?? 0,
+			(value) => (offline = value)
+		)
+	);
 	const submit: SubmitFunction = ({ action, cancel }) => {
 		if (pending) return cancel();
 		pending = action.searchParams.has('/invite') ? 'invite' : 'create';
-		return async ({ update }) => {
+		return async ({ result, update }) => {
 			try {
+				if (result.type === 'error') {
+					await unconfirmed(
+						pending === 'invite'
+							? 'Could not check the invitation. Reconnect and try again.'
+							: 'Could not confirm creation. Check My series before trying again.'
+					);
+					return;
+				}
 				await update();
 			} finally {
 				pending = undefined;
@@ -22,7 +53,38 @@
 	};
 </script>
 
-<svelte:head><title>My series | PokeDrafter</title></svelte:head>
+<svelte:head>
+	<title>{turns.length ? 'Your turn · ' : ''}My series | PokeDrafter</title>
+</svelte:head>
+
+{#snippet groupLink(series: PageProps['data']['series'][number])}
+	<a
+		class={[
+			'grid gap-1 rounded-xl border p-4 text-ink no-underline hover:border-focus',
+			series.myTurn ? 'border-focus bg-accent/10' : 'border-line/40'
+		]}
+		href={resolve('/(app)/series/[seriesId]', { seriesId: series.id })}
+	>
+		<span class="ob-cluster justify-between">
+			<strong class="min-w-0 font-heading text-lg wrap-anywhere">{series.name}</strong>
+			{#if series.myTurn}
+				<strong class="rounded-md bg-accent px-2 py-1 text-sm text-[var(--ob-on-accent)]">
+					Your turn
+				</strong>
+			{/if}
+		</span>
+		<span class="text-sm font-normal text-muted">
+			{series.paused
+				? 'Paused'
+				: series.status === 'lobby'
+					? 'Lobby'
+					: series.status === 'complete'
+						? 'Complete'
+						: 'In progress'} · {series.isHost ? 'Hosting' : 'Joined'} · {series.count}
+			{series.count === 1 ? 'trainer' : 'trainers'}
+		</span>
+	</a>
+{/snippet}
 
 <div class="grid gap-6">
 	<div class="board-banner grid justify-items-start gap-2 rounded-2xl border border-line p-6">
@@ -31,6 +93,17 @@
 			{firstVisit ? 'Start a private series or join your group.' : 'Private groups · Invite only'}
 		</p>
 	</div>
+	{#if offline}
+		<Notice kind="info">
+			Live updates are unavailable. <RefreshSeries id="list" label="Refresh series" />
+		</Notice>
+	{/if}
+	{#if form?.message && !pending}<FormMessage {form} />{/if}
+	<p class="sr-only" role="status">
+		{turns.length
+			? `Your turn in ${turns.length} ${turns.length === 1 ? 'series' : 'groups'}.`
+			: ''}
+	</p>
 	<div
 		class={[
 			'grid gap-6',
@@ -41,23 +114,23 @@
 	>
 		{#if !firstVisit}
 			<section class="ob-surface ob-stack">
-				<h2>Your groups</h2>
-				{#each data.series as series (series.id)}
-					<a
-						class="grid gap-1 rounded-xl border border-line/40 p-4 text-ink no-underline hover:border-focus"
-						href={resolve('/(app)/series/[seriesId]', { seriesId: series.id })}
-					>
-						<strong class="font-heading text-lg wrap-anywhere">{series.name}</strong>
-						<span class="text-sm font-normal text-muted">
-							{series.status === 'lobby'
-								? 'Lobby'
-								: series.status === 'complete'
-									? 'Complete'
-									: 'In progress'} · {series.isHost ? 'Hosting' : 'Joined'} · {series.count}
-							{series.count === 1 ? 'trainer' : 'trainers'}
-						</span>
-					</a>
+				<div class="ob-cluster justify-between">
+					<h2>Your groups</h2>
+					<TurnSound {turns} />
+				</div>
+				{#each groups as series (series.id)}
+					{@render groupLink(series)}
+				{:else}
+					<p class="text-muted">All your series are archived.</p>
 				{/each}
+				{#if archived.length}
+					<details class="border-t border-line/30 pt-3">
+						<summary class="cursor-pointer font-semibold">Archived ({archived.length})</summary>
+						<div class="mt-3 grid gap-3">
+							{#each archived as series (series.id)}{@render groupLink(series)}{/each}
+						</div>
+					</details>
+				{/if}
 			</section>
 		{/if}
 		<div class={firstVisit ? 'contents' : 'grid min-w-0 gap-6'}>
@@ -66,7 +139,6 @@
 				<p class="text-muted">
 					You’ll play too. Share your link and start when another trainer joins.
 				</p>
-				<FormMessage {form} />
 				<TextField
 					name="name"
 					label="Series name"

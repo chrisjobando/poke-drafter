@@ -9,10 +9,12 @@
 		GymBadge,
 		PickCapture,
 		PokedexDisplay,
+		TurnSound,
 		type Capture
 	} from '#lib/components/draft/index.ts';
 	import { TEAM_SIZE } from '#lib/constants.ts';
-	import { FormMessage } from '#lib/components/forms/index.ts';
+	import { FormMessage, RefreshSeries } from '#lib/components/forms/index.ts';
+	import { unconfirmed } from '#lib/components/forms/unconfirmed.ts';
 	import { TypeBadges } from '#lib/components/pokemon/index.ts';
 	import { getWeaknesses } from '#lib/typeChart.ts';
 	import { capitalizeFirstLetter } from '#lib/utils.ts';
@@ -63,7 +65,9 @@
 	}
 </script>
 
-<svelte:head><title>{board.label} | {board.name} | PokeDrafter</title></svelte:head>
+<svelte:head>
+	<title>{board.myTurn ? 'Your turn · ' : ''}{board.label} | {board.name} | PokeDrafter</title>
+</svelte:head>
 
 <div class="relative grid gap-5">
 	<nav class="ob-cluster justify-between" aria-label="Series navigation">
@@ -73,7 +77,16 @@
 		>
 			← {board.name}
 		</a>
-		<Button variant="secondary" onclick={refresh}>Refresh</Button>
+		<div class="ob-cluster">
+			{#if !board.complete}
+				{#key gymId}
+					<TurnSound
+						turns={board.myTurn && board.current ? [`${gymId}:${board.current.number}`] : []}
+					/>
+				{/key}
+			{/if}
+			<RefreshSeries id={seriesId} />
+		</div>
 	</nav>
 	<div
 		class="board-banner grid justify-items-start gap-2 rounded-2xl border border-line p-5 @min-[40rem]/app:p-7"
@@ -128,7 +141,13 @@
 				return async ({ result, update }) => {
 					try {
 						confirmUndo = undefined;
-						await update({ reset: false, invalidateAll: false });
+						if (result.type === 'error') {
+							await unconfirmed(
+								'Could not confirm the change. Refresh the draft before trying again.'
+							);
+							return;
+						}
+						await update({ reset: false, refreshAll: false });
 						if (result.type === 'success' || result.status === 409) await refresh();
 					} finally {
 						controlling = false;
@@ -143,8 +162,8 @@
 					back to {board.last.trainer}? The draft will stay paused.
 				</p>
 				<div class="ob-cluster">
-					<Button type="submit" name="command" value="undo" disabled={controlling}>
-						Confirm undo
+					<Button type="submit" name="command" value="undo" busy={controlling}>
+						{controlling ? 'Undoing…' : 'Confirm undo'}
 					</Button>
 					<Button
 						type="button"
@@ -173,9 +192,9 @@
 						name="command"
 						value={board.paused ? 'resume' : 'pause'}
 						variant={board.paused ? 'primary' : 'secondary'}
-						disabled={controlling}
+						busy={controlling}
 					>
-						{board.paused ? 'Resume draft' : 'Pause draft'}
+						{controlling ? 'Updating…' : board.paused ? 'Resume draft' : 'Pause draft'}
 					</Button>
 				</div>
 			{/if}
@@ -260,7 +279,13 @@
 									saving = trainer.id;
 									return async ({ result, update }) => {
 										try {
-											await update({ reset: false, invalidateAll: false });
+											if (result.type === 'error') {
+												await unconfirmed(
+													'Could not confirm the result. Refresh before trying again.'
+												);
+												return;
+											}
+											await update({ reset: false, refreshAll: false });
 											if (result.type === 'success' || result.status === 409) await refresh();
 										} finally {
 											saving = undefined;

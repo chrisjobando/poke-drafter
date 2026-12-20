@@ -44,11 +44,17 @@
 {#snippet app()}
 	<div class="ob-depth @container/app flex min-h-[var(--view-height,100dvh)] flex-col">
 		<div class="ob-dots" aria-hidden="true" use:parallax></div>
+		<a
+			href="#main-content"
+			class="absolute top-2 left-2 z-10 rounded-lg bg-surface px-4 py-3 not-focus:sr-only"
+		>
+			Skip to main content
+		</a>
 		<header class="border-b border-line bg-surface">
-			<div class="page-width flex flex-wrap items-center justify-between gap-3 py-3">
+			<div class="page-width flex flex-wrap items-center justify-between gap-2 py-3">
 				<a
 					href={resolve('/(app)')}
-					class="flex items-center gap-2 font-heading text-xl font-bold tracking-tight text-ink no-underline @min-[40rem]/app:text-2xl"
+					class="flex min-h-11 min-w-11 items-center justify-center gap-1 font-heading text-lg font-bold tracking-tight text-ink no-underline @min-[26rem]/app:gap-2 @min-[26rem]/app:text-xl @min-[40rem]/app:text-2xl"
 				>
 					<img
 						src="/favicon.png"
@@ -57,7 +63,7 @@
 						alt=""
 						class="[image-rendering:pixelated]"
 					/>
-					<span class={signedIn ? '@max-[23rem]/app:sr-only' : undefined}>PokeDrafter</span>
+					<span class={signedIn ? '@max-[24rem]/app:sr-only' : undefined}>PokeDrafter</span>
 				</a>
 				<div class="ob-cluster">
 					<fieldset class="flex rounded-xl border border-line bg-canvas p-0.5">
@@ -72,7 +78,7 @@
 									onchange={() => setTheme(mode.name)}
 								/>
 								<span
-									class="flex size-9 items-center justify-center rounded-lg text-muted peer-checked:bg-accent peer-checked:text-[var(--ob-on-accent)] peer-focus-visible:outline-2 peer-focus-visible:outline-focus @min-[40rem]/app:size-10"
+									class="flex size-11 items-center justify-center rounded-lg text-muted peer-checked:bg-accent peer-checked:text-[var(--ob-on-accent)] peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-focus"
 								>
 									<span class="sr-only">{mode.label}</span>
 									<svg
@@ -116,7 +122,11 @@
 				</div>
 			</div>
 		</header>
-		<main class="page-width flex flex-1 flex-col py-6 @min-[40rem]/app:py-10">
+		<main
+			id="main-content"
+			tabindex="-1"
+			class="page-width flex flex-1 flex-col py-6 @min-[40rem]/app:py-10"
+		>
 			{@render children()}
 		</main>
 	</div>

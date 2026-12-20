@@ -46,6 +46,7 @@
 	flex: 1;
 	min-height: 0;
 	overflow: auto;
+	overscroll-behavior: contain;
 	padding: clamp(6px, 0.7%, 14px);
 	background: #17212c;
 	border: 2px solid #0b121b;
@@ -275,7 +276,8 @@
 .favorites-key,
 .catalog-toggle {
 	justify-content: center;
-	min-height: 36px;
+	min-width: 44px;
+	min-height: 44px;
 	padding: 4px 12px;
 	border-radius: 6px;
 	background: #364356;
@@ -285,9 +287,6 @@
 	color: white;
 	font-size: 0.85rem;
 	font-weight: 650;
-}
-.catalog-toggle {
-	min-height: 42px;
 }
 .catalog-keys button[aria-pressed='true'],
 .catalog-toggle[aria-expanded='true'] {
@@ -332,7 +331,8 @@
 	color: inherit;
 }
 .catalog-actions button {
-	min-height: 32px;
+	min-width: 44px;
+	min-height: 44px;
 	color: var(--draft-gold);
 	text-decoration: underline;
 }
@@ -341,7 +341,7 @@
 	flex-wrap: wrap;
 	align-items: center;
 	gap: 10px;
-	padding: 6px 2px;
+	padding: 6px 4px;
 	max-height: min(15rem, 32dvh);
 	overflow: auto;
 }
@@ -354,7 +354,7 @@
 }
 .type-keys .type-badge {
 	font-size: 0.8rem;
-	min-height: 32px;
+	min-height: 44px;
 	padding: 4px 9px;
 }
 .type-keys button[aria-pressed='true'] {
@@ -369,7 +369,6 @@
 	font-size: 0.85rem;
 }
 .generation-keys button {
-	min-width: 40px;
 	padding-inline: 7px;
 }
 .dex-catalog .catalog-console :is(button, select):focus-visible,
@@ -383,7 +382,8 @@
 	overflow: clip;
 	display: grid;
 	flex: 1;
-	min-height: min(12rem, 32dvh);
+	/* Let the controls scroll away on short screens rather than shrinking results to a sliver. */
+	min-height: min(16rem, var(--view-height, 100dvh) - 6rem);
 	grid-template-columns: minmax(0, 1fr) clamp(19rem, 31%, 24rem);
 	grid-template-rows: minmax(0, 1fr);
 	gap: 10px;
@@ -403,7 +403,6 @@
 	border: 2px solid var(--edge);
 	border-radius: 12px;
 	scrollbar-width: thin;
-	overscroll-behavior: contain;
 }
 .catalog-results {
 	padding: 12px;
@@ -661,7 +660,7 @@
 		grid-area: 2 / 1;
 	}
 	.catalog-controls .catalog-keys button {
-		flex: 1;
+		flex: auto;
 	}
 	.catalog-results form {
 		grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -705,7 +704,7 @@
 		gap: 3px;
 	}
 	.catalog-controls {
-		grid-template-columns: minmax(0, 1fr) 36%;
+		grid-template-columns: minmax(0, 1fr) max(7rem, 36%);
 	}
 	.catalog-search {
 		padding-inline: 6px;
@@ -730,11 +729,6 @@
 	.tally {
 		font-size: 0.7rem;
 	}
-	.tally {
-		order: -1;
-		width: 100%;
-		padding-top: 3px;
-	}
 	.catalog-filters {
 		max-height: min(21rem, calc(var(--view-height, 100dvh) * 0.38));
 		gap: 8px;
@@ -756,5 +750,17 @@
 	}
 	.record-status {
 		font-size: 0.69rem;
+	}
+}
+@container app (width < 30rem) {
+	.tally {
+		order: -1;
+		width: 100%;
+		padding-top: 3px;
+	}
+}
+@container app (width < 22rem) {
+	.catalog-search svg {
+		display: none;
 	}
 }

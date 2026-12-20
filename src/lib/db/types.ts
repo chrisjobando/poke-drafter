@@ -134,6 +134,7 @@ export type Database = {
       }
       series: {
         Row: {
+          archived: boolean
           created_at: string
           gym_preview: Json | null
           host_id: string
@@ -144,6 +145,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          archived?: boolean
           created_at?: string
           gym_preview?: Json | null
           host_id: string
@@ -153,6 +155,7 @@ export type Database = {
           status?: string
         }
         Update: {
+          archived?: boolean
           created_at?: string
           gym_preview?: Json | null
           host_id?: string
@@ -415,6 +418,16 @@ export type Database = {
         Returns: number
       }
       join_series: { Args: { invite_code: string }; Returns: string }
+      manage_series: {
+        Args: {
+          command: string
+          expected_revision: number
+          member_id?: string
+          new_name?: string
+          target_id: string
+        }
+        Returns: number
+      }
       pick_series_species: {
         Args: {
           expected_revision: number
@@ -443,6 +456,21 @@ export type Database = {
       series_invite_code: {
         Args: { replace_link?: boolean; target_id: string }
         Returns: string
+      }
+      series_overview: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          archived: boolean
+          host_id: string
+          id: string
+          member_count: number
+          my_turn: boolean
+          name: string
+          paused: boolean
+          revision: number
+          status: string
+          turn_number: number
+        }[]
       }
       share_gym_preview: {
         Args: {

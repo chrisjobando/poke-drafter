@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { invalidate } from '$app/navigation';
+	import { navigating } from '$app/state';
 	import { onMount } from 'svelte';
 	import { AppShell } from '#lib/components/index.ts';
 
@@ -19,4 +20,14 @@
 	});
 </script>
 
-<AppShell signedIn={!!claims}>{@render children()}</AppShell>
+<AppShell signedIn={!!claims}>
+	{#if navigating.to}
+		<div
+			class="fixed inset-x-0 top-0 z-50 mx-auto w-fit rounded-b-lg bg-ink px-4 py-2 text-sm text-surface shadow"
+			role="status"
+		>
+			Loading…
+		</div>
+	{/if}
+	{@render children()}
+</AppShell>

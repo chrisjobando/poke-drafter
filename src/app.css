@@ -78,15 +78,41 @@
 		text-underline-offset: 0.2em;
 	}
 
-	a:focus-visible {
-		outline: 3px solid var(--ob-focus);
-		outline-offset: 4px;
+	main p {
+		overflow-wrap: anywhere;
 	}
+
+	main a {
+		display: inline-flex;
+		align-items: center;
+		min-width: 44px;
+		min-height: 44px;
+	}
+
+	summary {
+		min-height: 44px;
+		align-content: center;
+	}
+
+	:is(a, button, summary, main):focus-visible {
+		outline: 3px solid var(--ob-focus);
+		outline-offset: 3px;
+	}
+}
+
+.ob-control::placeholder {
+	color: var(--ob-muted);
 }
 
 .page-width {
 	width: min(74rem, 100% - clamp(2rem, 8cqw, 6rem));
 	margin-inline: auto;
+}
+
+@container app (width < 26rem) {
+	main {
+		--ob-section: 1rem;
+	}
 }
 
 .summit {
@@ -131,6 +157,10 @@
 	height: 0.5rem;
 	border-radius: 50%;
 	background: var(--type-color, var(--ob-muted));
+}
+
+label .type-badge {
+	min-height: 44px;
 }
 
 .auth-panel {

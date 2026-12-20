@@ -1,6 +1,6 @@
 import { fail, redirect } from '@sveltejs/kit';
 import { fault, formatError, success } from '#lib/db/utils.ts';
-import { PreviewGym, SeriesCommand, StartGym } from '#lib/db/schema/SeriesSchema.ts';
+import { ManageSeries, PreviewGym, SeriesCommand, StartGym } from '#lib/db/schema/SeriesSchema.ts';
 import { getLobby, requireTrainer } from '#lib/server/series/lobby.ts';
 import { previewPokemon } from '#lib/server/series/preview.ts';
 import type { Actions } from './$types.js';
@@ -23,6 +23,44 @@ async function gymFields(request: Request) {
 }
 
 export const actions: Actions = {
+	manage: async ({ locals, params, request }) => {
+		await requireTrainer(locals);
+		const input = ManageSeries.safeParse(Object.fromEntries(await request.formData()));
+		if (!input.success) {
+			const errors = formatError(input.error);
+			return fail(
+				400,
+				fault(
+					'name' in errors && errors.name ? errors.name : 'Check the series settings and try again.'
+				)
+			);
+		}
+		const change = input.data;
+		const { data, error } = await locals.supabase.rpc('manage_series', {
+			target_id: params.seriesId,
+			expected_revision: change.revision,
+			command: change.command,
+			new_name: change.command === 'rename' ? change.name : undefined,
+			member_id: change.command === 'remove' ? change.member : undefined
+		});
+		if (error?.code === '42501') return fail(403, fault('Only the host can manage the series.'));
+		if (error?.code === '40001' || error?.code === '22023')
+			return fail(
+				409,
+				fault('The series changed. Review the latest settings before trying again.')
+			);
+		if (error || !data) {
+			console.error('Managing series failed', error?.code);
+			return fail(500, fault('Could not save the series settings. Try again.'));
+		}
+		const messages = {
+			rename: 'Series renamed.',
+			remove: 'Trainer removed. Share the new invitation link with anyone still joining.',
+			archive: 'Series archived for all trainers.',
+			restore: 'Series restored for all trainers.'
+		};
+		return success(messages[change.command]);
+	},
 	previewPokemon: ({ locals, params, request }) => previewPokemon(locals, request, params.seriesId),
 	share: async ({ locals, params, request }) => {
 		await requireTrainer(locals);

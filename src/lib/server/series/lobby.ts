@@ -18,10 +18,7 @@ export async function requireTrainer(locals: App.Locals, invite?: string) {
 
 export async function listSeries(locals: App.Locals) {
 	const viewerId = await requireTrainer(locals);
-	const { data, error: failure } = await locals.supabase
-		.from('series')
-		.select('id, name, host_id, status, series_members(count)')
-		.order('created_at', { ascending: false });
+	const { data, error: failure } = await locals.supabase.rpc('series_overview');
 	if (failure) {
 		console.error('Loading series failed', failure.code);
 		error(500, 'Could not load your series.');
@@ -30,8 +27,13 @@ export async function listSeries(locals: App.Locals) {
 		id: item.id,
 		name: item.name,
 		status: item.status,
+		revision: item.revision,
+		archived: item.archived,
+		myTurn: item.my_turn,
+		turnNumber: item.turn_number,
+		paused: item.paused,
 		isHost: item.host_id === viewerId,
-		count: item.series_members[0].count
+		count: item.member_count
 	}));
 }
 
@@ -41,7 +43,7 @@ export async function getLobby(locals: App.Locals, id: string, origin: string) {
 	const { data, error: failure } = await locals.supabase
 		.from('series')
 		.select(
-			`id, name, host_id, status, revision, gym_preview,
+			`id, name, host_id, status, archived, revision, gym_preview,
 			series_members(trainer_id, display_name, joined_at),
 			series_gyms(id, position, label, gym_types, completed_at, paused,
 				series_gym_results(trainer_id, outcome),
@@ -82,6 +84,7 @@ export async function getLobby(locals: App.Locals, id: string, origin: string) {
 		preview: data.gym_preview === null ? undefined : LobbyPreview.parse(data.gym_preview),
 		name: data.name,
 		status: data.status,
+		archived: data.archived,
 		revision: data.revision,
 		isHost: data.host_id === viewerId,
 		gyms,

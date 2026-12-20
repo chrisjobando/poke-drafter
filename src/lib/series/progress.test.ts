@@ -45,7 +45,7 @@ it('restores the correct trainer, team and availability after undoing a snake pi
 		]
 	};
 	const progress = seriesProgress(roster, [visit], 'Ben', 'Ada');
-	expect(progress.gyms[0].current).toEqual({ trainer: 'Ben', round: 2, number: 3 });
+	expect(progress.gyms[0].current).toEqual({ trainer: 'Ben', mine: true, round: 2, number: 3 });
 	expect(progress.gyms[0].teams.get('Ben')).toEqual(['Raichu']);
 	expect(progress.members[1]).toMatchObject({ picks: 1, pending: 0 });
 	expect(progress.remaining).toBe(1023);

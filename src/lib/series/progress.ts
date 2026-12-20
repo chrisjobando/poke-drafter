@@ -31,7 +31,12 @@ export function seriesProgress(roster: Member[], visits: Gym[], viewer: string, 
 				const trainer = trainers.get(turn.trainer_id);
 				if (trainer === undefined) throw new Error('Unknown trainer in series history');
 				if (turn.species_id === null) {
-					current ??= { trainer, round: turn.round_number, number: turn.turn_number };
+					current ??= {
+						trainer,
+						mine: turn.trainer_id === viewer,
+						round: turn.round_number,
+						number: turn.turn_number
+					};
 					continue;
 				}
 				const species = catalog.get(turn.species_id);
