@@ -2,6 +2,7 @@ import { error } from '@sveltejs/kit';
 import { z } from 'zod';
 import type { DraftPick } from '#lib/components/store/pokemonSelectionStore.svelte.ts';
 import type { TeamPokemon } from '#lib/db/schema/DatabaseTypes.ts';
+import { PortraitSchema } from '#lib/db/schema/PortraitSchema.ts';
 import { catalog } from '#lib/series/catalog.ts';
 import { GymOutcome, ScoutingSnapshot } from '#lib/db/schema/SeriesSchema.ts';
 import { requireTrainer } from './lobby.ts';
@@ -21,7 +22,14 @@ const snapshot = z.object({
 	paused: z.boolean(),
 	host: z.uuid(),
 	scouting: ScoutingSnapshot.optional(),
-	members: z.array(z.object({ id: z.uuid(), name: z.string(), outcome: GymOutcome })),
+	members: z.array(
+		z.object({
+			id: z.uuid(),
+			name: z.string(),
+			outcome: GymOutcome,
+			portrait: PortraitSchema.nullish()
+		})
+	),
 	turns: z.array(turn.extend({ species: turn.shape.species.nullable() })),
 	previous: z.array(turn.extend({ gym: z.string(), position: z.int().positive() }))
 });
@@ -29,9 +37,9 @@ const snapshot = z.object({
 export function projectBoard(input: unknown, viewerId: string) {
 	const { members, turns, previous, ...gym } = snapshot.parse(input);
 	const teams = new Map(
-		members.map(({ id, name, outcome }) => {
+		members.map(({ id, name, outcome, portrait }) => {
 			const teamPokemonData: TeamPokemon[] = [];
-			return [id, { trainerData: { id, display_name: name }, teamPokemonData, outcome }];
+			return [id, { trainerData: { id, display_name: name, portrait }, teamPokemonData, outcome }];
 		})
 	);
 	function team(id: string) {

@@ -1,6 +1,6 @@
 import type { SubmitFunction } from '$app/forms';
 
-export function createAuthSubmission() {
+export function createAuthSubmission({ reset = true } = {}) {
 	let pending = $state(false);
 	let failure = $state<{ success: false; message: string }>();
 
@@ -17,7 +17,7 @@ export function createAuthSubmission() {
 					};
 					return;
 				}
-				await update();
+				await update({ reset });
 			} finally {
 				pending = false;
 			}

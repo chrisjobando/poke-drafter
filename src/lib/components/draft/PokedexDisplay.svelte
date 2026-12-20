@@ -4,6 +4,7 @@
 	import { Drawer, Notice } from '@chrisjobando/obando-ui/svelte';
 	import BrowseDialog from './BrowseDialog.svelte';
 	import { onDestroy, untrack } from 'svelte';
+	import { SvelteMap } from 'svelte/reactivity';
 	import { rankDex } from '#lib/series/pokedex.ts';
 	import { findSpecies } from '#lib/series/catalog.ts';
 	import { createFavorites, type Favorites } from '../store/favorites.svelte.ts';
@@ -51,6 +52,8 @@
 		onconflict
 	}: Props = $props();
 	const selection = createPokemonSelection(() => preview);
+	// Only species details are reusable. Pick status and matchup scores come from the live board.
+	const previews = new SvelteMap<string, IPokemonDetails>();
 	const entries = $derived(active ? rankDex(drafted, scouting, names) : []);
 	const selectedId = $derived(
 		selection.selectedPokemon && findSpecies(selection.selectedPokemon.name)?.id
@@ -90,6 +93,7 @@
 			untrack(() => {
 				drawer = false;
 				browsing = false;
+				previews.clear();
 				selection.pokemonName = '';
 				clearPreview();
 			});
@@ -102,21 +106,32 @@
 		(fromFamily: boolean, fromBrowser = false): PreviewSubmit =>
 		({ controller, cancel, formData }) => {
 			if (!active || drafting) return cancel();
+			const name = formData.get('pokemon_name');
 			if (fromFamily || (fromBrowser && !narrow)) {
 				// Keep the current entry visible until the next scan resolves.
 				cancelLookup();
 				errorMessage = undefined;
-				if (formData.get('pokemon_name') === selection.selectedPokemon?.name) return cancel();
+				if (name === selection.selectedPokemon?.name) return cancel();
 			} else {
 				clearPreview();
+			}
+			function showPreview(pokemon: IPokemonDetails) {
+				selection.selectedPokemon = pokemon;
+				if (!fromFamily) drawer = narrow && (!fromBrowser || browsing);
+			}
+			const cached = typeof name === 'string' && previews.get(name);
+			if (cached) {
+				showPreview(cached);
+				return cancel();
 			}
 			lookup = controller;
 			return async ({ result }) => {
 				if (controller.signal.aborted) return;
 				lookup = undefined;
 				if (result.type === 'success' && result.data) {
-					selection.selectedPokemon = result.data.selectedPokemon;
-					if (!fromFamily) drawer = narrow && (!fromBrowser || browsing);
+					const pokemon = result.data.selectedPokemon;
+					previews.set(pokemon.name, pokemon);
+					showPreview(pokemon);
 				} else if (result.type === 'failure') {
 					errorMessage = result.data?.message || 'Could not load this Pokémon.';
 				} else if (result.type === 'error') {

@@ -50,6 +50,14 @@
 	<Button type="submit" class="mt-1" busy={submission.pending}>
 		{submission.pending ? 'Signing in…' : 'Sign in'}
 	</Button>
+	<a
+		class="justify-self-center text-sm"
+		href={resolve(
+			data.invite ? `auth/forgot-password?invite=${data.invite}` : 'auth/forgot-password'
+		)}
+	>
+		Forgot password?
+	</a>
 	<p class="text-center text-sm">
 		New trainer? <a
 			href={resolve(data.invite ? `auth/signup?invite=${data.invite}` : 'auth/signup')}

@@ -9,9 +9,10 @@ const password = (number = 6, name = 'Password') =>
 	required(name).min(number, `${name} must be at least ${number} characters`);
 
 // Validation Schemas
-export const RegisterSchema = z
+export const RecoveryEmailSchema = z.object({ email: email() });
+
+export const NewPasswordSchema = z
 	.object({
-		email: email(),
 		password: password(),
 		confirm_password: password()
 	})
@@ -25,8 +26,10 @@ export const RegisterSchema = z
 		}
 	});
 
+export const RegisterSchema = NewPasswordSchema.safeExtend({ email: email() });
+
 export const CreateTrainerSchema = z.object({
-	name: required('Name', 16)
+	name: z.string().trim().pipe(required('Name', 16))
 });
 
 export const LoginSchema = z.object({

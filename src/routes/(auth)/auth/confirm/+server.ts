@@ -17,6 +17,9 @@ export const GET = async (event) => {
 	const code = url.searchParams.get('code');
 	const token_hash = url.searchParams.get('token_hash');
 	const type = (url.searchParams.get('type') ?? 'email') as EmailOtpType;
+	const invite = inviteFrom(url);
+	const recovery = type === 'recovery' || url.searchParams.get('next') === '/auth/reset-password';
+	const expired = `/auth/forgot-password?expired=1${invite ? `&invite=${invite}` : ''}`;
 
 	if (code || token_hash) {
 		const { error } = code
@@ -24,10 +27,14 @@ export const GET = async (event) => {
 			: await supabase.auth.verifyOtp({ token_hash: token_hash as string, type });
 
 		if (error) {
-			const invite = inviteFrom(url);
+			if (recovery) redirect(303, expired);
 			throw redirect(303, invite ? `/auth/signin?invite=${invite}` : '/auth/signin');
 		}
 	}
 
+	if (recovery) {
+		if (!code && !token_hash) redirect(303, expired);
+		redirect(303, invite ? `/auth/reset-password?invite=${invite}` : '/auth/reset-password');
+	}
 	throw redirect(303, afterAuth(url, safeNextPath(url.searchParams.get('next'))));
 };

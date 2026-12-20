@@ -5,6 +5,7 @@ export type ITrainer = Database['public']['Tables']['trainers']['Row'];
 export interface EvolutionStage {
 	name: string;
 	next: EvolutionStage[];
+	requirements?: string[];
 }
 
 export interface TeamPokemon {
@@ -14,6 +15,7 @@ export interface TeamPokemon {
 }
 
 export interface IPokemonDetails extends TeamPokemon {
+	abilities?: { name: string; hidden: boolean }[];
 	weakness: string[];
 	evolutionFamily: EvolutionStage | null;
 }

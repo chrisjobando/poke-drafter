@@ -354,6 +354,7 @@
 		activeTrainer={board.paused ? null : (board.current?.trainer ?? null)}
 		paused={board.paused}
 		trainerName={board.mine.trainerData.display_name}
+		portrait={board.mine.trainerData.portrait}
 		trainerPokemonData={board.mine.teamPokemonData}
 		otherTrainerData={board.others}
 		userActive={board.myTurn}

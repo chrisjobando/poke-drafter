@@ -79,6 +79,26 @@ export function effectiveness(attack: string, defenders: string[]) {
 	);
 }
 
+export function analyzeTeam(team: readonly { type: string[] }[]) {
+	return gymTypes.map((type) => {
+		const incoming = team.map((member) => effectiveness(type, member.type));
+		const weak = incoming.filter((value) => value > 1).length;
+		const resistant = incoming.filter((value) => value > 0 && value < 1).length;
+		const immune = incoming.filter((value) => value === 0).length;
+		const coverage = team.filter((member) =>
+			member.type.some((attack) => effectiveness(attack, [type]) > 1)
+		).length;
+		return {
+			type,
+			weak,
+			resistant,
+			immune,
+			coverage,
+			exposed: weak > 0 && resistant + immune === 0
+		};
+	});
+}
+
 /** Attacking types that deal more than normal damage to a Pokémon with these (lowercase) types */
 export function getWeaknesses(defendingTypes: string[]) {
 	return Object.keys(TYPE_CHART).filter((attack) => effectiveness(attack, defendingTypes) > 1);

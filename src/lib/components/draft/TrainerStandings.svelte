@@ -4,6 +4,7 @@
 	import { catalog } from '#lib/series/catalog.ts';
 	import type { SeriesProgress } from '#lib/series/progress.ts';
 	import type { Favorites } from '../store/favorites.svelte.ts';
+	import { TrainerPortrait } from '../pokemon/index.ts';
 	import GymBadge from './GymBadge.svelte';
 
 	interface Props {
@@ -34,12 +35,9 @@
 					open = true;
 				}}
 			>
-				<span
-					class="grid size-9 shrink-0 place-items-center rounded-xl border border-line/30 bg-accent/10 font-heading font-bold text-focus uppercase"
-				>
-					{ranked ? `#${member.rank}` : member.name[0]}
-				</span>
+				<TrainerPortrait portrait={member.portrait} />
 				<span class="min-w-0 flex-1 wrap-anywhere">
+					{#if ranked}<strong class="mr-1 text-focus">#{member.rank}</strong>{/if}
 					<strong>{member.name}{member.you ? ' (you)' : ''}</strong>
 					{#if member.host}<span class="ml-1 text-xs font-semibold text-focus">Host</span>{/if}
 					{#if ranked}
@@ -67,12 +65,15 @@
 	{#if trainer}
 		{@const recorded = trainer.badges + trainer.losses}
 		<div class="ob-stack min-w-0">
-			<div>
-				<h2 class="wrap-anywhere">{trainer.name}{trainer.you ? ' (you)' : ''}</h2>
-				<p class="text-sm text-muted">
-					{trainer.host ? 'Series host' : 'Trainer'}{ranked ? ` · Rank #${trainer.rank}` : ''} · {trainer.picks}
-					drafted
-				</p>
+			<div class="flex items-center gap-3">
+				<TrainerPortrait portrait={trainer.portrait} size={96} />
+				<div class="min-w-0">
+					<h2 class="wrap-anywhere">{trainer.name}{trainer.you ? ' (you)' : ''}</h2>
+					<p class="text-sm text-muted">
+						{trainer.host ? 'Series host' : 'Trainer'}{ranked ? ` · Rank #${trainer.rank}` : ''} · {trainer.picks}
+						drafted
+					</p>
+				</div>
 			</div>
 			<dl class="grid grid-cols-4 gap-2 border-y border-line/30 py-3 text-sm tabular-nums">
 				{#each [['Wins', trainer.badges], ['Losses', trainer.losses], ['Pending', trainer.pending], ['Win rate', recorded ? `${Math.round((100 * trainer.badges) / recorded)}%` : '—']] as [label, value] (label)}

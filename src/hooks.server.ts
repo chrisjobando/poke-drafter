@@ -61,6 +61,8 @@ export const handle: Handle = async ({ event, resolve }) => {
 	// Supabase may already have set Cache-Control while refreshing the session.
 	if (
 		event.route?.id?.startsWith('/(app)/series') ||
+		event.route?.id === '/(app)/account' ||
+		event.route?.id?.startsWith('/(auth)/auth/') ||
 		event.route?.id === '/(app)/join/[code]' ||
 		event.url?.searchParams.has('invite')
 	) {

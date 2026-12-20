@@ -22,6 +22,19 @@
 		disabled: boolean;
 	}
 	const { pokemon, drafted, scouting, entry, favorites, disabled, inspecting }: Props = $props();
+	const evolutionSteps = $derived.by(() => {
+		const family = pokemon.evolutionFamily ? [pokemon.evolutionFamily] : [];
+		const steps = [];
+		for (const parent of family) {
+			for (const child of parent.next) {
+				family.push(child);
+				if (child.requirements?.length) {
+					steps.push({ from: parent.name, to: child.name, methods: child.requirements });
+				}
+			}
+		}
+		return steps;
+	});
 	const stats = [
 		['HP', 'hp'],
 		['Attack', 'attack'],
@@ -176,6 +189,41 @@
 			</div>
 		{/if}
 	</dl>
+	{#if pokemon.abilities?.length || evolutionSteps.length}
+		<details class="col-span-full min-w-0 text-sm wrap-anywhere">
+			<summary class="cursor-pointer py-1 font-semibold">
+				{#if pokemon.abilities?.length && evolutionSteps.length}
+					Abilities &amp; evolution requirements
+				{:else if pokemon.abilities?.length}
+					Abilities
+				{:else}
+					Evolution requirements
+				{/if}
+			</summary>
+			{#if pokemon.abilities?.length}
+				<ul class="flex flex-wrap gap-x-3 gap-y-1">
+					{#each pokemon.abilities as ability (ability.name)}
+						<li>
+							{ability.name}
+							{#if ability.hidden}<strong>(Hidden)</strong>{/if}
+						</li>
+					{/each}
+				</ul>
+			{/if}
+			{#if evolutionSteps.length}
+				<dl class="mt-2 space-y-1">
+					{#each evolutionSteps as step (step.to)}
+						<div>
+							<dt class="font-medium text-muted">
+								{capitalizeFirstLetter(step.from)} → {capitalizeFirstLetter(step.to)}
+							</dt>
+							<dd>{step.methods.join(' or ')}</dd>
+						</div>
+					{/each}
+				</dl>
+			{/if}
+		</details>
+	{/if}
 </div>
 
 <style>
