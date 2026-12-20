@@ -2,6 +2,7 @@
 	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
 	import { Button, TextField } from '@chrisjobando/obando-ui/svelte';
+	import { ThemePicker } from '#lib/components/index.ts';
 	import { createAuthSubmission } from '#lib/components/forms/authSubmission.svelte.ts';
 	import { FormMessage } from '#lib/components/forms/index.ts';
 	import { TrainerPortrait, portraitColors } from '#lib/components/pokemon/index.ts';
@@ -65,7 +66,7 @@
 										onchange={() => (portrait = { ...portrait, [key]: option })}
 									/>
 									<span
-										class="block rounded-lg border border-line/40 px-2 py-2 text-sm peer-checked:border-focus peer-checked:bg-accent/10 peer-checked:text-focus peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-focus"
+										class="flex min-h-11 items-center rounded-lg border border-line/40 px-2 py-2 text-sm peer-checked:border-focus peer-checked:bg-accent/10 peer-checked:text-focus peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-focus"
 									>
 										{option}
 									</span>
@@ -107,6 +108,13 @@
 			{submission.pending ? 'Saving…' : 'Save profile'}
 		</Button>
 	</form>
+	<section class="ob-surface ob-stack">
+		<h2>Appearance</h2>
+		<ThemePicker />
+		<p class="text-sm text-muted">
+			Applies immediately in this browser. System follows your device.
+		</p>
+	</section>
 	<section class="ob-surface ob-stack">
 		<h2>Sign-in details</h2>
 		{#if data.email}<p class="text-muted">{data.email}</p>{/if}

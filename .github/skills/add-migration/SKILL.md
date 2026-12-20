@@ -43,7 +43,7 @@ Follow `.github/instructions/supabase-migrations.instructions.md` for SQL style 
    npm run db:pull         # rewrites src/lib/db/types.ts from the hosted schema
    ```
 
-6. Run the gates (see the `verify` skill): `npm run check`, `npm run lint`, `npm test`.
+6. Run the `verify` skill, including the browser suite that applies all migrations locally.
 
 Report which migration file was added, whether it was applied, and whether `types.ts` was
 regenerated or hand-edited.

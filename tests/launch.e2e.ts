@@ -1,0 +1,166 @@
+import { expect, test, type Page } from '@playwright/test';
+
+async function signIn(page: Page, trainer: string) {
+	await page.goto('/auth/signin');
+	await expect(page.getByLabel('Preview size')).toHaveText(/× [1-9]/);
+	await page.getByLabel('Email address').fill(`${trainer}@example.invalid`);
+	await page.getByLabel('Password', { exact: true }).fill(crypto.randomUUID());
+	await page.getByRole('button', { name: 'Sign in' }).click();
+	await expect(page.getByRole('heading', { name: 'My series' })).toBeVisible();
+}
+
+test('the profile menu reflects saved changes and signs out from the mobile header', async ({
+	page
+}) => {
+	await signIn(page, 'cam');
+	const avatar = page.locator('header summary');
+	const menu = page.getByRole('navigation', { name: 'Trainer account' });
+	await avatar.press('Enter');
+	await expect(menu.getByText('cam@example.invalid')).toBeVisible();
+	await expect(page.getByRole('banner').getByRole('group', { name: 'Color theme' })).toHaveCount(0);
+	await page.keyboard.press('Tab');
+	await expect(menu.getByRole('link', { name: 'My series' })).toBeFocused();
+	await page.keyboard.press('Escape');
+	await expect(menu).toBeHidden();
+	await expect(avatar).toBeFocused();
+	await avatar.click();
+	await menu.getByRole('link', { name: 'Profile & settings' }).click();
+	await expect(menu).toBeHidden();
+	await page.getByLabel('Trainer name').fill('  Sage  ');
+	await page.locator('label[title="Violet"]').click();
+	await page.getByRole('button', { name: 'Save profile' }).click();
+	await expect(page.getByText('Trainer profile saved.')).toBeVisible();
+	await expect(avatar).toHaveText('Profile menu for Sage');
+	await expect(avatar.locator('svg')).toHaveJSProperty(
+		'innerHTML',
+		await page.locator('form.ob-surface svg[viewBox="0 0 32 32"]').innerHTML()
+	);
+	await page.reload();
+	await expect(page.getByLabel('Preview size')).toHaveText(/× [1-9]/);
+	await expect(page.getByLabel('Trainer name')).toHaveValue('Sage');
+	await expect(page.getByRole('radio', { name: 'Violet' })).toBeChecked();
+	await page.getByRole('button', { name: 'Mobile', exact: true }).click();
+	await page.getByRole('heading', { name: 'Appearance' }).waitFor();
+	await page.getByText('Dark', { exact: true }).click();
+	await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+	await avatar.click();
+	await page.getByRole('banner').click({ position: { x: 8, y: 8 } });
+	await expect(menu).toBeHidden();
+	await avatar.click();
+	await menu.getByRole('button', { name: 'Sign out' }).click();
+	await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible();
+	await expect(avatar).toHaveCount(0);
+	await expect(page.getByRole('banner').getByRole('radio', { name: 'Dark mode' })).toBeChecked();
+});
+
+test('password recovery handles an expired link and preserves the invitation', async ({
+	page,
+	request,
+	baseURL
+}) => {
+	const invite = 'a'.repeat(64);
+	await page.goto(`/auth/signin?invite=${invite}`);
+	await page.getByRole('link', { name: 'Forgot password?' }).click();
+	await page.getByLabel('Email address').fill('cam@example.invalid');
+	await page.getByRole('button', { name: 'Send reset link' }).click();
+	await expect(page.getByRole('heading', { name: 'Check your email' })).toBeVisible();
+
+	const link = new URL(await (await request.get('/_test/mail')).text());
+	expect(link.origin).toBe(baseURL);
+	const expired = new URL(link);
+	expired.searchParams.set('code', 'expired');
+	await page.goto(expired.href);
+	await expect(page.getByText(/reset link expired/)).toBeVisible();
+	await page.goto(link.href);
+	const password = crypto.randomUUID();
+	await page.getByLabel('New password', { exact: true }).fill(password);
+	const confirmation = page.getByLabel('Confirm new password');
+	await confirmation.fill(`${password}x`);
+	const update = page.getByRole('button', { name: 'Update password' });
+	await update.click();
+	await expect(page.getByText(/passwords did not match/)).toBeVisible();
+	await confirmation.fill(password);
+	await update.click();
+	await expect(page.getByRole('heading', { name: 'Password changed' })).toBeVisible();
+	await expect(page.getByRole('link', { name: 'Review invitation' })).toHaveAttribute(
+		'href',
+		`/join/${invite}`
+	);
+});
+
+test('two trainers reconnect, finish a snake draft and see corrected results', async ({
+	browser,
+	page: host,
+	baseURL
+}) => {
+	test.setTimeout(60_000);
+	const guest = await browser.newPage({ baseURL, reducedMotion: 'reduce' });
+	try {
+		await Promise.all([signIn(host, 'ada'), signIn(guest, 'ben')]);
+		await host.getByLabel('Series name').fill('Summit Circuit');
+		await host.getByRole('button', { name: 'Create series' }).click();
+		const invite = await host.getByLabel('Group invite link').inputValue();
+		expect(new URL(invite).origin).toBe(baseURL);
+		await guest.goto(invite);
+		await guest.getByRole('button', { name: 'Join series', exact: true }).click();
+		await expect(host.getByRole('heading', { name: 'Trainers (2)' })).toBeVisible();
+		await host.getByLabel('Gym name').fill('Ridge');
+		await expect(guest.getByRole('heading', { name: 'Ridge' })).toBeVisible();
+		await host.getByRole('button', { name: 'Start gym' }).click();
+		await guest.getByRole('link', { name: /Make your pick|Open live draft/ }).click();
+		await expect(guest.getByRole('heading', { name: 'Ridge' })).toBeVisible();
+		await expect(guest.getByRole('button', { name: 'Pause draft' })).toHaveCount(0);
+
+		const turn = (page: Page) => page.locator('.board-banner [role=status]');
+		await host.getByRole('button', { name: 'Pause draft' }).click();
+		await expect(turn(guest)).toContainText('picks when the host resumes');
+		await host.getByRole('button', { name: 'Resume draft' }).click();
+		await expect(turn(host)).toHaveText(/Your pick|is picking/);
+		await expect(turn(guest)).toHaveText(/Your pick|is picking/);
+		const [first, second] = (await turn(host).innerText()).includes('Your pick')
+			? [host, guest]
+			: [guest, host];
+		const order = [first, second, second, first];
+		const species = [
+			'Bulbasaur',
+			'Charmander',
+			'Squirtle',
+			'Eevee',
+			'Pikachu',
+			'Snorlax',
+			'Gengar',
+			'Abra',
+			'Dratini',
+			'Pidgey',
+			'Oddish',
+			'Lapras'
+		];
+		await second.context().setOffline(true);
+		await expect(second.getByText(/Live updates are unavailable/)).toBeVisible();
+		for (const [index, name] of species.entries()) {
+			const player = order[index % order.length];
+			await expect(turn(player)).toContainText('Your pick');
+			await player.getByLabel('Search by name or #').fill(name);
+			await player
+				.getByRole('form', { name: 'Search matches' })
+				.getByRole('button', { name, exact: true })
+				.click();
+			await player.getByRole('button', { name: `Draft ${name}`, exact: true }).click();
+			const picked = (page: Page) => page.locator(`li[data-pick="${name}"]`);
+			await expect(picked(player)).toBeVisible();
+			if (index === 0) await second.context().setOffline(false);
+			await expect(picked(player === first ? second : first)).toBeVisible();
+		}
+		for (const page of [host, guest]) {
+			await expect(turn(page)).toContainText('All 12 picks saved');
+			await expect(page.locator('.party li[data-pick]')).toHaveCount(12);
+		}
+		await host.getByRole('button', { name: 'Win for Ben' }).click();
+		await expect(guest.getByText('Win · Badge earned')).toBeVisible();
+		await host.getByRole('button', { name: 'Loss for Ben' }).click();
+		await expect(guest.getByText('Loss', { exact: true })).toBeVisible();
+		await expect(guest.getByText('Win · Badge earned')).toHaveCount(0);
+	} finally {
+		await guest.close();
+	}
+});

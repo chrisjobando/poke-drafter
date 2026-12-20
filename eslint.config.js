@@ -11,6 +11,8 @@ export default defineConfig(
 			'build/',
 			'.svelte-kit/',
 			'.svelte-kit-demo/',
+			'.svelte-kit-e2e/',
+			'test-results/',
 			'.vercel/',
 			'package/',
 			'src/lib/db/types.ts'

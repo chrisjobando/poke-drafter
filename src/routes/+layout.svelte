@@ -5,13 +5,13 @@
 	import { AppShell } from '#lib/components/index.ts';
 
 	const { data, children } = $props();
-	const { supabase, claims } = $derived(data);
+	const { supabase, claims, profile } = $derived(data);
 
 	onMount(() => {
 		const {
 			data: { subscription }
 		} = supabase.auth.onAuthStateChange((_event, session) => {
-			if (session?.expires_at !== claims?.exp) {
+			if (session?.expires_at !== claims?.exp || session?.user.id !== claims?.sub) {
 				invalidate('supabase:auth');
 			}
 		});
@@ -20,7 +20,7 @@
 	});
 </script>
 
-<AppShell signedIn={!!claims}>
+<AppShell user={claims ? { email: claims.email, ...profile } : null}>
 	{#if navigating.to}
 		<div
 			class="fixed inset-x-0 top-0 z-50 mx-auto w-fit rounded-b-lg bg-ink px-4 py-2 text-sm text-surface shadow"

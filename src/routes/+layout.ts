@@ -27,5 +27,5 @@ export const load: LayoutLoad = async ({ fetch, data, depends }) => {
 		claims = error ? null : (claimsData?.claims ?? null);
 	}
 
-	return { supabase, claims };
+	return { supabase, claims, profile: claims?.sub === data.claims?.sub ? data.profile : null };
 };

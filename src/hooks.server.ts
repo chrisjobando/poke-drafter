@@ -1,9 +1,33 @@
 import { error, redirect } from '@sveltejs/kit';
-import type { Handle } from '@sveltejs/kit/hooks';
+import type { Handle, HandleServerError } from '@sveltejs/kit/hooks';
 import { PUBLIC_SUPABASE_ANON_KEY, PUBLIC_SUPABASE_URL } from '$app/env/public';
 import { createServerClient } from '@supabase/ssr';
 
 import type { Database } from '#lib/db/types.ts';
+import { defaultPortrait, PortraitSchema } from '#lib/db/schema/PortraitSchema.ts';
+
+export const handleError: HandleServerError = ({ kind, error, event }) => {
+	const status = kind === 'unknown' ? 500 : error.status;
+	if (status < 500) return;
+
+	const referenceId = crypto.randomUUID();
+	const { method } = event.request;
+	// Only log the route template. URLs, parameters and thrown values can contain invite or auth data.
+	console.error(
+		JSON.stringify({
+			event: 'request_error',
+			referenceId,
+			kind,
+			status,
+			method: ['GET', 'HEAD', 'POST'].includes(method) ? method : 'OTHER',
+			route: event.route.id
+		})
+	);
+
+	return kind === 'unknown'
+		? { referenceId, message: 'Could not complete your request.' }
+		: { referenceId };
+};
 
 export const handle: Handle = async ({ event, resolve }) => {
 	event.locals.supabase = createServerClient<Database>(
@@ -35,7 +59,7 @@ export const handle: Handle = async ({ event, resolve }) => {
 
 	event.locals.getClaims = async () => claims;
 
-	event.locals.getTrainer = async () => {
+	const loadTrainer = async () => {
 		if (!claims) {
 			// 303 so a signed-out form submission isn't re-POSTed to the sign-in action
 			throw redirect(303, '/auth/signin');
@@ -43,23 +67,35 @@ export const handle: Handle = async ({ event, resolve }) => {
 
 		const { data, error: failure } = await event.locals.supabase
 			.from('trainers')
-			.select('*')
+			.select('id, display_name, trainer_portraits(appearance)')
 			.eq('auth_id', claims.sub)
 			.maybeSingle();
 		if (failure) {
 			console.error('Loading trainer profile failed', failure.code);
 			error(500, 'Could not load your trainer profile.');
 		}
-		return data;
+		if (!data) return null;
+		return {
+			id: data.id,
+			display_name: data.display_name,
+			portrait: data.trainer_portraits
+				? PortraitSchema.parse(data.trainer_portraits.appearance)
+				: defaultPortrait
+		};
 	};
+	// Layout and page loads share a read. A native POST can change the profile before rendering.
+	let trainer: ReturnType<typeof loadTrainer> | undefined;
+	event.locals.getTrainer = () =>
+		event.request.method === 'POST' ? loadTrainer() : (trainer ??= loadTrainer());
 
 	const response = await resolve(event, {
 		filterSerializedResponseHeaders(name) {
 			return name === 'content-range' || name === 'x-supabase-api-version';
 		}
 	});
-	// Supabase may already have set Cache-Control while refreshing the session.
+	// The shared header also renders account details on unmatched routes and error pages.
 	if (
+		claims ||
 		event.route?.id?.startsWith('/(app)/series') ||
 		event.route?.id === '/(app)/account' ||
 		event.route?.id?.startsWith('/(auth)/auth/') ||

@@ -1,6 +1,12 @@
 import type { Database } from '../types';
+import type { Portrait } from './PortraitSchema.ts';
 
-export type ITrainer = Database['public']['Tables']['trainers']['Row'];
+export type ITrainer = Pick<
+	Database['public']['Tables']['trainers']['Row'],
+	'id' | 'display_name'
+> & {
+	portrait: Portrait;
+};
 
 export interface EvolutionStage {
 	name: string;

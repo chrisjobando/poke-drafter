@@ -24,6 +24,8 @@ Run `npm run check`, `npm run lint` and `npm test`; all must pass. `npm run form
 Prettier issues. These need `PUBLIC_SUPABASE_URL` and `PUBLIC_SUPABASE_ANON_KEY` (copy
 `.env.example` to `.env`; placeholders are fine). `npm run build` fails on Windows at the
 adapter-vercel symlink step (EPERM) unless Developer Mode is on — that's not a code error.
+Run `npm run test:e2e` for the isolated browser suite. Install its browser once with
+`npx playwright install --only-shell chromium` if missing.
 
 ## Conventions
 
@@ -33,7 +35,8 @@ adapter-vercel symlink step (EPERM) unless Developer Mode is on — that's not a
 - Validate form input with zod schemas in `src/lib/db/schema/`; use `formatError` for field errors.
 - Data access goes through the per-request client and helpers on `event.locals`
   (`src/hooks.server.ts`, typed in `src/app.d.ts`). Check and handle Supabase `error` results.
-- Tests are `*.test.ts` files next to the code they cover.
+- Vitest tests are `*.test.ts` files next to the code they cover. Playwright scenarios are
+  `tests/*.e2e.ts` and must use only the isolated fixture, never hosted accounts.
 
 ## Database
 

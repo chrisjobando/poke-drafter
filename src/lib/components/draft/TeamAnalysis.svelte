@@ -16,7 +16,7 @@
 
 <details class="mt-3 border-t border-line/30 pt-1">
 	<summary class="cursor-pointer py-2 font-semibold">
-		Team analysis
+		Team analysis<span class="sr-only"> for {name}</span>
 		{#if team.length}
 			<span class="ml-1 text-sm font-normal text-muted tabular-nums">
 				{covered}/{rows.length} types covered
@@ -36,29 +36,31 @@
 					<p class="text-muted">Every weakness has a teammate who resists or is immune.</p>
 				{/if}
 			</div>
-			<table class="w-full text-center tabular-nums">
-				<caption class="sr-only">Type matchups for {name}</caption>
-				<thead>
-					<tr class="text-xs text-muted">
-						<th scope="col" class="text-left">Type</th>
-						<th scope="col">Weak</th>
-						<th scope="col">Resist</th>
-						<th scope="col">Immune</th>
-						<th scope="col">Cover</th>
-					</tr>
-				</thead>
-				<tbody>
-					{#each rows as row (row.type)}
-						<tr class="border-t border-line/20">
-							<th scope="row" class="py-1 text-left"><TypeBadges types={[row.type]} /></th>
-							<td class={row.exposed ? 'font-bold text-focus' : ''}>{row.weak}</td>
-							<td>{row.resistant}</td>
-							<td>{row.immune}</td>
-							<td class="font-semibold">{row.coverage}</td>
+			<div class="overflow-x-auto">
+				<table class="w-full text-center tabular-nums">
+					<caption class="sr-only">Type matchups for {name}</caption>
+					<thead>
+						<tr class="text-xs text-muted [&>th+th]:px-0.5">
+							<th scope="col" class="text-left">Type</th>
+							<th scope="col">Weak</th>
+							<th scope="col">Resist</th>
+							<th scope="col">Immune</th>
+							<th scope="col">Cover</th>
 						</tr>
-					{/each}
-				</tbody>
-			</table>
+					</thead>
+					<tbody>
+						{#each rows as row (row.type)}
+							<tr class="border-t border-line/20">
+								<th scope="row" class="py-1 text-left"><TypeBadges types={[row.type]} /></th>
+								<td class={row.exposed ? 'font-bold text-focus' : ''}>{row.weak}</td>
+								<td>{row.resistant}</td>
+								<td>{row.immune}</td>
+								<td class="font-semibold">{row.coverage}</td>
+							</tr>
+						{/each}
+					</tbody>
+				</table>
+			</div>
 			<p class="text-muted">
 				Weak, Resist and Immune count teammates against incoming attacks. Cover counts teammates
 				whose own types hit a single-type opponent super effectively. Moves and abilities can change

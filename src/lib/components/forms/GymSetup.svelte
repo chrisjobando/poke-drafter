@@ -173,7 +173,7 @@
 			{presetLoaded ? 'Pixelmon preset loaded' : 'Load Pixelmon preset'} · {preset.leader}
 		</Button>
 	{/if}
-	<div class="grid grid-cols-[minmax(0,1fr)_7rem] gap-3">
+	<div class="grid gap-3 @min-[20rem]/app:grid-cols-[minmax(0,1fr)_7rem]">
 		<TextField
 			name="leader"
 			label="Gym leader"

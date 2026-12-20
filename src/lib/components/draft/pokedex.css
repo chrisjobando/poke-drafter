@@ -629,3 +629,23 @@
 		font-size: clamp(0.675rem, 3.3cqw, 0.85rem);
 	}
 }
+@container (width < 16rem) {
+	.dex-stage {
+		--case-height: 36rem;
+	}
+	.dex-lights i {
+		display: none;
+	}
+	.dex-modes {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+	.dex-modes button:first-child {
+		grid-column: 1 / -1;
+	}
+	.dex-terminal > div {
+		flex-wrap: wrap;
+	}
+	.dex-terminal .dex-gold {
+		width: 100%;
+	}
+}

@@ -4,6 +4,8 @@ node_modules
 /.vercel
 /.svelte-kit
 /.svelte-kit-demo
+/.svelte-kit-e2e
+/test-results
 /package
 .env
 .env.*

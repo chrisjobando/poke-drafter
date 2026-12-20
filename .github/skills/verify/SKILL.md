@@ -1,6 +1,6 @@
 ---
 name: verify
-description: Run PokeDrafter's quality gates — type check, Prettier/ESLint, Vitest and (off Windows) the production build — and fix what they report. Use before finishing any code change, before committing or opening a PR, or when asked to check, lint, test or build the project.
+description: Run PokeDrafter's quality gates — type check, Prettier/ESLint, Vitest, Playwright and (off Windows) the production build — and fix what they report. Use before finishing any code change, before committing or opening a PR, or when asked to check, lint, test or build the project.
 ---
 
 # Verify PokeDrafter
@@ -9,13 +9,18 @@ description: Run PokeDrafter's quality gates — type check, Prettier/ESLint, Vi
    and tests. If there is no `.env`, copy `.env.example` to `.env` — placeholder values are fine
    for everything except talking to the real database.
 
-2. Run the gates from the repository root (CI runs the first three):
+2. Run the gates from the repository root:
 
    ```bash
    npm run check    # svelte-kit sync + svelte-check (types, Svelte diagnostics)
    npm run lint     # prettier --check . && eslint .
    npm test         # vitest run
+   npm run test:e2e # isolated Playwright scenarios
    ```
+
+   The browser suite starts its own server on 127.0.0.1:5399 with an in-memory database.
+   Never point it at hosted Supabase. If Chromium is missing, run
+   `npx playwright install --only-shell chromium` and repeat the suite.
 
 3. If `lint` reports Prettier differences, run `npm run format` (or
    `npx prettier --write <files>` to limit it to the files you changed), then re-run

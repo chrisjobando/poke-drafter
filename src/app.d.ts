@@ -11,7 +11,9 @@ declare global {
 		}
 		// interface PageData {}
 		// interface PageState {}
-		// interface Error {}
+		interface Error {
+			referenceId?: string;
+		}
 		// interface Platform {}
 	}
 }

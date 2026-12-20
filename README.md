@@ -89,10 +89,23 @@ npm run db:pull          # regenerate src/lib/db/types.ts and commit it
 | `npm run lint`        | `prettier --check` + ESLint                                         |
 | `npm run format`      | Format everything with Prettier                                     |
 | `npm test`            | Run the Vitest suite once                                           |
+| `npm run test:e2e`    | Run isolated Chromium tests for account and multiplayer flows       |
 | `npm run db:pull`     | Generate `src/lib/db/types.ts` from the hosted schema (needs login) |
 
-Before opening a PR, run `npm run check`, `npm run lint` and `npm test`. Linux CI also runs
-`npm run build` to verify the production output without deploying it.
+Before opening a PR, run `npm run check`, `npm run lint`, `npm test` and `npm run test:e2e`.
+Linux CI also runs `npm run build` to verify the production output without deploying it.
+
+### Browser tests
+
+After `npm ci`, run `npx playwright install --only-shell chromium` once (add `--with-deps`
+on Linux if needed). `npm run test:e2e` starts its own SvelteKit server on `127.0.0.1:5399`.
+Leave the port free. No `.env`, hosted project or Docker daemon is needed.
+
+The suite uses the app's routes and form actions with synthetic trainers. It applies the SQL
+migrations to a fresh in-memory PostgreSQL database (PGlite) and executes RPCs under the
+authenticated role. Fixtures in `tests/` stand in for Supabase Auth, email, PostgREST, Realtime
+transport and PokéAPI. The tests check profile persistence, invitation recovery, reconnects,
+snake turns and result corrections. They don't replace the two-account deployment rehearsal.
 
 ## Project layout
 
@@ -211,8 +224,12 @@ of private series.
 
 ## Auth and data access
 
-Open **Account** from **My series** to edit your trainer name, customize your portrait or change
-your password. Choose a face style, hairstyle, skin tone and hair color. **Hat & jacket** changes
+Open your trainer portrait in the top right and choose **Profile & settings** to edit your name,
+customize your portrait or change your password. The menu also includes **My series** and
+**Sign out**. Press Escape to close it and return focus to the portrait.
+Choose **System**, **Light** or **Dark** under **Appearance**. The theme applies immediately
+in this browser. When signed out, use the theme picker in the header.
+Choose a face style, hairstyle, skin tone and hair color. **Hat & jacket** changes
 both colors together. Your saved portrait appears in standings, trainer profiles and team cards
 across your series. Name changes apply only to new series. From **Sign in**,
 choose **Forgot password?** to request a Supabase recovery email. Open the link in the same
@@ -242,6 +259,15 @@ species availability before accepting a pick. See the [database guide](supabase/
 On Windows, `npm run build` can fail with `EPERM` when `adapter-vercel` creates symlinks.
 Enable Windows Developer Mode or build on Linux, then rerun the build. This permission issue
 doesn't affect `check`, `lint` or `test`.
+
+### Troubleshooting
+
+When a server error page shows an error reference, look up its `referenceId` in the server's
+`request_error` logs. These records include the route template, method and status, not the
+request URL, form contents or thrown value. Unexpected client navigation errors log
+`navigation_error` in the browser only. No external monitoring service is required.
+**Reload page** requests the page again without resubmitting the last action. Confirm whether
+a pick or profile change was saved before retrying it.
 
 ## Copilot and agent tooling
 

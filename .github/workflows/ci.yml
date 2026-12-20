@@ -38,5 +38,11 @@ jobs:
       - name: Test
         run: npm test
 
+      - name: Install headless Chromium
+        run: npx playwright install --with-deps --only-shell chromium
+
+      - name: Exercise account and multiplayer flows
+        run: npm run test:e2e
+
       - name: Build production output
         run: npm run build

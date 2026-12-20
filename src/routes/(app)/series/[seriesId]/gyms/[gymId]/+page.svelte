@@ -305,6 +305,7 @@
 										disabled={!!saving || value === outcome}
 									>
 										{value === 'win' ? 'Win' : value === 'loss' ? 'Loss' : 'Clear'}
+										<span class="sr-only"> for {trainer.display_name}</span>
 									</button>
 								{/each}
 							</form>

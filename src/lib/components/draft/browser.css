@@ -484,6 +484,7 @@
 	color: var(--ob-muted);
 }
 .record-score strong {
+	white-space: nowrap;
 	font:
 		700 0.94rem/1.2 ui-monospace,
 		monospace;
@@ -762,5 +763,20 @@
 @container app (width < 22rem) {
 	.catalog-search svg {
 		display: none;
+	}
+}
+@container app (width < 20rem) {
+	.catalog-search,
+	.catalog-controls .catalog-keys {
+		grid-column: 1 / -1;
+	}
+	.catalog-controls .catalog-toggle {
+		grid-area: 3 / 2;
+	}
+	.catalog-controls {
+		grid-template-columns: minmax(0, 1fr) auto;
+	}
+	.dex-catalog.compact .catalog-results form {
+		grid-template-columns: minmax(0, 1fr);
 	}
 }
