@@ -7,7 +7,11 @@ import { getPokemonDetails } from '#lib/server/pokeapi.ts';
 import { requireTrainer } from './lobby.ts';
 
 function labelFamily(stage: EvolutionStage): EvolutionStage {
-	return { name: findSpecies(stage.name)?.name ?? stage.name, next: stage.next.map(labelFamily) };
+	return {
+		...stage,
+		name: findSpecies(stage.name)?.name ?? stage.name,
+		next: stage.next.map(labelFamily)
+	};
 }
 
 export async function previewPokemon(

@@ -19,6 +19,18 @@ async function redirectFor(query: string, confirmationError: Error | null = null
 }
 
 describe('confirm route', () => {
+	it('finishes password recovery before continuing a valid invitation', async () => {
+		const invite = 'b'.repeat(64);
+		const query = `?code=confirmation&next=/auth/reset-password&invite=${invite}`;
+		expect(await redirectFor(query)).toBe(`/auth/reset-password?invite=${invite}`);
+		expect(await redirectFor(query, new Error('Expired'))).toBe(
+			`/auth/forgot-password?expired=1&invite=${invite}`
+		);
+		expect(await redirectFor('?next=/auth/reset-password')).toBe('/auth/forgot-password?expired=1');
+		expect(await redirectFor('?code=confirmation&type=recovery&invite=bad')).toBe(
+			'/auth/reset-password'
+		);
+	});
 	it('preserves an invite through confirmation or a return to sign-in', async () => {
 		const code = 'a'.repeat(64);
 		const query = `?code=confirmation&invite=${code}`;

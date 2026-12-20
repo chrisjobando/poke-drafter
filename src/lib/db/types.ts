@@ -376,6 +376,30 @@ export type Database = {
           },
         ]
       }
+      trainer_portraits: {
+        Row: {
+          appearance: NonNullable<Json>
+          trainer_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          appearance: NonNullable<Json>
+          trainer_id: string
+        }
+        Update: {
+          appearance?: NonNullable<Json>
+          trainer_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "trainer_portraits_trainer_id_fkey"
+            columns: ["trainer_id"]
+            isOneToOne: true
+            referencedRelation: "trainers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       trainers: {
         Row: {
           auth_id: string
@@ -447,6 +471,10 @@ export type Database = {
           target_id: string
           target_trainer: string
         }
+        Returns: undefined
+      }
+      save_trainer_profile: {
+        Args: { portrait: Json; trainer_name: string }
         Returns: undefined
       }
       series_gym_board: {

@@ -1,5 +1,28 @@
 import { describe, expect, it } from 'vitest';
-import { effectiveness, getWeaknesses } from './typeChart.ts';
+import { analyzeTeam, effectiveness, getWeaknesses } from './typeChart.ts';
+
+describe('team analysis', () => {
+	it('distinguishes a shared weakness from a gap and separates resistance from immunity', () => {
+		const team = [{ type: ['Water', 'Flying'] }, { type: ['Water'] }];
+		const electric = () => analyzeTeam(team).find((row) => row.type === 'Electric');
+		expect(electric()).toMatchObject({ weak: 2, resistant: 0, immune: 0, exposed: true });
+		team.push({ type: ['Ground', 'Water'] });
+		expect(electric()).toMatchObject({ weak: 2, resistant: 0, immune: 1, exposed: false });
+		team.push({ type: ['Grass'] });
+		expect(electric()).toMatchObject({ weak: 2, resistant: 1, immune: 1, exposed: false });
+	});
+
+	it('counts a dual-type attacker only once and ignores neutral defensive matchups', () => {
+		const rows = analyzeTeam([{ type: ['Ground', 'Water'] }, { type: ['Fire', 'Flying'] }]);
+		expect(rows.find((row) => row.type === 'Fire')).toMatchObject({ coverage: 1 });
+		expect(rows.find((row) => row.type === 'Ice')).toMatchObject({
+			weak: 0,
+			resistant: 0,
+			immune: 0
+		});
+		expect(analyzeTeam([]).every((row) => !row.exposed && !row.coverage)).toBe(true);
+	});
+});
 
 it('distinguishes a gym specialty from dual-type opponents and their immunities', () => {
 	expect(effectiveness('Electric', ['Water'])).toBe(2);

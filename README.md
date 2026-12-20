@@ -113,6 +113,12 @@ supabase/
 
 ## Pokédex
 
+Expand **Team analysis** under any team in a live draft, results or the simulator. The counts
+show how many teammates are weak, resistant or immune to each incoming type. A weakness is
+unprotected when nobody on the team resists or is immune. **Cover** counts teammates with
+at least one own-type attack that would be super effective against a pure type, not actual
+learned moves, abilities or items.
+
 The six keys show **Recommended** picks by default. Ranking considers the gym specialties,
 same-type attacks against the leader's actual team, unprotected weaknesses and repeated types
 on your current team, and default-form base stats. The shortlist favors distinct type combinations
@@ -129,7 +135,10 @@ sorts purely by the number on each card, including taken species unless filtered
 Gold trim marks recommendations, a lock marks another trainer's
 pick and a check marks yours. Select a card to inspect all six base stats and evolution stages
 beside the grid, or in the details drawer on phones. Close the drawer to return to the same
-filters. Only **Draft** commits a pick. The isolated simulator uses only its 33 local species.
+filters. Expand the details to see abilities and evolution requirements when available.
+Revisiting a species in the same open Pokédex reuses its details until the turn changes.
+Draft availability and matchup scores still come from the current board.
+Only **Draft** commits a pick. The isolated simulator uses only its 33 local species.
 
 `src/lib/series/baseStats.json` is keyed by national species ID. Its rows contain the generation,
 HP, Attack, Defense, Special Attack, Special Defense and Speed, from the default form in
@@ -202,6 +211,13 @@ of private series.
 
 ## Auth and data access
 
+Open **Account** from **My series** to edit your trainer name, customize your portrait or change
+your password. Choose a face style, hairstyle, skin tone and hair color. **Hat & jacket** changes
+both colors together. Your saved portrait appears in standings, trainer profiles and team cards
+across your series. Name changes apply only to new series. From **Sign in**,
+choose **Forgot password?** to request a Supabase recovery email. Open the link in the same
+browser that requested it. After updating your password, you can continue a pending invitation.
+
 `src/hooks.server.ts` creates a Supabase server client per request and verifies the session JWT
 once with `getClaims()`. Row level security limits series data to members. The server resolves
 species using the bundled catalog. Supabase checks the current gym, revision, turn, trainer and
@@ -213,7 +229,8 @@ species availability before accepting a pick. See the [database guide](supabase/
    Node.js 24 and `npm run build`. Set `PUBLIC_SUPABASE_URL` and `PUBLIC_SUPABASE_ANON_KEY`
    in the production environment before building. Use the public browser key, never a service key.
 2. In Supabase Auth, set the site URL to your deployed HTTPS origin and allow the app's
-   `/auth/confirm` callback with both `invite` and `next` query variants. Check that a fresh
+   `/auth/confirm` callback with both `invite` and `next` query variants, including
+   `next=/auth/reset-password` with or without an invitation. Check that a fresh
    sign-up from an invitation returns to the correct group after email confirmation.
 3. In two separate browser profiles, sign in with different test trainers. Create a dedicated
    private series, join it, and verify that the roster and gym preview update without refreshing.

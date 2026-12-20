@@ -1,21 +1,25 @@
 <script lang="ts">
 	import { TEAM_SIZE } from '#lib/constants.ts';
-	import { PokemonPreview, TypeBadges } from '../pokemon/index.ts';
+	import { PokemonPreview, TrainerPortrait, TypeBadges } from '../pokemon/index.ts';
+	import type { Portrait } from '#lib/db/schema/PortraitSchema.ts';
 	import type { TeamPokemon } from '#lib/db/schema/DatabaseTypes.ts';
+	import TeamAnalysis from './TeamAnalysis.svelte';
 	import './party.css';
 
 	interface ITeamDisplayProps {
 		name: string;
+		portrait?: Portrait | null;
 		team: TeamPokemon[];
 		active: boolean;
 	}
 
-	const { name, team, active }: ITeamDisplayProps = $props();
+	const { name, portrait, team, active }: ITeamDisplayProps = $props();
 </script>
 
 <div class="party ob-surface" class:active>
 	<div class="flex flex-wrap items-center gap-2">
-		<h3 class="mr-auto text-lg">{name}</h3>
+		<TrainerPortrait {portrait} />
+		<h3 class="mr-auto text-lg wrap-anywhere">{name}</h3>
 		{#if active}<strong class="text-sm text-focus">Picking</strong>{/if}
 		<span class="text-sm text-muted tabular-nums">{team.length}/{TEAM_SIZE}</span>
 	</div>
@@ -42,4 +46,5 @@
 			</li>
 		{/each}
 	</ol>
+	<TeamAnalysis {name} {team} />
 </div>

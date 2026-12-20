@@ -1,10 +1,13 @@
 import type { DraftPick } from '#lib/components/store/pokemonSelectionStore.svelte.ts';
 import type { Database } from '#lib/db/types.ts';
 import { GymOutcome } from '#lib/db/schema/SeriesSchema.ts';
+import type { Portrait } from '#lib/db/schema/PortraitSchema.ts';
 import { catalog } from './catalog.ts';
 
 type Tables = Database['public']['Tables'];
-type Member = Pick<Tables['series_members']['Row'], 'trainer_id' | 'display_name' | 'joined_at'>;
+type Member = Pick<Tables['series_members']['Row'], 'trainer_id' | 'display_name' | 'joined_at'> & {
+	portrait?: Portrait | null;
+};
 type Gym = Pick<
 	Tables['series_gyms']['Row'],
 	'id' | 'position' | 'label' | 'gym_types' | 'completed_at' | 'paused'
@@ -73,6 +76,7 @@ export function seriesProgress(roster: Member[], visits: Gym[], viewer: string, 
 			return {
 				id,
 				name: member.display_name,
+				portrait: member.portrait,
 				host: id === host,
 				you: id === viewer,
 				badges,

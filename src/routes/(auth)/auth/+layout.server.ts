@@ -4,7 +4,12 @@ import { afterAuth, inviteFrom } from '#lib/db/schema/SeriesSchema.ts';
 // Interfaces
 import type { LayoutServerLoad } from './$types';
 
-const authRoutes = ['/auth/create-profile', '/auth/signout'];
+const authRoutes = [
+	'/auth/create-profile',
+	'/auth/signout',
+	'/auth/reset-password',
+	'/auth/forgot-password'
+];
 
 export const load: LayoutServerLoad = async ({ url, locals: { getClaims } }) => {
 	const claims = await getClaims();

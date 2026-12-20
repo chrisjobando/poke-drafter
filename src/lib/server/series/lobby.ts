@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { TEAM_SIZE } from '#lib/constants.ts';
 import { seriesProgress } from '#lib/series/progress.ts';
 import { LobbyPreview } from '#lib/db/schema/SeriesSchema.ts';
+import { PortraitSchema } from '#lib/db/schema/PortraitSchema.ts';
 
 export async function requireProfile(locals: App.Locals, invite?: string) {
 	const suffix = invite ? `?invite=${invite}` : '';
@@ -44,7 +45,7 @@ export async function getLobby(locals: App.Locals, id: string, origin: string) {
 		.from('series')
 		.select(
 			`id, name, host_id, status, archived, revision, gym_preview,
-			series_members(trainer_id, display_name, joined_at),
+			series_members(trainer_id, display_name, joined_at, trainers(trainer_portraits(appearance))),
 			series_gyms(id, position, label, gym_types, completed_at, paused,
 				series_gym_results(trainer_id, outcome),
 				series_turns(species_id, trainer_id, round_number, turn_number))`
@@ -69,7 +70,10 @@ export async function getLobby(locals: App.Locals, id: string, origin: string) {
 		inviteUrl = `${origin}/join/${code}`;
 	}
 	const { members, gyms, drafted, remaining } = seriesProgress(
-		data.series_members,
+		data.series_members.map(({ trainers, ...member }) => ({
+			...member,
+			portrait: PortraitSchema.nullish().parse(trainers?.trainer_portraits?.appearance)
+		})),
 		data.series_gyms,
 		viewerId,
 		data.host_id

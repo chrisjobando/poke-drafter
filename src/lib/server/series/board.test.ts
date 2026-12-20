@@ -27,6 +27,20 @@ const gym = {
 };
 
 describe('series gym board', () => {
+	it('keeps one matching outfit per trainer when switching perspectives', () => {
+		const portrait = { style: 'Neutral', cut: 'Long', skin: 'Bronze', hair: 'Ink', outfit: 'Pine' };
+		const input = {
+			...gym,
+			members: [
+				{ ...gym.members[0], portrait },
+				{ ...gym.members[1], portrait: null }
+			]
+		};
+		expect(projectBoard(input, ada).mine.trainerData.portrait).toEqual(portrait);
+		const peer = projectBoard(input, ben);
+		expect(peer.others[0].trainerData.portrait).toEqual(portrait);
+		expect(peer.mine.trainerData.portrait).toBeNull();
+	});
 	it('holds the current turn for its owner while only the host has controls', () => {
 		const paused = { ...gym, paused: true };
 		expect(projectBoard(paused, ben)).toMatchObject({

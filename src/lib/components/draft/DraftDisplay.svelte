@@ -1,13 +1,15 @@
 <script lang="ts">
 	import type { TeamPokemon } from '#lib/db/schema/DatabaseTypes.ts';
+	import type { Portrait } from '#lib/db/schema/PortraitSchema.ts';
 	import TeamDisplay from './TeamDisplay.svelte';
 
 	interface Props {
 		activeTrainer: string | null;
 		trainerName: string;
+		portrait?: Portrait | null;
 		trainerPokemonData: TeamPokemon[];
 		otherTrainerData: {
-			trainerData: { id: string; display_name: string };
+			trainerData: { id: string; display_name: string; portrait?: Portrait | null };
 			teamPokemonData: TeamPokemon[];
 		}[];
 		userActive: boolean;
@@ -18,6 +20,7 @@
 	const {
 		activeTrainer,
 		trainerName,
+		portrait,
 		trainerPokemonData,
 		otherTrainerData,
 		userActive,
@@ -36,10 +39,16 @@
 		{/if}
 	</div>
 	<div class="grid items-start gap-5 @min-[64rem]/app:grid-cols-2">
-		<TeamDisplay name={`${trainerName} (you)`} team={trainerPokemonData} active={userActive} />
+		<TeamDisplay
+			name={`${trainerName} (you)`}
+			{portrait}
+			team={trainerPokemonData}
+			active={userActive}
+		/>
 		{#each otherTrainerData as { trainerData, teamPokemonData } (trainerData.id)}
 			<TeamDisplay
 				name={trainerData.display_name}
+				portrait={trainerData.portrait}
 				team={teamPokemonData}
 				active={trainerData.id === activeTrainer}
 			/>

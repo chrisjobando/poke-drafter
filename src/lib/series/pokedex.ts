@@ -1,5 +1,5 @@
 import type { DraftPick } from '#lib/components/store/pokemonSelectionStore.svelte.ts';
-import { effectiveness, gymTypes } from '#lib/typeChart.ts';
+import { analyzeTeam, effectiveness } from '#lib/typeChart.ts';
 import { toPokeApiSlug } from '#lib/utils.ts';
 import { catalog } from './catalog.ts';
 import type { Scouting } from './scouting.ts';
@@ -37,11 +37,9 @@ export function rankDex(
 		}));
 	const team = pool.filter(({ pick }) => pick?.mine && !pick.gym);
 	const existing = new Set(team.flatMap((member) => member.type));
-	const gaps = gymTypes.filter(
-		(attack) =>
-			team.some((member) => effectiveness(attack, member.type) > 1) &&
-			!team.some((member) => effectiveness(attack, member.type) < 1)
-	);
+	const gaps = analyzeTeam(team)
+		.filter((row) => row.exposed)
+		.map((row) => row.type);
 	const types = scouting?.types ?? [];
 	const opponents = scouting?.team ?? [];
 
