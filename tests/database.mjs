@@ -27,9 +27,17 @@ for (const name of ['Ada', 'Ben', 'Cam']) {
 	await db.query('insert into trainers(auth_id, display_name) values ($1, $2)', [id, name]);
 }
 
-let recovery;
-export function recoveryLink() {
-	return recovery?.link;
+let mail;
+export function confirmationLink() {
+	return mail?.link;
+}
+
+function queueMail(email, redirectTo, origin) {
+	const link = new URL(redirectTo);
+	if (link.origin !== origin) throw new Error('Unexpected confirmation origin');
+	const code = crypto.randomUUID();
+	link.searchParams.set('code', code);
+	mail = { code, email, link: link.href };
 }
 
 const listeners = new Set();
@@ -68,6 +76,14 @@ export function createServerClient(url, key, { cookies }) {
 			async signInWithPassword({ email }) {
 				return signIn(email);
 			},
+			async signUp({ email, options }) {
+				if (trainers.has(email)) throw new Error('Test account already exists');
+				const sub = crypto.randomUUID();
+				await db.query('insert into auth.users values ($1)', [sub]);
+				trainers.set(email, { sub, email });
+				queueMail(email, options.emailRedirectTo, url);
+				return { data: { session: null }, error: null };
+			},
 			async signOut() {
 				cookies.setAll(
 					[{ name: 'test-trainer', value: '', options: { secure: false, maxAge: 0 } }],
@@ -76,17 +92,13 @@ export function createServerClient(url, key, { cookies }) {
 				return { error: null };
 			},
 			async resetPasswordForEmail(email, { redirectTo }) {
-				const link = new URL(redirectTo);
-				if (link.origin !== url) throw new Error('Unexpected recovery origin');
-				const code = crypto.randomUUID();
-				link.searchParams.set('code', code);
-				recovery = { code, email, link: link.href };
+				queueMail(email, redirectTo, url);
 				return { error: null };
 			},
 			async exchangeCodeForSession(code) {
-				if (!recovery || code !== recovery.code) return { error: { code: 'expired' } };
-				const { email } = recovery;
-				recovery = undefined;
+				if (!mail || code !== mail.code) return { error: { code: 'expired' } };
+				const { email } = mail;
+				mail = undefined;
 				return signIn(email);
 			},
 			async updateUser({ password }) {

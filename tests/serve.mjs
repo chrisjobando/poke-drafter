@@ -31,7 +31,7 @@ const server = await createServer({
 							JSON.stringify(database.claimsFor(decodeURIComponent(email ?? '')))
 						);
 					}
-					if (request.url === '/mail') return response.end(database.recoveryLink());
+					if (request.url === '/mail') return response.end(database.confirmationLink());
 					response.writeHead(404).end();
 				});
 			},

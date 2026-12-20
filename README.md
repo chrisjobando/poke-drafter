@@ -224,6 +224,10 @@ of private series.
 
 ## Auth and data access
 
+After confirming your email, enter your trainer name on **Create your trainer**. Keep the default
+portrait, customize it, or use **Randomize** to try another look. **Start your journey** saves
+both the name and portrait and takes you to **My series** or back to your pending invitation.
+
 Open your trainer portrait in the top right and choose **Profile & settings** to edit your name,
 customize your portrait or change your password. The menu also includes **My series** and
 **Sign out**. Press Escape to close it and return focus to the portrait.

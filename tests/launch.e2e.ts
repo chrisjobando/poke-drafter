@@ -14,6 +14,74 @@ async function signIn(page: Page, trainer: string) {
 	await expect(page.getByRole('heading', { name: 'My series' })).toBeVisible();
 }
 
+async function confirmSignup(page: Page) {
+	await expect(page.getByRole('heading', { name: 'Create account' })).toBeVisible();
+	const password = crypto.randomUUID();
+	await page.getByLabel('Email address').fill(`${crypto.randomUUID()}@example.invalid`);
+	await page.getByLabel('Password', { exact: true }).fill(password);
+	await page.getByLabel('Confirm password').fill(password);
+	await page.getByRole('button', { name: 'Create account', exact: true }).click();
+	await expect(page.getByText(/check your email to confirm/i)).toBeVisible();
+	const link = new URL(await (await page.request.get('/_test/mail')).text());
+	expect(link.origin).toBe(new URL(page.url()).origin);
+	await openPage(page, link.href);
+	await expect(page.getByRole('heading', { name: 'Create your trainer' })).toBeVisible();
+}
+
+test('confirmed trainers can keep the default portrait and skip setup on return', async ({
+	page
+}) => {
+	await openPage(page, '/auth/signup');
+	await confirmSignup(page);
+	await page.getByLabel('Trainer name').fill('Rin');
+	await page.getByRole('button', { name: 'Start your journey' }).click();
+	await expect(page.getByRole('heading', { name: 'My series' })).toBeVisible();
+	await openPage(page, '/auth/create-profile');
+	await expect(page).toHaveURL(/\/series$/);
+	await expect(page.locator('header summary')).toHaveText('Profile menu for Rin');
+});
+
+test('invited trainers keep their chosen look through a retry and return to the invitation', async ({
+	page,
+	browser,
+	baseURL
+}) => {
+	const host = await browser.newPage({ baseURL });
+	try {
+		await signIn(host, 'ada');
+		await host.getByLabel('Series name').fill('New trainer circuit');
+		await host.getByRole('button', { name: 'Create series' }).click();
+		const invite = await host.getByLabel('Group invite link').inputValue();
+		expect(new URL(invite).origin).toBe(baseURL);
+		await openPage(page, invite);
+		await page.getByRole('link', { name: 'Create an account' }).click();
+		await confirmSignup(page);
+		await page.getByRole('button', { name: 'Mobile', exact: true }).click();
+		const portrait = page.getByRole('group', { name: 'Trainer portrait' });
+		const preview = portrait.locator('svg');
+		const original = await preview.innerHTML();
+		await portrait.getByRole('button', { name: 'Randomize' }).click();
+		await expect(preview).not.toHaveJSProperty('innerHTML', original);
+		await portrait.locator('label[title="Pine"]').click();
+		const name = page.getByLabel('Trainer name');
+		const start = page.getByRole('button', { name: 'Start your journey' });
+		await name.fill('   ');
+		await start.click();
+		await expect(page.getByText('Name is required')).toBeVisible();
+		await expect(portrait.getByRole('radio', { name: 'Pine' })).toBeChecked();
+		await name.fill('Kai');
+		await start.click();
+		await expect(page).toHaveURL(invite);
+		await expect(page.getByRole('button', { name: 'Join series' })).toBeVisible();
+		await expect(host.getByRole('heading', { name: 'Trainers (1)' })).toBeVisible();
+		await openPage(page, '/account');
+		await expect(page.getByLabel('Trainer name')).toHaveValue('Kai');
+		await expect(page.getByRole('radio', { name: 'Pine' })).toBeChecked();
+	} finally {
+		await host.close();
+	}
+});
+
 test('the profile menu reflects saved changes and signs out from the mobile header', async ({
 	page
 }) => {

@@ -437,6 +437,10 @@ export type Database = {
         Returns: number
       }
       create_series: { Args: { series_name: string }; Returns: string }
+      create_trainer_profile: {
+        Args: { portrait: Json; trainer_name: string }
+        Returns: undefined
+      }
       finish_series: {
         Args: { expected_revision: number; target_id: string }
         Returns: number

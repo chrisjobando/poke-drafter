@@ -20,7 +20,7 @@
 	<h1>Create account</h1>
 	{#if data.invite}
 		<p class="text-sm">
-			Your invitation will be waiting after you confirm your email and choose a trainer name.
+			Your invitation will be waiting after you confirm your email and create your trainer.
 		</p>
 	{/if}
 	{#if !submission.pending}

@@ -29,7 +29,9 @@ migration.
 - Use `(select auth.uid())` in policies and tie writes back to the caller through
   `trainers.auth_id`.
 - Trainers create their own profiles. Only series members can read their group’s draft data.
-- `save_trainer_profile` saves the caller's name and `trainer_portraits` appearance together.
+- `create_trainer_profile` creates the caller's trainer and portrait in one transaction.
+  Submitting setup again leaves an existing profile intact. `save_trainer_profile` updates
+  the caller's name and `trainer_portraits` appearance together.
   Only the owner and trainers sharing a series can read the portrait. Roster names stay fixed.
 - The historical `drafts`, `gyms`, `teams` and `pokemon` tables and their policies remain in
   the database for existing records. The app no longer reads or writes those tables.
