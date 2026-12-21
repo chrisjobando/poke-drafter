@@ -19,6 +19,7 @@
 	import { getWeaknesses } from '#lib/typeChart.ts';
 	import { capitalizeFirstLetter } from '#lib/utils.ts';
 	import { watchSeries } from '#lib/series/realtime.ts';
+	import { reconnectRecap } from '#lib/series/recap.ts';
 	import type { PageProps } from './$types';
 
 	const { data, form }: PageProps = $props();
@@ -29,6 +30,8 @@
 	const complete = $derived(board.complete);
 	const client = $derived(data.supabase);
 	let offline = $state(false);
+	let disconnectedAt: typeof board | undefined;
+	let recap = $state.raw<ReturnType<typeof reconnectRecap>>();
 	let saving = $state<string>();
 	let controlling = $state(false);
 	let confirmUndo = $state<number>();
@@ -45,7 +48,18 @@
 			seriesId,
 			complete ? { gymId: gym } : 'draft',
 			() => board.revision,
-			(value) => (offline = value),
+			(value) => {
+				const snapshot = untrack(() => board);
+				if (snapshot.gymId !== gym) return;
+				offline = value;
+				if (value) {
+					if (disconnectedAt?.gymId !== gym) disconnectedAt = snapshot;
+					recap = undefined;
+				} else if (disconnectedAt) {
+					recap = reconnectRecap(disconnectedAt, snapshot);
+					disconnectedAt = undefined;
+				}
+			},
 			() => {
 				const pick = board.last;
 				if (board.gymId !== gym) return;
@@ -136,7 +150,14 @@
 				{:else}
 					{board.current.name} is picking
 				{/if}
-				· {board.next ? `Next: ${board.next}` : 'Last pick'}
+				{#if board.nextPickIn === 1}
+					· {board.myTurn ? 'You pick twice in a row' : 'Your pick in 1 turn'}
+				{:else}
+					· {board.next ? `Next: ${board.next}` : 'Last pick'}
+					{#if !board.myTurn && board.nextPickIn}
+						· Your pick in {board.nextPickIn} turns
+					{/if}
+				{/if}
 			{:else}
 				Draft complete · All {board.total} picks saved
 			{/if}
@@ -248,6 +269,29 @@
 				? 'results'
 				: 'picks'}.
 		</Notice>
+	{:else if recap?.gymId === gymId && recap.revision === board.revision}
+		<Notice kind="info">
+			<div class="ob-cluster justify-between">
+				<strong>While you were away</strong>
+				<button
+					type="button"
+					class="min-h-11 cursor-pointer font-semibold text-focus underline"
+					aria-label="Dismiss recap"
+					onclick={() => (recap = undefined)}
+				>
+					Dismiss
+				</button>
+			</div>
+			{#if recap.picks.length}
+				<ol class="grid max-h-44 gap-1 overflow-auto text-sm">
+					{#each recap.picks as pick (pick.number)}
+						<li>#{pick.number} · {pick.trainer} picked <strong>{pick.name}</strong></li>
+					{/each}
+				</ol>
+			{:else}
+				<p>The draft changed. Check the current teams below.</p>
+			{/if}
+		</Notice>
 	{/if}
 	{#if board.complete}
 		<section class="ob-surface grid gap-3" aria-labelledby="battle-results">
@@ -345,6 +389,7 @@
 			<PokedexDisplay
 				active={board.myTurn}
 				trainerId={board.mine.trainerData.id}
+				shortlistKey={board.current ? `${seriesId}:${board.position}` : undefined}
 				turn={board.current
 					? { number: board.current.number, revision: board.revision }
 					: undefined}

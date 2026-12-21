@@ -324,7 +324,9 @@
 		<section class="grid min-w-0 gap-3">
 			<div class="ob-cluster justify-between">
 				<h2>Prepare your picks</h2>
-				<p class="text-sm text-muted">Star favorites for your turn. No species are reserved.</p>
+				<p class="text-sm text-muted">
+					Star Pokémon in the Pokédex, then rank them in My shortlist.
+				</p>
 			</div>
 			{#key seriesId}
 				<PokedexDisplay
@@ -332,6 +334,7 @@
 					readOnly
 					{favorites}
 					trainerId={lobby.viewerId}
+					shortlistKey={`${seriesId}:${history.length + 1}`}
 					drafted={lobby.drafted}
 					scouting={lobby.preview}
 					preview={form?.success && 'selectedPokemon' in form ? form.selectedPokemon : undefined}

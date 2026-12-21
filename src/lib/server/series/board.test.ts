@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { catalog, findSpecies } from '#lib/series/catalog.ts';
+import { reconnectRecap } from '#lib/series/recap.ts';
 import { findOpponent, pixelmonGyms } from '#lib/series/scouting.ts';
 import { getBoard, projectBoard } from './board.ts';
 import { seriesLocals } from './fixture.ts';
@@ -28,6 +29,44 @@ const gym = {
 };
 
 describe('series gym board', () => {
+	it('counts actual slots across a snake reversal and stops after the final turn', () => {
+		const turns = gym.turns.map((slot, i) => (i === 1 ? { ...slot, species: null } : slot));
+		const reversal = { ...gym, turns };
+		expect(projectBoard(reversal, ada).nextPickIn).toBe(2);
+		expect(projectBoard(reversal, ben).nextPickIn).toBe(1);
+		expect(projectBoard({ ...reversal, paused: true }, ada).nextPickIn).toBeNull();
+		expect(projectBoard(gym, ada).nextPickIn).toBe(1);
+		expect(projectBoard(gym, ben).nextPickIn).toBeNull();
+	});
+
+	it('recaps only new picks in turn order, never prior gyms or ambiguous changes', async () => {
+		const load = (filled: number, revision: number, gymId = ben) =>
+			getBoard(
+				seriesLocals(ben, async () =>
+					Response.json({
+						...gym,
+						revision,
+						turns: gym.turns.map((turn, i) => ({ ...turn, species: i < filled ? i + 1 : null }))
+					})
+				),
+				ada,
+				gymId
+			);
+		const before = await load(0, 1);
+		const after = await load(3, 4);
+		expect(after.drafted).toBeUndefined();
+		expect(reconnectRecap(before, after)?.picks).toEqual([
+			{ number: 1, trainer: 'Ada', name: 'Bulbasaur' },
+			{ number: 2, trainer: 'Ben', name: 'Ivysaur' },
+			{ number: 3, trainer: 'Ben', name: 'Venusaur' }
+		]);
+		expect(reconnectRecap(await load(2, 3), after)?.picks).toHaveLength(1);
+		expect(reconnectRecap(after, after)).toBeUndefined();
+		expect(reconnectRecap(after, await load(2, 5))?.picks).toEqual([]);
+		expect(reconnectRecap(before, await load(3, 7))?.picks).toEqual([]);
+		expect(reconnectRecap(before, await load(3, 4, ada))).toBeUndefined();
+	});
+
 	it('sends availability only on an active turn while keeping the waiting board intact', async () => {
 		const load = (id: string, paused = false) =>
 			getBoard(
@@ -124,6 +163,7 @@ describe('series gym board', () => {
 		);
 		expect(result.current).toBeNull();
 		expect(result.next).toBeNull();
+		expect(result.nextPickIn).toBeNull();
 		expect(result.myTurn).toBe(false);
 		expect(result.mine.teamPokemonData[0]).toMatchObject({ name: 'Pikachu', type: ['Electric'] });
 	});

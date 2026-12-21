@@ -3,6 +3,7 @@
 	import { refreshAll } from '$app/navigation';
 	import { Drawer, Notice } from '@chrisjobando/obando-ui/svelte';
 	import BrowseDialog from './BrowseDialog.svelte';
+	import GymShortlist from './GymShortlist.svelte';
 	import { onDestroy, untrack } from 'svelte';
 	import { SvelteMap } from 'svelte/reactivity';
 	import { rankDex } from '#lib/series/pokedex.ts';
@@ -27,6 +28,7 @@
 		active: boolean;
 		readOnly?: boolean;
 		trainerId: string;
+		shortlistKey?: string;
 		favorites?: Favorites;
 		resetKey?: string;
 		preview?: IPokemonDetails;
@@ -45,6 +47,7 @@
 		active,
 		readOnly = false,
 		trainerId,
+		shortlistKey,
 		favorites = createFavorites(() => trainerId),
 		resetKey,
 		preview,
@@ -290,6 +293,20 @@
 		</div>
 	</div>
 {/snippet}
+
+{#if shortlistKey}
+	<GymShortlist
+		{trainerId}
+		gym={shortlistKey}
+		{favorites}
+		{drafted}
+		busy={drafting || !!lookup || !active}
+		submit={(event) => {
+			selection.pokemonName = '';
+			return submitPreview(false)(event);
+		}}
+	/>
+{/if}
 
 <section
 	aria-label="Pokédex"

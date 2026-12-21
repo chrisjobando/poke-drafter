@@ -183,6 +183,15 @@ test('mobile preparation retries basic details without allowing a pick', async (
 	await details.getByRole('button', { name: 'Retry details' }).click();
 	await expect(notice).toHaveCount(0);
 	await expect(details.getByRole('heading', { name: 'Charmander' })).toBeVisible();
+	await details.getByRole('button', { name: 'Favorite Charmander' }).click();
+	await details.getByRole('button', { name: 'Close' }).click();
+	await page.getByText('My shortlist', { exact: true }).click();
+	await page.getByLabel('Add a favorite').selectOption({ label: 'Charmander' });
+	await page.getByRole('button', { name: 'Preview Charmander from shortlist' }).click();
+	await expect(details.getByRole('heading', { name: 'Charmander' })).toBeVisible();
+	await details.getByRole('button', { name: 'Close' }).click();
+	await page.getByRole('button', { name: 'Remove Charmander from shortlist' }).click();
+	await expect(page.getByLabel('Add a favorite')).toBeVisible();
 });
 
 test('two trainers reconnect, undo a pick and carry draft history into a scouted gym', async ({
@@ -201,6 +210,19 @@ test('two trainers reconnect, undo a pick and carry draft history into a scouted
 		await openPage(guest, invite);
 		await guest.getByRole('button', { name: 'Join series', exact: true }).click();
 		await expect(host.getByRole('heading', { name: 'Trainers (2)' })).toBeVisible();
+		for (const name of ['Charmander', 'Bulbasaur']) {
+			await host.getByLabel('Search by name or #').fill(name);
+			await host.getByRole('button', { name: 'Preview', exact: true }).click();
+			await host.getByRole('button', { name: `Favorite ${name}` }).click();
+		}
+		const shortlist = host.getByRole('list', { name: 'Shortlist priority' });
+		await host.getByText('My shortlist', { exact: true }).click();
+		const add = host.getByLabel('Add a favorite');
+		await add.selectOption({ label: 'Charmander' });
+		await add.selectOption({ label: 'Bulbasaur' });
+		await shortlist.getByRole('button', { name: 'Move Bulbasaur up' }).click();
+		await expect(shortlist.getByRole('listitem').first()).toContainText('Bulbasaur');
+		await expect(guest.getByText('My shortlist', { exact: true })).toBeVisible();
 		await host.getByLabel('Gym name').fill('Ridge');
 		await expect(guest.getByRole('heading', { name: 'Ridge' })).toBeVisible();
 		await host.getByRole('button', { name: 'Start gym' }).click();
@@ -209,13 +231,14 @@ test('two trainers reconnect, undo a pick and carry draft history into a scouted
 		await expect(guest.getByRole('button', { name: 'Pause draft' })).toHaveCount(0);
 
 		const turn = (page: Page) => page.locator('.board-banner [role=status]');
+		const myPick = /Your pick(?: again)? ·/;
 		async function startingOrder() {
 			await expect(turn(host)).toHaveText(/Your pick|is picking/);
 			await expect(turn(guest)).toHaveText(/Your pick|is picking/);
-			return (await turn(host).innerText()).includes('Your pick') ? [host, guest] : [guest, host];
+			return (await turn(host).innerText()).includes('is picking') ? [guest, host] : [host, guest];
 		}
 		async function preview(player: Page, name: string) {
-			await expect(turn(player)).toContainText('Your pick');
+			await expect(turn(player)).toContainText(myPick);
 			await player.getByLabel('Search by name or #').fill(name);
 			await player
 				.getByRole('form', { name: 'Search matches' })
@@ -228,6 +251,11 @@ test('two trainers reconnect, undo a pick and carry draft history into a scouted
 			await expect(player.locator(`li[data-pick="${name}"]`)).toBeVisible();
 		}
 		const [first, second] = await startingOrder();
+		await expect(turn(second)).toContainText('Your pick in 1 turn');
+		const savedList = host.getByText(/My shortlist · 2/);
+		await expect(savedList).toBeVisible();
+		await savedList.click();
+		await expect(shortlist.getByRole('listitem').first()).toContainText('Bulbasaur');
 		await preview(first, 'Charmander');
 		await expect(first.getByRole('button', { name: 'Draft Charmander' })).toBeEnabled();
 		await first.setExtraHTTPHeaders(unavailable);
@@ -238,6 +266,8 @@ test('two trainers reconnect, undo a pick and carry draft history into a scouted
 		await first.setExtraHTTPHeaders({});
 		await expect(first.locator('li[data-pick="Bulbasaur"]')).toBeVisible();
 		await expect(second.locator('li[data-pick="Bulbasaur"]')).toBeVisible();
+		await expect(turn(first)).toContainText('Your pick in 2 turns');
+		await expect(turn(second)).toContainText('You pick twice in a row');
 		await host.getByRole('button', { name: 'Pause draft' }).click();
 		await expect(turn(guest)).toContainText('picks when the host resumes');
 		await host.getByRole('button', { name: 'Undo last pick' }).click();
@@ -246,7 +276,7 @@ test('two trainers reconnect, undo a pick and carry draft history into a scouted
 		await expect(turn(guest)).toContainText('picks when the host resumes');
 		await expect(guest.locator('.party li[data-pick]')).toHaveCount(0);
 		await host.getByRole('button', { name: 'Resume draft' }).click();
-		await expect(turn(first)).toContainText('Your pick');
+		await expect(turn(first)).toContainText(myPick);
 		await expect(turn(second)).toContainText('is picking');
 		const order = [first, second, second, first];
 		const species = [
@@ -267,9 +297,22 @@ test('two trainers reconnect, undo a pick and carry draft history into a scouted
 		for (const [index, name] of species.entries()) {
 			const player = order[index % order.length];
 			await draft(player, name);
-			if (index === 0) await second.context().setOffline(false);
+			if (index === 0) {
+				await second.context().setOffline(false);
+				await expect(second.getByText('While you were away')).toBeVisible();
+				await expect(second.getByText(/^#1 · .* picked Bulbasaur$/)).toBeVisible();
+				await second.getByRole('button', { name: 'Dismiss recap' }).click();
+				await expect(second.getByText('While you were away')).toHaveCount(0);
+			}
 			const other = player === first ? second : first;
 			await expect(other.locator(`li[data-pick="${name}"]`)).toBeVisible();
+			if (index === (host === second ? 0 : 2)) {
+				await savedList.click();
+				await expect(shortlist.getByRole('listitem').first()).toContainText('Taken');
+				await shortlist.getByRole('button', { name: 'Preview Bulbasaur from shortlist' }).click();
+				await expect(host.locator('.dex-taken')).toBeVisible();
+				await expect(host.getByRole('button', { name: 'Draft Bulbasaur' })).toHaveCount(0);
+			}
 		}
 		// Let Realtime render results and unmount the Pokédex before the final POST returns.
 		await first.emulateMedia({ reducedMotion: 'no-preference' });
@@ -306,6 +349,7 @@ test('two trainers reconnect, undo a pick and carry draft history into a scouted
 		for (const page of [host, guest]) {
 			await page.getByRole('link', { name: /Back to series and gym history/ }).click();
 		}
+		await expect(host.getByText('My shortlist', { exact: true })).toBeVisible();
 		await host.getByRole('checkbox', { name: 'Water', exact: true }).check();
 		await expect(guest.getByRole('heading', { name: 'Water Gym' })).toBeVisible();
 		await host.getByRole('button', { name: 'Start gym' }).click();
@@ -314,7 +358,7 @@ test('two trainers reconnect, undo a pick and carry draft history into a scouted
 		const [opener, next] = await startingOrder();
 		await expect(teams).toHaveCount(0);
 		await draft(opener, 'Vulpix');
-		await expect(turn(next)).toContainText('Your pick');
+		await expect(turn(next)).toContainText(myPick);
 		await next.getByLabel('Search by name or #').fill('Bulbasaur');
 		await next
 			.getByRole('form', { name: 'Search matches' })

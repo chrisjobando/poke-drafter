@@ -156,6 +156,12 @@ full preview. Only full previews are reused in the same open Pokédex until the 
 Draft availability and matchup scores still come from the current board.
 Only **Draft** commits a pick. The isolated simulator uses only its 33 local species.
 
+In a private series, open **My shortlist** above the Pokédex to add favorites and move them
+up or down. The list follows you from preparation into that gym in the same browser. Removing
+an entry doesn't unstar it. You can reorder while waiting; during preparation and on your turn,
+the list shows the first available choice and who took any unavailable picks. Select a name
+to preview it. The list never reserves a species or picks automatically. Each gym starts fresh.
+
 `src/lib/series/baseStats.json` is keyed by national species ID. Its rows contain the generation,
 HP, Attack, Defense, Special Attack, Special Defense and Speed, from the default form in
 [PokéAPI's `pokemon_species`, `pokemon` and `pokemon_stats` data](https://github.com/PokeAPI/pokeapi/tree/master/data/v2/csv).
@@ -171,6 +177,9 @@ Opening the link alone doesn't add a member. Hosts can replace a link without re
 The lobby updates through Realtime; **Refresh** also reloads the roster. Only members can read it.
 If you lose your connection, the app reloads the latest state when you reconnect. If a save
 is unconfirmed, refresh and check whether it was recorded before submitting again.
+Keep the draft tab open to see **While you were away** on reconnect. It lists missed picks
+in order. If the host also made changes, such as undoing a pick, check the refreshed teams
+instead. The recap disappears when dismissed or when the board changes.
 
 **My series** puts groups awaiting your pick first. The page and browser tab show **Your turn**
 for an active, unpaused pick. The series dashboard and gym tab show the same cue for that group.
@@ -202,7 +211,9 @@ redirect settings for email confirmation. The invite survives sign-in, signup an
    draft from the series page.
 2. The order is shuffled once per gym and reverses each round. Each accepted pick advances the
    turn automatically. At a reversal the same trainer makes two separate picks. If someone
-   disconnects, the turn waits for them. **Refresh** reloads the saved board. The host can **Pause draft**
+   disconnects, the turn waits for them. **Your pick in N turns** counts the picks before your
+   next slot, not elapsed time. The board calls out consecutive picks and hides the countdown
+   when paused or out of picks. **Refresh** reloads the saved board. The host can **Pause draft**
    to block picks. While paused, **Undo last pick** asks for confirmation, returns that species to
    the pool and restores its trainer’s turn. **Resume draft** continues the same order. A completed
    draft cannot be reopened.

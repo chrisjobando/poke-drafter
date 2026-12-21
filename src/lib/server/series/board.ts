@@ -38,7 +38,7 @@ export function projectBoard(input: unknown, viewerId: string) {
 	const { members, turns, previous, ...gym } = snapshot.parse(input);
 	const teams = new Map(
 		members.map(({ id, name, outcome, portrait }) => {
-			const teamPokemonData: TeamPokemon[] = [];
+			const teamPokemonData: (TeamPokemon & { pickNumber: number })[] = [];
 			return [id, { trainerData: { id, display_name: name, portrait }, teamPokemonData, outcome }];
 		})
 	);
@@ -61,7 +61,12 @@ export function projectBoard(input: unknown, viewerId: string) {
 			gym: priorGym
 		});
 		if (!priorGym)
-			owner.teamPokemonData.push({ name: entry.name, type: entry.type, avatar_url: null });
+			owner.teamPokemonData.push({
+				name: entry.name,
+				type: entry.type,
+				avatar_url: null,
+				pickNumber: pick.number
+			});
 		return {
 			name: entry.name,
 			trainer: owner.trainerData.display_name,
@@ -77,6 +82,13 @@ export function projectBoard(input: unknown, viewerId: string) {
 	const index = turns.findIndex((slot) => slot.species === null);
 	const current = index < 0 ? null : turns[index];
 	const next = current && turns[index + 1];
+	const nextSlot =
+		current && !gym.paused
+			? turns.find(
+					(slot) =>
+						slot.number > current.number && slot.trainer === viewerId && slot.species === null
+				)
+			: undefined;
 	const round = current?.round ?? turns.at(-1)?.round;
 	const order = turns
 		.filter((slot) => slot.round === round)
@@ -85,6 +97,7 @@ export function projectBoard(input: unknown, viewerId: string) {
 		...gym,
 		current: current && { ...current, name: team(current.trainer).trainerData.display_name },
 		next: next ? team(next.trainer).trainerData.display_name : null,
+		nextPickIn: nextSlot && current ? nextSlot.number - current.number : null,
 		order,
 		isHost: gym.host === viewerId,
 		myTurn: !gym.paused && current?.trainer === viewerId,

@@ -4,13 +4,33 @@ import { catalog } from '#lib/series/catalog.ts';
 export type Favorites = ReturnType<typeof createFavorites>;
 
 export function createFavorites(trainerId: () => string) {
-	const key = $derived(`pokedrafter:favorites:${trainerId()}`);
+	const list = createSpeciesList(() => `pokedrafter:favorites:${trainerId()}`, 'Favorites');
+	return {
+		get ids() {
+			return list.ids;
+		},
+		get warning() {
+			return list.warning;
+		},
+		toggle(id: number) {
+			const ids = list.ids;
+			list.save(ids.includes(id) ? ids.filter((saved) => saved !== id) : [id, ...ids]);
+		}
+	};
+}
+
+export function createShortlist(trainerId: () => string, gym: () => string) {
+	return createSpeciesList(() => `pokedrafter:shortlist:${trainerId()}:${gym()}`, 'Shortlist');
+}
+
+function createSpeciesList(storageKey: () => string, label: string) {
+	const key = $derived(storageKey());
 	let ids = $state<number[]>([]);
 	let warning = $state('');
 
 	function warn(error: unknown) {
-		console.warn('Pokédex favorites unavailable in browser storage', error);
-		warning = 'Favorites are only available in this tab right now.';
+		console.warn(`${label} unavailable in browser storage`, error);
+		warning = `${label} changes only apply to this tab right now.`;
 	}
 
 	function load(value: string | null) {
@@ -44,8 +64,8 @@ export function createFavorites(trainerId: () => string) {
 		get warning() {
 			return warning;
 		},
-		toggle(id: number) {
-			ids = ids.includes(id) ? ids.filter((saved) => saved !== id) : [id, ...ids];
+		save(next: number[]) {
+			ids = next;
 			try {
 				localStorage.setItem(key, JSON.stringify(ids));
 				warning = '';

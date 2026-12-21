@@ -39,7 +39,9 @@ export function watchSeries(
 					retried = target;
 					queued = true;
 				}
-				connection(!subscribed || !navigator.onLine || (behind && !queued));
+				// Don't finish a reconnect against an intermediate snapshot.
+				if (queued) continue;
+				connection(!subscribed || !navigator.onLine || behind);
 				updated?.();
 			} while (queued && !stopped && navigator.onLine);
 		} finally {

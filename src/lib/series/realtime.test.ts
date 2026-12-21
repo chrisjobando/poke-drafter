@@ -87,6 +87,23 @@ it('does not spin or report a stale draft as current', async () => {
 	stop();
 });
 
+it('waits for the subscription catch-up read before ending a reconnect', async () => {
+	const { events, status, connection, stop } = fixture('draft');
+	const reconnect = Promise.withResolvers<void>();
+	const catchUp = Promise.withResolvers<void>();
+	vi.mocked(invalidate).mockReturnValueOnce(reconnect.promise).mockReturnValueOnce(catchUp.promise);
+	events.dispatchEvent(new Event('offline'));
+	events.dispatchEvent(new Event('online'));
+	status(REALTIME_SUBSCRIBE_STATES.SUBSCRIBED);
+	reconnect.resolve();
+	await reconnect.promise;
+	expect(connection).toHaveBeenLastCalledWith(true);
+	catchUp.resolve();
+	await catchUp.promise;
+	expect(connection).toHaveBeenLastCalledWith(false);
+	stop();
+});
+
 it('keeps the saved board while offline, catches up on reconnect and stops on navigation', async () => {
 	const { network, events, connection, status, stop } = fixture();
 	network.onLine = false;
