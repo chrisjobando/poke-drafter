@@ -10,7 +10,7 @@ The [Summit Circuit prototype](series-preview.html) is a standalone HTML file. F
 python -m http.server 5311 --bind 127.0.0.1 --directory docs
 ```
 
-Open [the local draft board](http://127.0.0.1:5311/series-preview.html). No npm install, accounts, API keys or database are required.
+Open [the local draft board](http://127.0.0.1:5311/series-preview.html). No dependency installation, accounts, API keys or database are required.
 
 1. Start as Ada, the playing host. Use **Invite trainers** to simulate a fourth trainer or open the demo link in another tab of the same browser profile.
 2. Name the gym and select **Start draft**. When someone else is picking, simulate their pick or switch to them with **View as**. On your turn, choose a species and confirm the pick. The next turn starts automatically.
@@ -87,7 +87,7 @@ Settle the shared types and example states first. Then the foundation, lobby and
 | E · Scoped board        | Board query, series routes, team components and Realtime | A + B; integrate with D | One scoped read shows the turn, teams and availability. Two clients agree after reconnects and out-of-order events.                                                                        |
 | F · Rehearsal           | Navigation, integration fixtures and documentation       | A–E                     | Complete two gyms, revisit the first gym, verify group isolation and confirm the local simulator still works.                                                                              |
 
-**Review points:** show a lobby first (A + B), then a complete cycle (C + D + E), then the two-gym rehearsal (F). Run focused tests for each milestone and the full repository gates after integration: `npm run check`, `npm run lint`, `npm test`. Build off Windows per the [verification guide](../.github/skills/verify/SKILL.md). Follow the [migration guide](../supabase/README.md) and never edit an applied migration.
+**Review points:** show a lobby first (A + B), then a complete cycle (C + D + E), then the two-gym rehearsal (F). Run focused tests for each milestone and the full repository gates after integration: `pnpm check`, `pnpm lint`, `pnpm test`. Build off Windows per the [verification guide](../.github/skills/verify/SKILL.md). Follow the [migration guide](../supabase/README.md) and never edit an applied migration.
 
 ## Audit baseline
 

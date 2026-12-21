@@ -22,27 +22,29 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      - uses: pnpm/action-setup@v4
+
       - uses: actions/setup-node@v7
         with:
           node-version: 24
-          cache: npm
+          cache: pnpm
 
-      - run: npm ci
+      - run: pnpm install --frozen-lockfile
 
       - name: Lint
-        run: npm run lint
+        run: pnpm lint
 
       - name: Type check
-        run: npm run check
+        run: pnpm check
 
       - name: Test
-        run: npm test
+        run: pnpm test
 
       - name: Install headless Chromium
-        run: npx playwright install --with-deps --only-shell chromium
+        run: pnpm exec playwright install --with-deps --only-shell chromium
 
       - name: Exercise account and multiplayer flows
-        run: npm run test:e2e
+        run: pnpm test:e2e
 
       - name: Build production output
-        run: npm run build
+        run: pnpm build

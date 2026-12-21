@@ -13,9 +13,9 @@ description: >-
    untracked files, fetch URL and all push URLs. Verify the repository and default branch with
    GitHub. Fetch `main` and pin `FETCH_HEAD`. Stop for unrelated work, divergence, a conflicting
    tag or release, or an unfinished Git operation. Never move a published tag.
-2. **Prepare.** For a new version, run `npm version X.Y.Z --no-git-tag-version --ignore-scripts`.
-   Check `package.json` and both root version fields in `package-lock.json`; do not change
-   dependency versions. **Profile & settings** displays the package version automatically.
+2. **Prepare.** For a new version, run `pnpm version X.Y.Z --no-git-tag-version --ignore-scripts`.
+   Check the version in `package.json`; `pnpm-lock.yaml` does not store the root package version.
+   Do not change dependency versions. **Profile & settings** displays the package version automatically.
    Add a dated `## X.Y.Z` entry to [the changelog](../../../CHANGELOG.md). Describe the net
    changes since the previous release, player-visible limitations and any rollout requirements.
    Update the [README](../../../README.md) where behavior changed. Use only synthetic data in

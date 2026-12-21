@@ -10,7 +10,7 @@ Follow `.github/instructions/supabase-migrations.instructions.md` for SQL style 
 1. Create the file (the CLI is a dev dependency; no login needed for this step):
 
    ```bash
-   npx supabase migration new <snake_case_name>
+   pnpm exec supabase migration new <snake_case_name>
    ```
 
    This writes `supabase/migrations/<UTC timestamp>_<name>.sql`. Never edit a migration that may
@@ -26,21 +26,21 @@ Follow `.github/instructions/supabase-migrations.instructions.md` for SQL style 
    - Back-fill existing rows before adding `not null` or unique constraints.
 
 3. Update the code that uses the changed schema. If the change can't be applied yet, edit
-   `src/lib/db/types.ts` by hand to match the generated shape so `npm run check` passes, and say so.
+   `src/lib/db/types.ts` by hand to match the generated shape so `pnpm check` passes, and say so.
 
 4. Apply it **only when the user explicitly asks**. Follow `supabase/README.md` to link the
    checkout. Check the dry run's target and pending files against the request before applying:
 
    ```bash
-   npx supabase db push --remote --skip-vault --dry-run
-   npx supabase db push --remote --skip-vault
-   npx supabase migration list --remote
+   pnpm exec supabase db push --remote --skip-vault --dry-run
+   pnpm exec supabase db push --remote --skip-vault
+   pnpm exec supabase migration list --remote
    ```
 
 5. Regenerate the types after the migration is applied, and commit them with the migration:
 
    ```bash
-   npm run db:pull         # rewrites src/lib/db/types.ts from the hosted schema
+   pnpm db:pull         # rewrites src/lib/db/types.ts from the hosted schema
    ```
 
 6. Run the `verify` skill, including the browser suite that applies all migrations locally.

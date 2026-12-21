@@ -4,7 +4,7 @@ applyTo: 'supabase/migrations/**'
 
 # Supabase migrations
 
-- Create files with `npx supabase migration new <snake_case_name>`; never edit or rename a
+- Create files with `pnpm exec supabase migration new <snake_case_name>`; never edit or rename a
   migration that may already be applied — write a follow-up migration instead.
 - Start each file with a short comment explaining why the change exists.
 - Lowercase SQL, tabs, schema-qualified names (`public.teams`), one statement per logical change.
@@ -20,4 +20,4 @@ applyTo: 'supabase/migrations/**'
 - Add tables the client subscribes to with `alter publication supabase_realtime add table ...`.
 - For grants that must be narrower than the default, `revoke` then `grant` specific columns.
 - After writing a migration, follow the `add-migration` skill: it is applied only when the user
-  asks, then types are regenerated with `npm run db:pull`.
+  asks, then types are regenerated with `pnpm db:pull`.

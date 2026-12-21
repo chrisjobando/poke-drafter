@@ -16,16 +16,17 @@ and the auth model are in [README.md](../README.md); database workflow in
   `onclick` attributes. No `export let`, `<slot>`, `$:` or `on:` directives.
 - Tailwind 4 (configured in `src/app.css`, no `tailwind.config`), Obando UI, zod 4,
   pokenode-ts 5, TypeScript 6, Vite 8, Vitest 5, ESLint 10 flat config.
-- Package manager is **npm** (`package-lock.json`). Don't use bun, pnpm or yarn.
+- Package manager is **pnpm**, pinned in `package.json` (`pnpm-lock.yaml`). Use
+  `pnpm install --frozen-lockfile` and `pnpm exec` for local tools; don't use npm, bun or yarn.
 
 ## Before finishing
 
-Run `npm run check`, `npm run lint` and `npm test`; all must pass. `npm run format` fixes
+Run `pnpm check`, `pnpm lint` and `pnpm test`; all must pass. `pnpm format` fixes
 Prettier issues. These need `PUBLIC_SUPABASE_URL` and `PUBLIC_SUPABASE_ANON_KEY` (copy
-`.env.example` to `.env`; placeholders are fine). `npm run build` fails on Windows at the
+`.env.example` to `.env`; placeholders are fine). `pnpm build` fails on Windows at the
 adapter-vercel symlink step (EPERM) unless Developer Mode is on — that's not a code error.
-Run `npm run test:e2e` for the isolated browser suite. Install its browser once with
-`npx playwright install --only-shell chromium` if missing.
+Run `pnpm test:e2e` for the isolated browser suite. Install its browser once with
+`pnpm exec playwright install --only-shell chromium` if missing.
 
 ## Conventions
 
@@ -42,9 +43,9 @@ Run `npm run test:e2e` for the isolated browser suite. Install its browser once 
 
 - Every schema change is a new migration in `supabase/migrations/`; never edit applied ones.
 - Every table has RLS enabled with explicit policies. Never trust client input for draft rules.
-- After a migration is applied, regenerate types with `npm run db:pull` and commit
+- After a migration is applied, regenerate types with `pnpm db:pull` and commit
   `src/lib/db/types.ts`.
-- Don't run `npx supabase db push`, change the hosted project, or `git push` unless the user asks.
+- Don't run `pnpm exec supabase db push`, change the hosted project, or `git push` unless the user asks.
 
 ## MCP servers
 
