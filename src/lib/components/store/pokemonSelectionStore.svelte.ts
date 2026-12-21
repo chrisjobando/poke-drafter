@@ -1,4 +1,10 @@
+import type { SubmitFunction } from '$app/forms';
 import type { IPokemonDetails } from '#lib/db/schema/DatabaseTypes.ts';
+
+export type PreviewSubmit = SubmitFunction<
+	{ selectedPokemon: IPokemonDetails; detailStatus?: 'basic'; message: string },
+	{ message: string }
+>;
 
 export interface DraftPick {
 	trainer: string;

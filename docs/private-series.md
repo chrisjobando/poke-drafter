@@ -34,7 +34,7 @@ This demo uses 60 sample species and saves one mock series in browser storage. *
 - After drafting, the host can record or correct each trainer’s battle result. Each win earns one gym badge. Pending results do not block progression.
 - The host can pause, undo the latest pick while paused and resume. No skip, automatic timer or substitute picks. Completed drafts stay locked.
 - Standings use badge counts only, with shared ranks for ties. Trainer records and draft history are scoped to the series.
-- Deployment is deferred.
+- The original deployment deferral is superseded by the [deployment guide](../README.md#deployment).
 
 ## Walk through one game
 

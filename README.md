@@ -105,7 +105,8 @@ The suite uses the app's routes and form actions with synthetic trainers. It app
 migrations to a fresh in-memory PostgreSQL database (PGlite) and executes RPCs under the
 authenticated role. Fixtures in `tests/` stand in for Supabase Auth, email, PostgREST, Realtime
 transport and PokéAPI. The tests check profile persistence, invitation recovery, reconnects,
-snake turns and result corrections. They don't replace the two-account deployment rehearsal.
+basic previews, snake turns, undo, result corrections and a scouted second gym. They don't
+replace the two-account deployment rehearsal.
 
 ## Project layout
 
@@ -149,7 +150,9 @@ Gold trim marks recommendations, a lock marks another trainer's
 pick and a check marks yours. Select a card to inspect all six base stats and evolution stages
 beside the grid, or in the details drawer on phones. Close the drawer to return to the same
 filters. Expand the details to see abilities and evolution requirements when available.
-Revisiting a species in the same open Pokédex reuses its details until the turn changes.
+If PokéAPI is unavailable, **Basic preview** shows catalog types, weaknesses and base stats.
+You can still draft an available species on your turn or use **Retry details** to load the
+full preview. Only full previews are reused in the same open Pokédex until the turn changes.
 Draft availability and matchup scores still come from the current board.
 Only **Draft** commits a pick. The isolated simulator uses only its 33 local species.
 
@@ -160,7 +163,7 @@ Update it alongside `src/lib/species.json` when expanding the catalog.
 
 ## Private series
 
-After applying the migrations through `20261219230514_series_management.sql` to your development database, open
+After applying all [current migrations](supabase/README.md#migrations) to your development database, open
 **My series**. Create a series to join it as its playing host. Send the group invite to another
 trainer. They can open the link directly or paste the link or code into **Join a series** on the
 home page. Sign in or create a trainer, review the group name, then select **Join series**.
@@ -253,7 +256,10 @@ species availability before accepting a pick. See the [database guide](supabase/
    `/auth/confirm` callback with both `invite` and `next` query variants, including
    `next=/auth/reset-password` with or without an invitation. Check that a fresh
    sign-up from an invitation returns to the correct group after email confirmation.
-3. In two separate browser profiles, sign in with different test trainers. Create a dedicated
+3. In Vercel **Build and Deployment → Deployment Checks**, add the GitHub Actions `check` job
+   from the `CI` workflow as **Blocking** for production. Use **Show all checks** if needed.
+   On the next `main` deployment, verify promotion waits for the matching commit's check to pass.
+4. In two separate browser profiles, sign in with different test trainers. Create a dedicated
    private series, join it, and verify that the roster and gym preview update without refreshing.
    Pause, resume, and draft across a snake reversal. Disconnect one client for a pick and
    reconnect it. Confirm the teams agree, earlier picks stay taken in the next gym and

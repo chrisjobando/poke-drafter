@@ -12,7 +12,7 @@ afterEach(() => {
 	vi.mocked(invalidate).mockReset();
 });
 
-function fixture() {
+function fixture(scope: 'lobby' | 'draft' = 'lobby') {
 	const network = { onLine: true };
 	const events = new EventTarget();
 	const client = createClient<Database>('https://example.invalid', 'test', {
@@ -21,14 +21,71 @@ function fixture() {
 	const channel = client.channel('test');
 	vi.spyOn(client, 'channel').mockReturnValue(channel);
 	vi.spyOn(client, 'removeChannel').mockResolvedValue('ok');
+	const on = vi.spyOn(channel, 'on');
 	const subscribe = vi.spyOn(channel, 'subscribe').mockReturnValue(channel);
 	vi.stubGlobal('navigator', network);
 	vi.stubGlobal('window', events);
 	const connection = vi.fn();
-	const stop = watchSeries(client, 'sample', 'lobby', () => 1, connection);
+	const board = { revision: 1 };
+	const { stop, refreshTo } = watchSeries(
+		client,
+		'sample',
+		scope,
+		() => board.revision,
+		connection
+	);
+	const notify = (revision: number) => on.mock.calls[0][2]({ new: { id: 'sample', revision } });
 	const status = subscribe.mock.calls[0][0]!;
-	return { network, events, connection, status, stop };
+	return { network, events, connection, status, stop, board, refreshTo, notify };
 }
+
+it.each(['action', 'socket'])('shares a draft read when the %s arrives first', async (first) => {
+	const { board, refreshTo, notify, stop } = fixture('draft');
+	const read = Promise.withResolvers<void>();
+	vi.mocked(invalidate).mockReturnValueOnce(read.promise);
+	if (first === 'socket') notify(2);
+	const committed = refreshTo(2);
+	if (first === 'action') notify(2);
+	notify(3);
+	notify(4);
+	board.revision = 4;
+	read.resolve();
+	await committed;
+	notify(3);
+	await refreshTo(2);
+	expect(invalidate).toHaveBeenCalledExactlyOnceWith('series:sample');
+	stop();
+});
+
+it('catches up a stale read and handles a later commit without a socket event', async () => {
+	const { board, refreshTo, notify, stop } = fixture('draft');
+	vi.mocked(invalidate)
+		.mockImplementationOnce(async () => {
+			board.revision = 2;
+		})
+		.mockImplementationOnce(async () => {
+			board.revision = 3;
+		})
+		.mockImplementationOnce(async () => {
+			board.revision = 4;
+		});
+	notify(2);
+	await refreshTo(3);
+	expect(board.revision).toBe(3);
+	await refreshTo(4);
+	expect(board.revision).toBe(4);
+	expect(invalidate).toHaveBeenCalledTimes(3);
+	stop();
+});
+
+it('does not spin or report a stale draft as current', async () => {
+	const { status, connection, refreshTo, stop } = fixture('draft');
+	status(REALTIME_SUBSCRIBE_STATES.SUBSCRIBED);
+	await refreshTo(2);
+	expect(invalidate).toHaveBeenCalledTimes(2);
+	expect(connection).toHaveBeenLastCalledWith(true);
+	stop();
+});
 
 it('keeps the saved board while offline, catches up on reconnect and stops on navigation', async () => {
 	const { network, events, connection, status, stop } = fixture();
