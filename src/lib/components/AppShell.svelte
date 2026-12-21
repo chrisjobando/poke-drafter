@@ -57,13 +57,22 @@
 		</main>
 		<footer class="relative border-t border-line">
 			<div class="page-width flex flex-wrap items-center justify-between gap-x-4 py-2 text-sm">
-				<a
-					href={resolve('/privacy')}
-					class="inline-flex min-h-11 items-center"
-					aria-current={page.url.pathname === resolve('/privacy') ? 'page' : undefined}
-				>
-					Privacy policy
-				</a>
+				<nav class="flex flex-wrap gap-x-4" aria-label="Legal">
+					<a
+						href={resolve('/privacy')}
+						class="inline-flex min-h-11 items-center"
+						aria-current={page.url.pathname === resolve('/privacy') ? 'page' : undefined}
+					>
+						Privacy policy
+					</a>
+					<a
+						href={resolve('/terms')}
+						class="inline-flex min-h-11 items-center"
+						aria-current={page.url.pathname === resolve('/terms') ? 'page' : undefined}
+					>
+						Terms of use
+					</a>
+				</nav>
 				<a
 					href="https://github.com/chrisjobando/poke-drafter/releases"
 					class="inline-flex min-h-11 items-center"
