@@ -36,20 +36,92 @@ async function confirmSignup(page: Page) {
 	await expect(page.getByRole('heading', { name: 'Create your trainer' })).toBeVisible();
 }
 
+test('the public homepage explains the app and links to account entry points', async ({ page }) => {
+	const response = await page.request.get('/');
+	expect(response.status()).toBe(200);
+	expect(await response.text()).toContain('Draft Pokemon with your friends.');
+	await openPage(page, '/');
+	await expect(page).toHaveURL(/\/$/);
+	await expect(page.getByRole('heading', { level: 1 })).toHaveText(
+		'Draft Pokemon with your friends.'
+	);
+	await page.getByRole('link', { name: 'Create an account', exact: true }).click();
+	await expect(page.getByRole('heading', { name: 'Create account', exact: true })).toBeVisible();
+	await openPage(page, '/');
+	await page
+		.getByRole('navigation', { name: 'Get started' })
+		.getByRole('link', { name: 'Sign in', exact: true })
+		.click();
+	await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible();
+});
+
+test('signed-in trainers return from the homepage to My series', async ({ page }) => {
+	await signIn(page, 'ada');
+	await openPage(page, '/');
+	await expect(page).toHaveURL(/\/series$/);
+	await expect(page.getByRole('heading', { name: 'My series' })).toBeVisible();
+});
+
 test('the privacy policy is public and remains accessible after sign-in', async ({ page }) => {
-	await openPage(page, '/auth/signin');
+	await openPage(page, '/');
 	await page.getByRole('contentinfo').getByRole('link', { name: 'Privacy policy' }).click();
 	await expect(page).toHaveURL(/\/privacy$/);
 	await expect(page.getByRole('heading', { name: 'Privacy policy', exact: true })).toBeVisible();
 	const publicResponse = await page.request.get('/privacy');
 	expect(publicResponse.status()).toBe(200);
 	expect(await publicResponse.text()).toContain('<h1');
+	await expect(
+		page.getByRole('main').getByRole('link', { name: 'obando-app-support@googlegroups.com' })
+	).toHaveAttribute('href', 'mailto:obando-app-support@googlegroups.com');
+	await expect(page.locator('article p').last()).toHaveText(
+		'Privacy and account-data questions can be sent to obando-app-support@googlegroups.com. Do not send passwords, recovery codes or authentication tokens. Contacting support does not automatically delete your account or shared content.'
+	);
+	await expect(page.locator('section[aria-labelledby="retention"]')).toContainText(
+		'The app does not currently provide self-service account deletion or an in-app privacy-request form.'
+	);
 
 	await signIn(page, 'ada');
 	await page.getByRole('contentinfo').getByRole('link', { name: 'Privacy policy' }).click();
 	await expect(page).toHaveURL(/\/privacy$/);
 	await expect(page.getByRole('heading', { name: 'Privacy policy', exact: true })).toBeVisible();
 	await expect(page.locator('header summary')).toHaveText('Profile menu for Ada');
+});
+
+test('terms are public, preserve the approved wording and remain accessible after sign-in', async ({
+	page
+}) => {
+	await openPage(page, '/');
+	await page.getByRole('contentinfo').getByRole('link', { name: 'Terms of use' }).click();
+	await expect(page).toHaveURL(/\/terms$/);
+	await expect(page.getByRole('heading', { name: 'Terms of use', exact: true })).toBeVisible();
+	const response = await page.request.get('/terms');
+	expect(response.status()).toBe(200);
+	expect(await response.text()).toContain('Terms of use');
+	await expect(page.locator('article header p').first()).toHaveText(
+		'Last updated: December 20, 2026'
+	);
+	await expect(page.locator('article header p').last()).toHaveText(
+		'PokeDrafter lets friends run private Pokemon drafts, build teams and track gym results.'
+	);
+	await expect(page.locator('article > p')).toHaveText([
+		"Use the app only with accounts you own or are authorized to use. Do not attempt to access another person's private data, bypass access controls or disrupt the service.",
+		'You are responsible for the content you submit and for sharing it only with people you intend to have access.',
+		'Google and Discord sign-in are optional ways to authenticate. Each provider operates under its own terms. See the Privacy policy for information about data handled by this app.',
+		'For support or privacy questions, email obando-app-support@googlegroups.com. Do not send passwords, recovery codes or authentication tokens.'
+	]);
+	await expect(
+		page.getByRole('main').getByRole('link', { name: 'obando-app-support@googlegroups.com' })
+	).toHaveAttribute('href', 'mailto:obando-app-support@googlegroups.com');
+	await page.getByRole('main').getByRole('link', { name: 'Privacy policy' }).click();
+	await expect(page).toHaveURL(/\/privacy$/);
+
+	await signIn(page, 'ada');
+	await page.getByRole('contentinfo').getByRole('link', { name: 'Terms of use' }).click();
+	await expect(page).toHaveURL(/\/terms$/);
+	await expect(page.locator('header summary')).toHaveText('Profile menu for Ada');
+	await expect(
+		page.getByRole('contentinfo').getByRole('link', { name: 'Terms of use' })
+	).toHaveAttribute('aria-current', 'page');
 });
 
 test('confirmed trainers can keep the default portrait and skip setup on return', async ({
@@ -76,7 +148,7 @@ test('invited trainers keep their chosen look through a retry and return to the 
 		await createSeries(host, 'New trainer circuit');
 		const invite = await host.getByLabel('Group invite link').inputValue();
 		expect(new URL(invite).origin).toBe(baseURL);
-		await openPage(page, invite);
+		await openPage(page, `/?invite=${new URL(invite).pathname.split('/').pop()}`);
 		await page.getByRole('link', { name: 'Create an account' }).click();
 		await confirmSignup(page);
 		await page.getByRole('button', { name: 'Mobile', exact: true }).click();

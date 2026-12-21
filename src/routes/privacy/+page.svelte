@@ -99,5 +99,11 @@
 			shared series history. The app does not currently provide self-service account deletion or an
 			in-app privacy-request form.
 		</p>
+		<p>
+			Privacy and account-data questions can be sent to
+			<a href="mailto:obando-app-support@googlegroups.com">obando-app-support@googlegroups.com</a>.
+			Do not send passwords, recovery codes or authentication tokens. Contacting support does not
+			automatically delete your account or shared content.
+		</p>
 	</section>
 </article>

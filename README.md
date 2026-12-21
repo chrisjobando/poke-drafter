@@ -1,6 +1,6 @@
 # PokeDrafter
 
-[Open PokeDrafter](https://poke-drafter.vercel.app/) · [Changelog](CHANGELOG.md) · [Local setup](#setup)
+[Open PokeDrafter](https://pokedrafter.chrisobando.dev/) · [Changelog](CHANGELOG.md) · [Local setup](#setup)
 
 Draft a new team of six for each gym with friends. Once someone picks a species, nobody in
 the series can pick it again. If you take Pikachu now, Raichu is still available, but Pikachu
@@ -288,6 +288,10 @@ of private series.
 
 ## Auth and data access
 
+The public homepage describes private drafts and links to sign-in and account creation.
+Signed-in trainers go straight to **My series**. A valid invitation on the homepage takes
+priority and continues to invitation review, including when you need to sign in first.
+
 Continue with **Google** or **Discord**, or sign up with email and password and confirm your email.
 Then enter your trainer name on **Create your trainer**. Keep the default
 portrait, expand **Customize portrait**, or use **Randomize** to try another look. **Start your journey** saves
@@ -315,11 +319,12 @@ attached to another account cannot be moved through these controls. Social-only 
 choose **Set a password** to add email/password access. Invitations survive either sign-in route,
 and you still choose whether to join.
 
-The public **Privacy policy** link in the footer is available before and after sign-in at
-`/privacy`. It describes account and provider information, private series, browser storage,
-service providers and retention. The policy is a draft: establish and verify a dedicated
-privacy-request contact channel, then add it to the policy before publication. Do not publish a
-personal address or advertise an unconfigured mailbox.
+The public **Privacy policy** and **Terms of use** links in the footer are available before and
+after sign-in at `/privacy` and `/terms`. The policy describes account and provider information,
+private series, browser storage, service providers and retention. Both pages link to the shared
+support contact, `obando-app-support@googlegroups.com`. Contacting support does not automatically
+delete an account or shared content; there is no self-service account deletion or in-app
+privacy-request form. Repository tests do not verify email delivery or support responses.
 
 `src/hooks.server.ts` creates a Supabase server client per request and verifies the session JWT
 once with `getClaims()`. Row level security limits series data to members. The server resolves
