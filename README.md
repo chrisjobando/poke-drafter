@@ -1,7 +1,32 @@
 # PokeDrafter
 
-A Pokémon draft tool. Trainers take turns picking teams of six. In a private series, a species
-can be picked only once across all gyms.
+[Open PokeDrafter](https://poke-drafter.vercel.app/) · [Changelog](CHANGELOG.md) · [Local setup](#setup)
+
+Draft a new team of six for each gym with friends. Once someone picks a species, nobody in
+the series can pick it again. If you take Pikachu now, Raichu is still available, but Pikachu
+is off the board for every gym that follows.
+
+## Start a private series
+
+1. Sign in, create your trainer and choose **Create series** in **My series**. Share the invite
+   with your group. You play alongside your guests.
+2. Once everyone joins, name the gym and choose **Start gym**. The roster locks when the first
+   gym starts. Each gym shuffles the order, then reverses it every round.
+3. On your turn, preview a Pokémon and choose **Draft**. After six rounds, play your battles
+   outside the app. The host can record wins and losses, then start another gym or end the series.
+
+The live board shows whose turn it is, recent picks and each team’s coverage. Open **My shortlist**
+to rank favorites or **Team analysis** to find weaknesses before your next pick.
+
+![A draft in round five with Kartana selected and four picks on each trainer’s team](docs/screenshots/draft-board.png)
+
+In **Browse**, choose **Compare** on two cards to see how they match up. In this example,
+Kartana has more Attack and Speed, while Magnezone has more Special Attack and Special Defense.
+
+![Comparison of Kartana and Magnezone with types, availability, base stats and gym matchup](docs/screenshots/compare.png)
+
+See the [private series rules](#private-series) and [Pokédex guide](#pokédex) for scouting,
+turn alerts, host controls and standings.
 
 ## Stack
 
@@ -260,6 +285,7 @@ both the name and portrait and takes you to **My series** or back to your pendin
 Open your trainer portrait in the top right and choose **Profile & settings** to edit your name,
 customize your portrait or change your password. The menu also includes **My series** and
 **Sign out**. Press Escape to close it and return focus to the portrait.
+The version at the bottom of **Profile & settings** comes from `package.json`.
 Choose **System**, **Light** or **Dark** under **Appearance**. The theme applies immediately
 in this browser. When signed out, use the theme picker in the header.
 Choose a face style, hairstyle (including Braids), skin tone and hair color (including Indigo
@@ -313,7 +339,9 @@ a pick or profile change was saved before retrying it.
 ## Copilot and agent tooling
 
 `.github/copilot-instructions.md`, `.github/instructions/` and the skills in `.github/skills/`
-(`add-migration`, `verify`) guide Copilot. `.github/mcp.json` (Copilot CLI/app) and
+(`add-migration`, `verify`, [release](.github/skills/release/SKILL.md)) guide Copilot.
+Use `/release` to prepare a version or publish a verified deployment on GitHub.
+`.github/mcp.json` (Copilot CLI/app) and
 `.vscode/mcp.json` (VS Code) add the Svelte MCP server and a read-only Supabase MCP server for
 this project (sign in with OAuth on first use). `.github/github-app.yml` defines Setup/Run/Verify
 scripts for the GitHub Copilot app; Setup runs `npm install` and `scripts/copy-env.mjs`, which

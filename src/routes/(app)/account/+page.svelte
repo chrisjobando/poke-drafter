@@ -50,4 +50,5 @@
 		{#if data.email}<p class="text-muted">{data.email}</p>{/if}
 		<a class="justify-self-start" href={resolve('/(auth)/auth/reset-password')}>Change password</a>
 	</section>
+	<p class="text-center text-sm text-muted">PokeDrafter v{data.version}</p>
 </div>
