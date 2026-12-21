@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { TEAM_SIZE } from '#lib/constants.ts';
 import { gymTypes } from '#lib/typeChart.ts';
 import { findOpponent, opponentById } from '#lib/series/scouting.ts';
+import { PortraitSchema } from './PortraitSchema.ts';
 
 export const SeriesSchema = z.object({
 	name: z.string().trim().min(1, 'Enter a series name.').max(64, 'Use up to 64 characters.')
@@ -86,6 +87,39 @@ export const LobbyPreview = ScoutingSnapshot.extend({ label: z.string() });
 export const SpeciesName = z.string().trim().min(1).max(64);
 export const SeriesPick = SeriesCommand.extend({ turn: counter, pokemon_name: SpeciesName });
 export const GymOutcome = z.enum(['pending', 'win', 'loss']);
+const positive = z.int().positive();
+export const LobbySnapshot = z.object({
+	name: z.string(),
+	host_id: z.uuid(),
+	status: z.enum(['lobby', 'active', 'complete']),
+	archived: z.boolean(),
+	revision: positive,
+	gym_preview: LobbyPreview.nullable(),
+	members: z
+		.array(
+			z.object({
+				trainer_id: z.uuid(),
+				display_name: z.string(),
+				portrait: PortraitSchema.nullable()
+			})
+		)
+		.min(1),
+	gyms: z.array(
+		z.object({
+			id: z.uuid(),
+			position: positive,
+			label: z.string(),
+			gym_types: GymSpecialties,
+			completed_at: z.string().nullable(),
+			paused: z.boolean(),
+			results: z.record(z.uuid(), GymOutcome),
+			// Turn number, round, zero-based roster seat, national species ID.
+			turns: z.array(z.tuple([positive, positive, z.int().nonnegative(), positive.nullable()]))
+		})
+	)
+});
+export type LobbySnapshot = z.output<typeof LobbySnapshot>;
+
 export const RecordGymResult = z.object({
 	trainer: z.uuid(),
 	expected: GymOutcome,

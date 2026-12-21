@@ -7,6 +7,7 @@ export { default as PickCapture, type Capture } from './PickCapture.svelte';
 export { default as PokedexDisplay } from './PokedexDisplay.svelte';
 export { default as PokemonSearch } from './PokemonSearch.svelte';
 export { default as PokemonBrowser } from './PokemonBrowser.svelte';
+export { default as PokemonComparison } from './PokemonComparison.svelte';
 export { default as TeamAnalysis } from './TeamAnalysis.svelte';
 export { default as TeamDisplay } from './TeamDisplay.svelte';
 export { default as TrainerStandings } from './TrainerStandings.svelte';

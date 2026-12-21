@@ -56,11 +56,11 @@
 		0 -2px #761427,
 		inset 0 2px 4px #050c16;
 }
-.browse-dialog .ob-dialog-heading {
+.pc-monitor > .ob-dialog-heading {
 	margin: 0;
 	padding: 12px 3% 8px;
 }
-.browse-dialog .ob-dialog-heading h2 {
+.pc-monitor > .ob-dialog-heading h2 {
 	color: #fff6df;
 	margin-right: auto;
 	text-shadow: 0 2px #7b1930;
@@ -336,6 +336,40 @@
 	color: var(--draft-gold);
 	text-decoration: underline;
 }
+.comparison-keys {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 6px;
+	padding-bottom: 4px;
+	font-size: 0.8rem;
+}
+.comparison-keys button {
+	overflow-wrap: anywhere;
+}
+.comparison-keys button:last-child {
+	flex: none;
+	background: #cfebbe;
+	color: #173829;
+}
+.dex-catalog > .ob-dialog {
+	margin: auto;
+	padding: clamp(10px, 3%, 20px);
+}
+.comparison-table :is(th, td) {
+	padding: 6px 3px;
+}
+.comparison-table th:first-child {
+	text-align: left;
+}
+.comparison-table tbody tr {
+	border-top: 1px solid color-mix(in srgb, var(--ob-line) 32%, transparent);
+}
+.comparison-table .higher {
+	font-weight: 700;
+	background: light-dark(#d2efe3, #1b413b);
+	color: light-dark(#174c42, #aeeddc);
+}
 .catalog-filters {
 	display: flex;
 	flex-wrap: wrap;
@@ -419,6 +453,7 @@
 .dex-record {
 	position: relative;
 	display: flex;
+	flex-direction: column;
 	border-radius: 12px;
 	border: 1px solid color-mix(in srgb, var(--tone) 40%, var(--ob-line));
 	background: linear-gradient(
@@ -430,6 +465,7 @@
 }
 .record-button {
 	display: flex;
+	flex: 1;
 	flex-direction: column;
 	align-items: center;
 	gap: 5px;
@@ -463,13 +499,32 @@
 .record-name {
 	font: 700 1rem/1.15 var(--ob-heading);
 }
-.record-button > span:has(.type-badge) {
+.record-button > span:has(.type-badge),
+.comparison-table td > span {
 	justify-content: center;
 }
-.record-button .type-badge {
+.record-button .type-badge,
+.comparison-table .type-badge {
 	font-size: 0.72rem;
 	padding: 2px 5px;
 	gap: 4px;
+}
+.record-compare {
+	cursor: pointer;
+	min-height: 44px;
+	margin: 0 4px 4px;
+	border-top: 1px solid color-mix(in srgb, var(--tone) 35%, transparent);
+	font-size: 0.8rem;
+	font-weight: 650;
+}
+.record-compare:disabled {
+	color: var(--ob-muted);
+	cursor: not-allowed;
+}
+.record-compare[aria-pressed='true'] {
+	border-radius: 8px;
+	background: var(--ob-accent);
+	color: var(--ob-on-accent);
 }
 .record-stat {
 	font-size: 0.74rem;
@@ -682,13 +737,19 @@
 	.pc-cabinet {
 		--rail: 6px;
 	}
-	.browse-dialog .ob-dialog-heading {
+	.pc-monitor > .ob-dialog-heading {
 		padding: 6px 2px;
 		gap: 8px;
 	}
-	.browse-dialog .ob-dialog-heading h2 {
+	.pc-monitor > .ob-dialog-heading h2 {
 		font-size: 1.05rem;
 		gap: 6px;
+	}
+	.dex-catalog .ob-dialog-heading h2 {
+		font-size: 1.1rem;
+	}
+	.comparison-table {
+		font-size: 0.78rem;
 	}
 	.pc-indicator i {
 		display: none;

@@ -105,8 +105,9 @@ The suite uses the app's routes and form actions with synthetic trainers. It app
 migrations to a fresh in-memory PostgreSQL database (PGlite) and executes RPCs under the
 authenticated role. Fixtures in `tests/` stand in for Supabase Auth, email, PostgREST, Realtime
 transport and PokéAPI. The tests check profile persistence, invitation recovery, reconnects,
-basic previews, snake turns, undo, result corrections and a scouted second gym. They don't
-replace the two-account deployment rehearsal.
+basic previews, comparison, snake turns, undo, activity, result corrections and a scouted second
+gym. Browser alerts use a simulated notification API, never real permission prompts. These tests
+don't replace the two-account deployment rehearsal.
 
 ## Project layout
 
@@ -150,6 +151,12 @@ Gold trim marks recommendations, a lock marks another trainer's
 pick and a check marks yours. Select a card to inspect all six base stats and evolution stages
 beside the grid, or in the details drawer on phones. Close the drawer to return to the same
 filters. Expand the details to see abilities and evolution requirements when available.
+
+Choose **Compare** on two cards, even across different searches, to see their types, availability,
+stats, gym matchup and draft score side by side. Higher values are highlighted. The comparison
+uses the current board without requesting live details. Close it to keep browsing, or remove a
+name from the comparison bar to swap in another species. Closing Browse clears the pair.
+
 If PokéAPI is unavailable, **Basic preview** shows catalog types, weaknesses and base stats.
 You can still draft an available species on your turn or use **Retry details** to load the
 full preview. Only full previews are reused in the same open Pokédex until the turn changes.
@@ -186,6 +193,10 @@ for an active, unpaused pick. The series dashboard and gym tab show the same cue
 **Turn sound** is off by default. Switch it on to preview Dex Ping and hear it for new picks
 in this tab, including consecutive snake turns. Refreshing or opening a page does not replay
 the current turn. The switch applies only to this tab, not to other trainers or devices.
+**Browser alerts** is a separate opt-in switch. Turn it on to request notification permission.
+In supported browsers, a new turn shows a generic notification when the tab is hidden or unfocused.
+Keep **My series** open for all your groups, or stay on a series or live gym for just that group.
+Closing the tab stops alerts. No notification subscription or email is required.
 `static/dex-ping.wav` is an original 272 ms cue rendered with [ZzFX](https://github.com/KilledByAPixel/ZzFX);
 playback needs no synth dependency. Visual alerts work even when the browser blocks sound.
 
@@ -217,6 +228,8 @@ redirect settings for email confirmation. The invite survives sign-in, signup an
    to block picks. While paused, **Undo last pick** asks for confirmation, returns that species to
    the pool and restores its trainer’s turn. **Resume draft** continues the same order. A completed
    draft cannot be reopened.
+   Expand **Draft activity** to see this gym's saved picks by round, newest first. The feed
+   updates with the board, removes undone picks and remains available in results.
    Open **Scout the gym** to inspect the opposition. In the Pokédex, **Moves vs. leader’s team**
    compares attacks of the previewed species' types against each opponent's combined types.
    These multipliers ignore abilities, items and movesets. The leader's roster never reserves picks.
@@ -230,7 +243,9 @@ redirect settings for email confirmation. The invite survives sign-in, signup an
 
 The series dashboard shows the current draft, remaining species and gym history. Standings
 rank trainers by badges only; ties share a place (1, 1, 3). Open a trainer’s row for their
-series record, badge case and picks by gym. Win rate excludes pending results. Only you see
+series record, badge case and picks by gym. **Specialty collection** shows the distinct types
+from gyms that trainer won. A dual-specialty win collects both types but still earns one badge.
+Correcting a result updates the collection. Win rate excludes pending results. Only you see
 your browser’s favorites.
 
 The [design notes](docs/private-series.md) describe the rules. The local simulator is independent
@@ -247,8 +262,9 @@ customize your portrait or change your password. The menu also includes **My ser
 **Sign out**. Press Escape to close it and return focus to the portrait.
 Choose **System**, **Light** or **Dark** under **Appearance**. The theme applies immediately
 in this browser. When signed out, use the theme picker in the header.
-Choose a face style, hairstyle, skin tone and hair color. **Hat & jacket** changes
-both colors together. Your saved portrait appears in standings, trainer profiles and team cards
+Choose a face style, hairstyle (including Braids), skin tone and hair color (including Indigo
+and Rose). **Hat & jacket** changes both colors together, with Teal and Graphite among the
+options. Your saved portrait appears in standings, trainer profiles and team cards
 across your series. Name changes apply only to new series. From **Sign in**,
 choose **Forgot password?** to request a Supabase recovery email. Open the link in the same
 browser that requested it. After updating your password, you can continue a pending invitation.
@@ -259,6 +275,10 @@ species using the bundled catalog. Supabase checks the current gym, revision, tu
 species availability before accepting a pick. See the [database guide](supabase/README.md).
 
 ## Deployment
+
+Apply the [database migrations](supabase/README.md#migrations) through
+`20261221013050_trainer_palette_options.sql` before deploying this version. The dashboard
+requires `series_lobby_snapshot`, and the new portrait choices need the expanded constraint.
 
 1. Import the repository into Vercel from `main` using the SvelteKit preset, repository root,
    Node.js 24 and `npm run build`. Set `PUBLIC_SUPABASE_URL` and `PUBLIC_SUPABASE_ANON_KEY`

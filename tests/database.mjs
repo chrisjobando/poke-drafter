@@ -128,19 +128,7 @@ export function createServerClient(url, key, { cookies }) {
 							'select id from series_gyms where series_id=$1 and id=$2',
 							[filters.series_id, filters.id]
 						],
-						series: [
-							`select s.*,
-								(select jsonb_agg(to_jsonb(m) || jsonb_build_object('trainers',
-									jsonb_build_object('trainer_portraits', to_jsonb(p))))
-								 from series_members m left join trainer_portraits p on p.trainer_id=m.trainer_id
-								 where m.series_id=s.id) series_members,
-								coalesce((select jsonb_agg(to_jsonb(g) || jsonb_build_object(
-									'series_turns', (select jsonb_agg(t) from series_turns t where t.gym_id=g.id),
-									'series_gym_results', coalesce((select jsonb_agg(r) from series_gym_results r where r.gym_id=g.id),'[]')))
-								 from series_gyms g where g.series_id=s.id),'[]') series_gyms
-							from series s where s.id=$1`,
-							[filters.id]
-						]
+						series: ['select id from series where id=$1', [filters.id]]
 					};
 					const [sql, values] = reads[table];
 					return { data: (await query(sql, values))[0] ?? null };

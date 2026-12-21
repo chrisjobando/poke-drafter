@@ -33,6 +33,8 @@ migration.
   Submitting setup again leaves an existing profile intact. `save_trainer_profile` updates
   the caller's name and `trainer_portraits` appearance together.
   Only the owner and trainers sharing a series can read the portrait. Roster names stay fixed.
+  Keep `trainer_portraits_appearance_check` aligned with `PortraitSchema.ts`, including the
+  Braids hairstyle and the Indigo, Rose, Teal and Graphite palette additions.
 - The historical `drafts`, `gyms`, `teams` and `pokemon` tables and their policies remain in
   the database for existing records. The app no longer reads or writes those tables.
 - Tables the draft board listens to must be added to the `supabase_realtime` publication.
@@ -45,6 +47,13 @@ function rather than direct writes. Replacing the link rotates its private seed.
 series revision is needed to trigger a roster refresh; invitation seeds are not published.
 
 `series_overview` reads the first unfilled turn per live gym under the caller's RLS policies.
+`series_lobby_snapshot(target_id)` reads one series dashboard under the same member policies.
+It returns the roster in join order (trainer ID breaks ties), gyms newest first, results keyed
+by trainer ID and turns ordered by pick number. Each turn is `[number, round, seat, species]`:
+`seat` indexes the **unsorted-by-rank**, zero-based roster from that snapshot, and `species`
+is null for an empty slot. Resolve seats before ranking members. The host-only invitation
+remains a separate read. No roster, turn or result data is cached between requests.
+
 `manage_series` locks the series and checks the host and revision. Removing a guest in the
 lobby also rotates the invitation in the same transaction. Archiving is a reversible list
 change on completed series only and does not alter results or membership.

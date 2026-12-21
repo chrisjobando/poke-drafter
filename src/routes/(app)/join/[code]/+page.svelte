@@ -54,6 +54,8 @@
 			<h1>Invite unavailable</h1>
 			<Notice kind="error">{data.unavailable}</Notice>
 		{/if}
-		<a href={resolve('/(app)/series')}>{data.name ? 'Not now' : 'Back to My series'}</a>
+		<a href={resolve('/(app)/series')} data-sveltekit-preload-data="tap">
+			{data.name ? 'Not now' : 'Back to My series'}
+		</a>
 	</form>
 </section>

@@ -187,6 +187,7 @@ begin
 	end;
 	perform set_config('request.jwt.claim.sub', cam, true);
 	assert not exists (select from public.series_gym_results where gym_id = g);
+	assert public.series_lobby_snapshot(s) is null;
 	perform set_config('request.jwt.claim.sub', ben, true);
 	assert (select count(*) from public.series_gym_results where gym_id = g) = 2;
 	assert (select outcome from public.series_gym_results where gym_id = g and trainer_id = ben_id) = 'loss';
@@ -200,6 +201,16 @@ begin
 	assert not exists (select from public.series_gym_results where gym_id = second_gym);
 	assert (select count(*) from public.series_turns where gym_id = second_gym and species_id is null) = 12;
 	assert jsonb_array_length(public.series_gym_board(s, second_gym)->'previous') = 12;
+	assert (public.series_lobby_snapshot(s)->'gyms'->0->>'id')::uuid = second_gym;
+	assert public.series_lobby_snapshot(s)->'gyms'->1->'results'->>ben_id::text = 'win';
+	assert (select bool_and(
+		(lobby->'members'->((slot->>2)::integer)->>'trainer_id')::uuid = t.trainer_id
+		and (slot->>1)::integer = t.round_number
+		and (slot->>3)::integer = t.species_id
+	) and count(*) = 12
+	from public.series_lobby_snapshot(s) as lobby,
+		lateral json_array_elements(lobby->'gyms'->1->'turns') as slot
+		join public.series_turns t on t.gym_id = g and t.turn_number = (slot->>0)::integer);
 	assert public.series_gym_board(s, g)->'turns' = snapshot->'turns';
 	assert public.series_gym_board(s, g)->'scouting' = snapshot->'scouting';
 	assert public.series_gym_board(s, second_gym)->'scouting'->'team' = '[]'::jsonb;

@@ -1,64 +1,49 @@
 import type { DraftPick } from '#lib/components/store/pokemonSelectionStore.svelte.ts';
-import type { Database } from '#lib/db/types.ts';
-import { GymOutcome } from '#lib/db/schema/SeriesSchema.ts';
-import type { Portrait } from '#lib/db/schema/PortraitSchema.ts';
+import type { LobbySnapshot } from '#lib/db/schema/SeriesSchema.ts';
 import { catalog } from './catalog.ts';
 
-type Tables = Database['public']['Tables'];
-type Member = Pick<Tables['series_members']['Row'], 'trainer_id' | 'display_name' | 'joined_at'> & {
-	portrait?: Portrait | null;
-};
-type Gym = Pick<
-	Tables['series_gyms']['Row'],
-	'id' | 'position' | 'label' | 'gym_types' | 'completed_at' | 'paused'
-> & {
-	series_gym_results: Pick<Tables['series_gym_results']['Row'], 'trainer_id' | 'outcome'>[];
-	series_turns: Pick<
-		Tables['series_turns']['Row'],
-		'trainer_id' | 'species_id' | 'turn_number' | 'round_number'
-	>[];
-};
-
-export function seriesProgress(roster: Member[], visits: Gym[], viewer: string, host: string) {
-	const trainers = new Map(roster.map((m) => [m.trainer_id, m.display_name]));
-	const drafted = new Map<string, DraftPick>();
-	const gyms = [...visits]
-		.sort((a, b) => b.position - a.position)
-		.map(({ series_turns, series_gym_results, ...gym }) => {
-			const outcomes = new Map(
-				series_gym_results.map((r) => [r.trainer_id, GymOutcome.parse(r.outcome)])
-			);
-			const teams = new Map<string, string[]>();
-			let current;
-			for (const turn of [...series_turns].sort((a, b) => a.turn_number - b.turn_number)) {
-				const trainer = trainers.get(turn.trainer_id);
-				if (trainer === undefined) throw new Error('Unknown trainer in series history');
-				if (turn.species_id === null) {
-					current ??= {
-						trainer,
-						mine: turn.trainer_id === viewer,
-						round: turn.round_number,
-						number: turn.turn_number
-					};
-					continue;
-				}
-				const species = catalog.get(turn.species_id);
-				if (!species) throw new Error('Unknown species in series history');
-				const picks = teams.get(turn.trainer_id) ?? [];
-				picks.push(species.name);
-				teams.set(turn.trainer_id, picks);
-				drafted.set(species.name, {
-					trainer,
-					mine: turn.trainer_id === viewer,
-					round: turn.round_number,
-					pick: turn.turn_number,
-					gym: `Gym ${gym.position}: ${gym.label}`
-				});
+export function seriesProgress(
+	{
+		members: roster,
+		gyms: visits,
+		host_id: host,
+		status
+	}: Pick<LobbySnapshot, 'members' | 'gyms' | 'host_id' | 'status'>,
+	viewer: string
+) {
+	const waiting = status !== 'complete' && visits.every((gym) => gym.completed_at);
+	const drafted = waiting ? new Map<string, DraftPick>() : undefined;
+	let remaining = catalog.size;
+	// The snapshot orders gyms newest first, members by join time and turns by pick number.
+	const gyms = visits.map(({ turns, results, ...gym }) => {
+		const outcomes = new Map(Object.entries(results));
+		const teams = new Map<string, string[]>();
+		let current;
+		for (const [number, round, seat, speciesId] of turns) {
+			const member = roster[seat];
+			if (!member) throw new Error('Unknown trainer in series history');
+			const { trainer_id: id, display_name: trainer } = member;
+			if (speciesId === null) {
+				current = { trainer, mine: id === viewer, round, number };
+				break;
 			}
-			return { ...gym, current, teams, outcomes, myResult: outcomes.get(viewer) ?? 'pending' };
-		});
-	const members = [...roster]
-		.sort((a, b) => a.joined_at.localeCompare(b.joined_at))
+			const species = catalog.get(speciesId);
+			if (!species) throw new Error('Unknown species in series history');
+			remaining--;
+			const picks = teams.get(id) ?? [];
+			picks.push(species.name);
+			teams.set(id, picks);
+			drafted?.set(species.name, {
+				trainer,
+				mine: id === viewer,
+				round,
+				pick: number,
+				gym: `Gym ${gym.position}: ${gym.label}`
+			});
+		}
+		return { ...gym, current, teams, outcomes, myResult: outcomes.get(viewer) ?? 'pending' };
+	});
+	const members = roster
 		.map((member) => {
 			const id = member.trainer_id;
 			let badges = 0,
@@ -76,7 +61,7 @@ export function seriesProgress(roster: Member[], visits: Gym[], viewer: string, 
 			return {
 				id,
 				name: member.display_name,
-				portrait: member.portrait,
+				portrait: member.portrait ?? undefined,
 				host: id === host,
 				you: id === viewer,
 				badges,
@@ -91,7 +76,7 @@ export function seriesProgress(roster: Member[], visits: Gym[], viewer: string, 
 		const prior = members[i - 1];
 		member.rank = prior?.badges === member.badges ? prior.rank : i + 1;
 	}
-	return { members, gyms, drafted, remaining: catalog.size - drafted.size };
+	return { members, gyms, drafted, remaining };
 }
 
 export type SeriesProgress = ReturnType<typeof seriesProgress>;

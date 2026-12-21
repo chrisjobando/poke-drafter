@@ -15,14 +15,18 @@
 			Chestnut: ['#32202b', '#674338', '#995a42', '#bd7d54'],
 			Auburn: ['#512131', '#843634', '#ba4e34', '#e68454'],
 			Blond: ['#5c3432', '#a85c30', '#e6a234', '#ffdc76'],
-			Silver: ['#37344b', '#716984', '#abb3cb', '#e3ebfc']
+			Silver: ['#37344b', '#716984', '#abb3cb', '#e3ebfc'],
+			Indigo: ['#201c48', '#423787', '#7164ce', '#b9a9ff'],
+			Rose: ['#60233e', '#a83860', '#e57699', '#ffc2d0']
 		},
 		outfit: {
 			Scarlet: ['#6f2833', '#ba373b', '#f6514d', '#ff7966'],
 			Amber: ['#713123', '#b75421', '#ef8c25', '#ffcb48'],
 			Pine: ['#1b413c', '#24734f', '#46a761', '#86d782'],
 			Cobalt: ['#24335a', '#325495', '#508ad0', '#85bfe9'],
-			Violet: ['#462867', '#643792', '#9457d2', '#c797f9']
+			Violet: ['#462867', '#643792', '#9457d2', '#c797f9'],
+			Teal: ['#103e46', '#12656d', '#209b9c', '#60e3dc'],
+			Graphite: ['#161c29', '#323947', '#535d72', '#a1aec4']
 		}
 	};
 
@@ -73,6 +77,24 @@
 			'.........nGgnNFFsngwGnNhhhhH....',
 			'........nGgnNWsgwGnNNnNNhhH.....',
 			'.......nGNnCNWgnNXCNggGnNH......'
+		],
+		Braids: [
+			'........xWWCCwwxxxxXXXK.........',
+			'........xwCCCxwxxxXgGNNH........',
+			'........gWWWWwwGnHHHHHHh........',
+			'......gWWWwwwGGnNhAhHhHhH.......',
+			'......nGGGnnnnNHFsHAhAhHH.......',
+			'.......HhHWKFFFKWshhSsHH........',
+			'.......HAHWGfffGWFHFfShhH.......',
+			'.......HhHfffffffFsSsShH........',
+			'......HhAHsfsfffFFsSShAHH.......',
+			'......HAhHsFFsFFssSHHAhHH.......',
+			'.......HhH.sFFFssSS.HhAHH.......',
+			'......HhAH..ssSSSssNnHAhH.......',
+			'......HAhHnGGNssssNggHhAH.......',
+			'.......HhHGgnNFFsngwGnHhH.......',
+			'.......xCxgnNWsgwGnNNnxCx.......',
+			'.......HhHnCNWgnNXCNggHhH.......'
 		],
 		Curls: [
 			'........xWWCCwwxxxxXXXKH........',

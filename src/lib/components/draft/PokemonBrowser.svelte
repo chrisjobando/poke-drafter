@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
-	import { Button, Notice, Select } from '@chrisjobando/obando-ui/svelte';
+	import { Button, Dialog, Notice, Select } from '@chrisjobando/obando-ui/svelte';
 	import { untrack, type Snippet } from 'svelte';
 	import { flip } from 'svelte/animate';
 	import { prefersReducedMotion } from 'svelte/motion';
@@ -16,6 +16,7 @@
 		typeColors
 	} from '../pokemon/index.ts';
 	import type { Favorites } from '../store/favorites.svelte.ts';
+	import PokemonComparison from './PokemonComparison.svelte';
 	import './browser.css';
 
 	interface Props {
@@ -62,6 +63,9 @@
 	let availability = $state('');
 	let sort = $state<keyof typeof sortLabels>('recommended');
 	let limit = $state(batch);
+	let comparisonIds = $state<number[]>([]);
+	let comparing = $state(false);
+	let search: HTMLInputElement;
 	let list: HTMLDivElement;
 	let body: HTMLDivElement;
 	let initialGrid = $state(true);
@@ -76,6 +80,19 @@
 		)
 	);
 	const visible = $derived(results.slice(0, limit));
+	const comparison = $derived(
+		comparisonIds.map((id) => entries.find((entry) => entry.id === id)).filter((entry) => !!entry)
+	);
+
+	function toggleComparison(id: number) {
+		const ids = comparison.map((entry) => entry.id);
+		if (ids.includes(id)) {
+			comparisonIds = ids.filter((selected) => selected !== id);
+		} else if (ids.length < 2) {
+			comparisonIds = [...ids, id];
+			comparing = comparisonIds.length === 2;
+		}
+	}
 
 	$effect(() => {
 		const id = selectedEntry?.id;
@@ -146,6 +163,7 @@
 				<input
 					type="search"
 					placeholder="Search name or #"
+					bind:this={search}
 					bind:value={query}
 					autocomplete="off"
 					oninput={restart}
@@ -239,6 +257,35 @@
 			</label>
 			<button type="button" onclick={reset}>Reset<span class="sr-only"> filters</span></button>
 		</div>
+		{#if comparison.length}
+			<div class="comparison-keys" role="group" aria-label="Comparison selection">
+				{#each comparison as entry (entry.id)}
+					<button
+						type="button"
+						class="catalog-toggle"
+						aria-label={`Remove ${entry.name} from comparison`}
+						onclick={(event) => {
+							toggleComparison(entry.id);
+							if (event.detail === 0) search.focus();
+						}}
+					>
+						{entry.name} <span aria-hidden="true">×</span>
+					</button>
+				{/each}
+				{#if comparison.length === 2}
+					<button
+						type="button"
+						class="catalog-toggle"
+						aria-haspopup="dialog"
+						onclick={() => (comparing = true)}
+					>
+						Compare
+					</button>
+				{:else}
+					<span role="status">Select one more to compare</span>
+				{/if}
+			</div>
+		{/if}
 	</div>
 	{#if favorites.warning}<Notice kind="info">{favorites.warning}</Notice>{/if}
 	{#if message && narrow}<Notice kind="error">{message}</Notice>{/if}
@@ -264,6 +311,7 @@
 			>
 				{#each visible as entry, index (entry.id)}
 					{@const selected = selectedEntry?.id === entry.id}
+					{@const compared = comparisonIds.includes(entry.id)}
 					{@const suggested = recommended.includes(entry.id)}
 					{@const score = Number(entry.score.toFixed(2))}
 					<div
@@ -325,6 +373,17 @@
 							{/if}
 						</button>
 						<FavoriteButton {entry} {favorites} />
+						<button
+							type="button"
+							class="record-compare"
+							aria-label={`Compare ${entry.name}`}
+							aria-pressed={compared}
+							aria-haspopup={!compared && comparison.length === 1 ? 'dialog' : undefined}
+							disabled={!compared && comparison.length === 2}
+							onclick={() => toggleComparison(entry.id)}
+						>
+							<span aria-hidden="true">{compared ? '✓' : '+'}</span> Compare
+						</button>
 					</div>
 				{:else}
 					<p class="col-span-full py-8 text-center text-muted">
@@ -370,4 +429,9 @@
 			</aside>
 		{/if}
 	</div>
+	{#if comparison.length === 2}
+		<Dialog title="Compare Pokémon" bind:open={comparing}>
+			<PokemonComparison entries={comparison} />
+		</Dialog>
+	{/if}
 </div>

@@ -2,9 +2,10 @@
 	import { resolve } from '$app/paths';
 	import { Drawer } from '@chrisjobando/obando-ui/svelte';
 	import { catalog } from '#lib/series/catalog.ts';
+	import { gymTypes } from '#lib/typeChart.ts';
 	import type { SeriesProgress } from '#lib/series/progress.ts';
 	import type { Favorites } from '../store/favorites.svelte.ts';
-	import { TrainerPortrait } from '../pokemon/index.ts';
+	import { TrainerPortrait, TypeEmblem } from '../pokemon/index.ts';
 	import GymBadge from './GymBadge.svelte';
 
 	interface Props {
@@ -18,7 +19,12 @@
 	const ranked = $derived(gyms.some((gym) => gym.completed_at));
 	let selected = $state<string>();
 	let open = $state(false);
+	let collectionOpen = $state(false);
 	const trainer = $derived(members.find((member) => member.id === selected));
+	const wins = $derived(
+		gyms.filter((gym) => selected && gym.outcomes.get(selected) === 'win').reverse()
+	);
+	const specialties = $derived(new Set(wins.flatMap((gym) => gym.gym_types)));
 </script>
 
 <ol class="divide-y divide-line/30">
@@ -32,6 +38,7 @@
 				aria-describedby={ranked ? `record-${member.id}` : undefined}
 				onclick={() => {
 					selected = member.id;
+					collectionOpen = false;
 					open = true;
 				}}
 			>
@@ -87,9 +94,7 @@
 				<h3 class="mb-2">Badge case · {trainer.badges}</h3>
 				{#if trainer.badges}
 					<div class="ob-cluster">
-						{#each gyms
-							.filter((gym) => gym.outcomes.get(trainer.id) === 'win')
-							.reverse() as gym (gym.id)}
+						{#each wins as gym (gym.id)}
 							<a
 								href={resolve('/(app)/series/[seriesId]/gyms/[gymId]', { seriesId, gymId: gym.id })}
 								title={gym.label}
@@ -104,6 +109,35 @@
 					<p class="text-sm text-muted">Wins against gym leaders earn badges here.</p>
 				{/if}
 			</div>
+			<details bind:open={collectionOpen}>
+				<summary class="cursor-pointer font-semibold">
+					Specialty collection · {specialties.size}/{gymTypes.length}
+				</summary>
+				{#if collectionOpen}
+					<p class="mt-1 text-sm text-muted">
+						Win a gym to collect its specialties. Each type counts once in this series. Only gym
+						badges count toward standings.
+					</p>
+					<ul class="mt-3 grid grid-cols-3 gap-2 text-center text-xs">
+						{#each gymTypes as type (type)}
+							{@const collected = specialties.has(type)}
+							<li class="grid justify-items-center gap-1 py-1">
+								<span
+									class="block size-8"
+									class:grayscale={!collected}
+									class:opacity-40={!collected}
+								>
+									<TypeEmblem {type} />
+								</span>
+								<span class:font-semibold={collected}>
+									{#if collected}<span aria-hidden="true">✓ </span>{/if}{type}
+									<span class="sr-only">{collected ? 'collected' : 'not collected'}</span>
+								</span>
+							</li>
+						{/each}
+					</ul>
+				{/if}
+			</details>
 			{#if trainer.you}
 				<details>
 					<summary class="cursor-pointer font-semibold">

@@ -489,6 +489,7 @@ export type Database = {
         Args: { replace_link?: boolean; target_id: string }
         Returns: string
       }
+      series_lobby_snapshot: { Args: { target_id: string }; Returns: Json }
       series_overview: {
         Args: Record<PropertyKey, never>
         Returns: {

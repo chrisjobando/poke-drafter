@@ -19,7 +19,7 @@
 	import { getWeaknesses } from '#lib/typeChart.ts';
 	import { capitalizeFirstLetter } from '#lib/utils.ts';
 	import { watchSeries } from '#lib/series/realtime.ts';
-	import { reconnectRecap } from '#lib/series/recap.ts';
+	import { draftPicks, reconnectRecap } from '#lib/series/recap.ts';
 	import type { PageProps } from './$types';
 
 	const { data, form }: PageProps = $props();
@@ -32,6 +32,8 @@
 	let offline = $state(false);
 	let disconnectedAt: typeof board | undefined;
 	let recap = $state.raw<ReturnType<typeof reconnectRecap>>();
+	let activityOpen = $state(false);
+	const activity = $derived(draftPicks(board).reverse());
 	let saving = $state<string>();
 	let controlling = $state(false);
 	let confirmUndo = $state<number>();
@@ -379,11 +381,36 @@
 			<p class="wrap-anywhere">
 				Round order: {board.order.map((member) => member.display_name).join(' → ')}
 			</p>
-			{#if board.last}<p>
-					Last pick: {board.last.trainer} picked <strong>{board.last.name}</strong>
-				</p>{/if}
 		</div>
 	{/if}
+	<details bind:open={activityOpen} class="border-y border-line/30 text-sm">
+		<summary class="cursor-pointer py-3 font-semibold">
+			Draft activity
+			{#if board.last}
+				<span class="ml-2 font-normal wrap-anywhere">
+					Last pick: {board.last.trainer} picked <strong>{board.last.name}</strong>
+				</span>
+			{/if}
+		</summary>
+		{#if activityOpen}
+			<ol
+				aria-label="Draft picks, newest first"
+				aria-live="polite"
+				class="max-h-64 divide-y divide-line/30 overflow-y-auto"
+			>
+				{#each activity as pick (pick.number)}
+					<li class="flex flex-wrap items-baseline gap-x-3 py-2">
+						<span class="text-muted tabular-nums">
+							#{pick.number} · Round {Math.ceil(pick.number / (board.others.length + 1))}
+						</span>
+						<span class="wrap-anywhere">{pick.trainer} picked <strong>{pick.name}</strong></span>
+					</li>
+				{:else}
+					<li class="pb-3 text-muted">No picks yet.</li>
+				{/each}
+			</ol>
+		{/if}
+	</details>
 	{#if !board.paused && (board.current || arriving)}
 		{#key gymId}
 			<PokedexDisplay

@@ -2,8 +2,7 @@ import { error, redirect } from '@sveltejs/kit';
 import { z } from 'zod';
 import { TEAM_SIZE } from '#lib/constants.ts';
 import { seriesProgress } from '#lib/series/progress.ts';
-import { LobbyPreview } from '#lib/db/schema/SeriesSchema.ts';
-import { PortraitSchema } from '#lib/db/schema/PortraitSchema.ts';
+import { LobbySnapshot } from '#lib/db/schema/SeriesSchema.ts';
 
 export async function requireProfile(locals: App.Locals, invite?: string) {
 	const suffix = invite ? `?invite=${invite}` : '';
@@ -41,22 +40,15 @@ export async function listSeries(locals: App.Locals) {
 export async function getLobby(locals: App.Locals, id: string, origin: string) {
 	const viewerId = await requireTrainer(locals);
 	if (!z.uuid().safeParse(id).success) error(404, 'Series not found.');
-	const { data, error: failure } = await locals.supabase
-		.from('series')
-		.select(
-			`id, name, host_id, status, archived, revision, gym_preview,
-			series_members(trainer_id, display_name, joined_at, trainers(trainer_portraits(appearance))),
-			series_gyms(id, position, label, gym_types, completed_at, paused,
-				series_gym_results(trainer_id, outcome),
-				series_turns(species_id, trainer_id, round_number, turn_number))`
-		)
-		.eq('id', id)
-		.maybeSingle();
+	const { data: raw, error: failure } = await locals.supabase.rpc('series_lobby_snapshot', {
+		target_id: id
+	});
 	if (failure) {
 		console.error('Loading lobby failed', failure.code);
 		error(500, 'Could not load the lobby.');
 	}
-	if (!data) error(404, 'Series not found.');
+	if (raw === null) error(404, 'Series not found.');
+	const data = LobbySnapshot.parse(raw);
 
 	let inviteUrl: string | null = null;
 	if (data.host_id === viewerId && data.status === 'lobby') {
@@ -69,23 +61,14 @@ export async function getLobby(locals: App.Locals, id: string, origin: string) {
 		}
 		inviteUrl = `${origin}/join/${code}`;
 	}
-	const { members, gyms, drafted, remaining } = seriesProgress(
-		data.series_members.map(({ trainers, ...member }) => ({
-			...member,
-			portrait: PortraitSchema.nullish().parse(trainers?.trainer_portraits?.appearance)
-		})),
-		data.series_gyms,
-		viewerId,
-		data.host_id
-	);
-	const needed = data.series_members.length * TEAM_SIZE;
-	const waiting = data.status !== 'complete' && gyms.every((gym) => gym.completed_at);
+	const { members, gyms, drafted, remaining } = seriesProgress(data, viewerId);
+	const needed = members.length * TEAM_SIZE;
 	return {
 		id,
 		viewerId,
-		waiting,
-		drafted: waiting ? drafted : undefined,
-		preview: data.gym_preview === null ? undefined : LobbyPreview.parse(data.gym_preview),
+		waiting: drafted !== undefined,
+		drafted,
+		preview: data.gym_preview ?? undefined,
 		name: data.name,
 		status: data.status,
 		archived: data.archived,

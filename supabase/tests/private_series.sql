@@ -16,9 +16,19 @@ declare
 	second_id uuid;
 	original text;
 	replacement text;
+	portrait constant jsonb := '{"style":"Neutral","cut":"Braids","skin":"Honey","hair":"Rose","outfit":"Graphite"}';
 begin
 	perform set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000000001', true);
+	perform public.save_trainer_profile('Ada', portrait);
+	begin
+		perform public.save_trainer_profile('Ada', portrait || '{"cut":"Unknown"}'::jsonb);
+		raise exception 'Invalid portrait accepted';
+	exception when check_violation then null;
+	end;
 	first_id := public.create_series('Summit');
+	assert (public.series_lobby_snapshot(first_id)->'members'->0->'portrait')::jsonb = portrait;
+	assert json_array_length(public.series_lobby_snapshot(first_id)->'gyms') = 0;
+	assert not has_function_privilege('anon', 'public.series_lobby_snapshot(uuid)', 'EXECUTE');
 	assert (select count(*) from public.series_members where series_id = first_id) = 1;
 	original := public.series_invite_code(first_id);
 	assert public.series_invite_code(first_id) = original;
