@@ -288,14 +288,16 @@ of private series.
 
 ## Auth and data access
 
-After confirming your email, enter your trainer name on **Create your trainer**. Keep the default
+Continue with **Google** or **Discord**, or sign up with email and password and confirm your email.
+Then enter your trainer name on **Create your trainer**. Keep the default
 portrait, expand **Customize portrait**, or use **Randomize** to try another look. **Start your journey** saves
 both the name and portrait and takes you to **My series** or back to your pending invitation.
 
 Open your trainer portrait in the top right and choose **Profile & settings** to edit your name,
-customize your portrait or change your password. The menu also includes **My series** and
+customize your portrait, connect a sign-in method or change your password. The menu also includes **My series** and
 **Sign out**. Press Escape to close it and return focus to the portrait.
-The version at the bottom of **Profile & settings** comes from `package.json`.
+The version in the shared footer and at the bottom of **Profile & settings** comes from
+`package.json`. The footer version links to the project's releases.
 Choose **System**, **Light** or **Dark** under **Appearance**. The theme applies immediately
 in this browser. When signed out, use the theme picker in the header.
 Choose a face style, hairstyle (including Braids), skin tone and hair color (including Indigo
@@ -304,6 +306,20 @@ options. Your saved portrait appears in standings, trainer profiles and team car
 across your series. Name changes apply only to new series. From **Sign in**,
 choose **Forgot password?** to request a Supabase recovery email. Open the link in the same
 browser that requested it. After updating your password, you can continue a pending invitation.
+
+To add Google or Discord to an existing trainer, sign in with your current method first and use
+**Connect Google** or **Connect Discord** in **Profile & settings**. This also supports a provider
+with a different email. Supabase can automatically link verified identities sharing an email;
+PokeDrafter does not merge separate accounts or transfer their series. An identity already
+attached to another account cannot be moved through these controls. Social-only accounts can
+choose **Set a password** to add email/password access. Invitations survive either sign-in route,
+and you still choose whether to join.
+
+The public **Privacy policy** link in the footer is available before and after sign-in at
+`/privacy`. It describes account and provider information, private series, browser storage,
+service providers and retention. The policy is a draft: establish and verify a dedicated
+privacy-request contact channel, then add it to the policy before publication. Do not publish a
+personal address or advertise an unconfigured mailbox.
 
 `src/hooks.server.ts` creates a Supabase server client per request and verifies the session JWT
 once with `getClaims()`. Row level security limits series data to members. The server resolves
@@ -325,6 +341,7 @@ requires `series_lobby_snapshot`, and the new portrait choices need the expanded
    `/auth/confirm` callback with both `invite` and `next` query variants, including
    `next=/auth/reset-password` with or without an invitation. Check that a fresh
    sign-up from an invitation returns to the correct group after email confirmation.
+   Complete [social sign-in setup](#social-sign-in-setup) before rolling out Google and Discord.
 3. In Vercel **Build and Deployment → Deployment Checks**, add the GitHub Actions `check` job
    from the `CI` workflow as **Blocking** for production. Use **Show all checks** if needed.
    On the next `main` deployment, verify promotion waits for the matching commit's check to pass.
@@ -338,6 +355,41 @@ requires `series_lobby_snapshot`, and the new portrait choices need the expanded
 On Windows, `pnpm build` can fail with `EPERM` when `adapter-vercel` creates symlinks.
 Enable Windows Developer Mode or build on Linux, then rerun the build. This permission issue
 doesn't affect `check`, `lint` or `test`.
+
+### Social sign-in setup
+
+Google and Discord use the existing Supabase Auth project; no trainer or series migration is
+required. The buttons alone do not enable a provider. Until configuration is complete, an
+unavailable provider returns a notice and email/password remains usable.
+
+1. Create a Google **Web application** OAuth client and a Discord application. Register the
+   Supabase Auth callback shown in the project's provider settings as an authorized redirect
+   URI in both providers: `https://<project-ref>.supabase.co/auth/v1/callback`. This is the
+   provider callback, not the PokeDrafter callback. Configure the Google consent screen and
+   any testing-user restrictions before attempting sign-in. For public access, complete Google's
+   production branding requirements with real, publicly accessible URLs on your domain. The privacy
+   policy URL is `https://pokedrafter.chrisobando.dev/privacy` after this version is deployed;
+   do not configure an undeployed URL or treat enabling Google in Supabase as publishing the
+   Google app. The homepage must describe the app rather than only redirect to sign-in.
+2. Enable Google and Discord in Supabase Auth **Providers** with their respective client IDs
+   and secrets. Keep client secrets only in the provider and Supabase settings, never in the
+   repository, public environment variables or browser code. Use Supabase's normal Google
+   and Discord sign-in scopes; no Discord bot installation or permissions are needed.
+3. Enable **Allow manual linking** in Supabase Auth configuration so signed-in trainers can
+   connect identities from settings. Leave Supabase responsible for identity verification
+   and linking; do not rewrite trainer IDs or merge accounts in SQL.
+4. In Supabase Auth **URL Configuration**, keep the production site URL and existing
+   `/auth/confirm` redirects, and add `https://pokedrafter.chrisobando.dev/auth/oauth`.
+   Add `http://localhost:5173/auth/oauth` if using the default local dev origin, and the exact
+   `/auth/oauth` URL for each trusted preview or other local origin being tested. Do not
+   allow arbitrary preview domains. OAuth invitation context is stored in a short-lived,
+   HttpOnly cookie, so the app callback itself does not need invitation query variants.
+5. Before production rollout, rehearse both real providers in a dedicated browser profile:
+   create a trainer from an invitation without joining early, return to an existing trainer,
+   cancel and retry, and connect a different-email identity from settings. Confirm the trainer
+   and series stay the same and email/password still works. Use only dedicated test accounts.
+   The isolated Playwright fixture proves app behavior, not provider credentials, consent,
+   Supabase linking settings or the hosted redirect allowlist.
 
 ### Troubleshooting
 

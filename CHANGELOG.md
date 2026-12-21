@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.1.2 — 2026-12-20
+
+- Continue with Google or Discord, or keep using email and password. Invitations stay with you
+  through sign-in and trainer creation; joining a series still requires your confirmation.
+- Connect Google or Discord from **Profile & settings** to keep your existing trainer and
+  series, including when the provider uses a different email. Connected methods appear there.
+  Accounts created with a social provider can also set a password.
+- Cancelled, expired or unavailable connections return a clear message without blocking email
+  sign-in. Returning to the page restores the social sign-in buttons.
+- Find the public privacy policy and current app version in the footer, before or after signing in.
+- Development and deployment now use the pinned pnpm version and frozen lockfile installs.
+
+No new database migration is needed. Before rollout, configure both providers, enable manual
+identity linking in Supabase Auth and allow the app's `/auth/oauth` callback. Existing accounts
+are not merged or moved. Follow the [provider setup and rehearsal](README.md#social-sign-in-setup);
+real provider consent and callbacks must be verified separately from the isolated browser suite.
+
 ## 1.0.1 — 2026-12-20
 
 [Open PokeDrafter](https://pokedrafter.chrisobando.dev) to pick up your series where you left off.

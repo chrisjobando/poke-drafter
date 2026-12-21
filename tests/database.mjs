@@ -19,10 +19,13 @@ for (const file of (await readdir(migrations)).filter((name) => name.endsWith('.
 }
 
 const trainers = new Map();
+const identities = new Map();
+const oauthCodes = new Map();
 for (const name of ['Ada', 'Ben', 'Cam']) {
 	const id = crypto.randomUUID();
 	const email = `${name.toLowerCase()}@example.invalid`;
 	trainers.set(email, { sub: id, email });
+	identities.set(id, new Set(['email']));
 	await db.query('insert into auth.users values ($1)', [id]);
 	await db.query('insert into trainers(auth_id, display_name) values ($1, $2)', [id, name]);
 }
@@ -60,7 +63,27 @@ export function createServerClient(url, key, { cookies }) {
 	function signIn(email) {
 		if (!trainers.has(email)) throw new Error('Unknown test trainer');
 		cookies.setAll([{ name: 'test-trainer', value: email, options: { secure: false } }], {});
-		return { error: null };
+		return { data: { user: { id: trainers.get(email).sub, email } }, error: null };
+	}
+	async function startOAuth({ provider, options }, linking) {
+		if (!['google', 'discord'].includes(provider)) throw new Error('Unexpected OAuth provider');
+		if (linking && !claims) throw new Error('Expected an authenticated linking request');
+		if (cookies.getAll().some((cookie) => cookie.name === 'test-oauth-unavailable')) {
+			return { data: { url: null }, error: { code: 'provider_disabled' } };
+		}
+		const callback = new URL(options.redirectTo);
+		if (callback.origin !== url || !options.skipBrowserRedirect) {
+			throw new Error('Unexpected OAuth callback or browser redirect');
+		}
+		const email = linking
+			? claims.email
+			: provider === 'discord'
+				? 'ada@example.invalid'
+				: `${crypto.randomUUID()}@example.invalid`;
+		const code = crypto.randomUUID();
+		oauthCodes.set(code, { email, provider });
+		callback.searchParams.set('code', code);
+		return { data: { url: callback.href }, error: null };
 	}
 	const query = (sql, values) =>
 		db.transaction(async (tx) => {
@@ -76,11 +99,29 @@ export function createServerClient(url, key, { cookies }) {
 			async signInWithPassword({ email }) {
 				return signIn(email);
 			},
+			async signInWithOAuth(credentials) {
+				return startOAuth(credentials, false);
+			},
+			async linkIdentity(credentials) {
+				return startOAuth(credentials, true);
+			},
+			async getUserIdentities() {
+				if (!claims) throw new Error('Expected an authenticated identity lookup');
+				return {
+					data: {
+						identities: [...(identities.get(claims.sub) ?? [])].map((provider) => ({
+							provider
+						}))
+					},
+					error: null
+				};
+			},
 			async signUp({ email, options }) {
 				if (trainers.has(email)) throw new Error('Test account already exists');
 				const sub = crypto.randomUUID();
 				await db.query('insert into auth.users values ($1)', [sub]);
 				trainers.set(email, { sub, email });
+				identities.set(sub, new Set(['email']));
 				queueMail(email, options.emailRedirectTo, url);
 				return { data: { session: null }, error: null };
 			},
@@ -96,6 +137,18 @@ export function createServerClient(url, key, { cookies }) {
 				return { error: null };
 			},
 			async exchangeCodeForSession(code) {
+				const oauth = oauthCodes.get(code);
+				if (oauth) {
+					oauthCodes.delete(code);
+					if (!trainers.has(oauth.email)) {
+						const sub = crypto.randomUUID();
+						await db.query('insert into auth.users values ($1)', [sub]);
+						trainers.set(oauth.email, { sub, email: oauth.email });
+						identities.set(sub, new Set());
+					}
+					identities.get(trainers.get(oauth.email).sub).add(oauth.provider);
+					return signIn(oauth.email);
+				}
 				if (!mail || code !== mail.code) return { error: { code: 'expired' } };
 				const { email } = mail;
 				mail = undefined;

@@ -36,3 +36,9 @@ export const LoginSchema = z.object({
 	email: email(),
 	password: password()
 });
+
+export const OAuthProviderSchema = z.enum(['google', 'discord']);
+export const OAuthSchema = z.object({
+	provider: OAuthProviderSchema,
+	intent: z.enum(['signin', 'link'])
+});

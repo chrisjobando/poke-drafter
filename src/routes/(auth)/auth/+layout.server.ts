@@ -1,5 +1,6 @@
 import { redirect } from '@sveltejs/kit';
 import { afterAuth, inviteFrom } from '#lib/db/schema/SeriesSchema.ts';
+import { oauthNotice } from '#lib/auth.ts';
 
 // Interfaces
 import type { LayoutServerLoad } from './$types';
@@ -19,5 +20,5 @@ export const load: LayoutServerLoad = async ({ url, locals: { getClaims } }) => 
 	if (claims && !authRoutes.includes(url.pathname)) {
 		throw redirect(303, afterAuth(url));
 	}
-	return { invite: inviteFrom(url) };
+	return { invite: inviteFrom(url), oauthNotice: oauthNotice(url) };
 };

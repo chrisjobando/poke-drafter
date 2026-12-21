@@ -7,6 +7,7 @@
 	import ProfileMenu, { type MenuUser } from './ProfileMenu.svelte';
 	import ThemePicker from './ThemePicker.svelte';
 	import type { Snippet } from 'svelte';
+	import { version } from '../../../package.json';
 	import '../../app.css';
 
 	interface Props {
@@ -54,6 +55,23 @@
 		>
 			{@render children()}
 		</main>
+		<footer class="relative border-t border-line">
+			<div class="page-width flex flex-wrap items-center justify-between gap-x-4 py-2 text-sm">
+				<a
+					href={resolve('/privacy')}
+					class="inline-flex min-h-11 items-center"
+					aria-current={page.url.pathname === resolve('/privacy') ? 'page' : undefined}
+				>
+					Privacy policy
+				</a>
+				<a
+					href="https://github.com/chrisjobando/poke-drafter/releases"
+					class="inline-flex min-h-11 items-center"
+				>
+					PokeDrafter v{version}
+				</a>
+			</div>
+		</footer>
 	</div>
 {/snippet}
 

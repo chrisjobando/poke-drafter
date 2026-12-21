@@ -3,7 +3,7 @@
 	import { resolve } from '$app/paths';
 	import { Button, TextField } from '@chrisjobando/obando-ui/svelte';
 	import { createAuthSubmission } from '#lib/components/forms/authSubmission.svelte.ts';
-	import { FormMessage } from '#lib/components/forms/index.ts';
+	import { FormMessage, SocialAuth } from '#lib/components/forms/index.ts';
 	import type { PageProps } from './$types';
 
 	const { form, data }: PageProps = $props();
@@ -15,7 +15,7 @@
 	<meta name="description" content="Sign in to PokeDrafter" />
 </svelte:head>
 
-<form class="auth-form" method="post" use:enhance={submission.submit}>
+<div class="auth-form">
 	<div class="grid gap-2">
 		<h1>Welcome back</h1>
 		<p>
@@ -24,32 +24,37 @@
 				: 'Sign in to host a series or rejoin your group.'}
 		</p>
 	</div>
-	{#if !submission.pending}
-		<FormMessage form={submission.failure ?? form} />
-	{/if}
-	<TextField
-		label="Email address"
-		id="email"
-		type="email"
-		name="email"
-		autocomplete="email"
-		placeholder="trainer@example.com"
-		required
-		value={form?.email}
-		error={form?.errors?.email}
-	/>
-	<TextField
-		label="Password"
-		id="password"
-		type="password"
-		name="password"
-		autocomplete="current-password"
-		required
-		error={form?.errors?.password}
-	/>
-	<Button type="submit" class="mt-1" busy={submission.pending}>
-		{submission.pending ? 'Signing in…' : 'Sign in'}
-	</Button>
+	<FormMessage form={data.oauthNotice} />
+	<SocialAuth invite={data.invite} />
+	<p class="text-center text-sm">Or sign in with email</p>
+	<form class="grid gap-5" method="post" use:enhance={submission.submit}>
+		{#if !submission.pending}
+			<FormMessage form={submission.failure ?? form} />
+		{/if}
+		<TextField
+			label="Email address"
+			id="email"
+			type="email"
+			name="email"
+			autocomplete="email"
+			placeholder="trainer@example.com"
+			required
+			value={form?.email}
+			error={form?.errors?.email}
+		/>
+		<TextField
+			label="Password"
+			id="password"
+			type="password"
+			name="password"
+			autocomplete="current-password"
+			required
+			error={form?.errors?.password}
+		/>
+		<Button type="submit" class="mt-1" busy={submission.pending}>
+			{submission.pending ? 'Signing in…' : 'Sign in'}
+		</Button>
+	</form>
 	<a
 		class="justify-self-center text-sm"
 		href={resolve(
@@ -65,4 +70,4 @@
 			Create an account
 		</a>
 	</p>
-</form>
+</div>

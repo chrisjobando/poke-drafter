@@ -4,7 +4,7 @@
 	import { Button, TextField } from '@chrisjobando/obando-ui/svelte';
 	import { ThemePicker } from '#lib/components/index.ts';
 	import { createAuthSubmission } from '#lib/components/forms/authSubmission.svelte.ts';
-	import { FormMessage, PortraitEditor } from '#lib/components/forms/index.ts';
+	import { FormMessage, PortraitEditor, SocialAuth } from '#lib/components/forms/index.ts';
 	import type { PageProps } from './$types';
 
 	const { data, form }: PageProps = $props();
@@ -48,7 +48,15 @@
 	<section class="ob-surface ob-stack">
 		<h2>Sign-in details</h2>
 		{#if data.email}<p class="text-muted">{data.email}</p>{/if}
-		<a class="justify-self-start" href={resolve('/(auth)/auth/reset-password')}>Change password</a>
+		<p class="text-sm text-muted">
+			Connect Google or Discord here to keep using this trainer, even with a different email. An
+			identity already used by another account cannot be moved here.
+		</p>
+		<FormMessage form={data.oauthNotice} />
+		<SocialAuth intent="link" connected={data.connectedProviders} />
+		<a class="justify-self-start" href={resolve('/(auth)/auth/reset-password')}>
+			{data.connectedProviders.includes('email') ? 'Change password' : 'Set a password'}
+		</a>
 	</section>
 	<p class="text-center text-sm text-muted">PokeDrafter v{data.version}</p>
 </div>

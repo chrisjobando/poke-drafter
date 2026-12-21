@@ -36,6 +36,22 @@ async function confirmSignup(page: Page) {
 	await expect(page.getByRole('heading', { name: 'Create your trainer' })).toBeVisible();
 }
 
+test('the privacy policy is public and remains accessible after sign-in', async ({ page }) => {
+	await openPage(page, '/auth/signin');
+	await page.getByRole('contentinfo').getByRole('link', { name: 'Privacy policy' }).click();
+	await expect(page).toHaveURL(/\/privacy$/);
+	await expect(page.getByRole('heading', { name: 'Privacy policy', exact: true })).toBeVisible();
+	const publicResponse = await page.request.get('/privacy');
+	expect(publicResponse.status()).toBe(200);
+	expect(await publicResponse.text()).toContain('<h1');
+
+	await signIn(page, 'ada');
+	await page.getByRole('contentinfo').getByRole('link', { name: 'Privacy policy' }).click();
+	await expect(page).toHaveURL(/\/privacy$/);
+	await expect(page.getByRole('heading', { name: 'Privacy policy', exact: true })).toBeVisible();
+	await expect(page.locator('header summary')).toHaveText('Profile menu for Ada');
+});
+
 test('confirmed trainers can keep the default portrait and skip setup on return', async ({
 	page
 }) => {
@@ -187,6 +203,134 @@ test('password recovery handles an expired link and preserves the invitation', a
 });
 
 const unavailable = { 'x-test-pokemon': 'unavailable' };
+
+test('Google signup preserves an invitation through trainer creation without joining early', async ({
+	page,
+	browser,
+	baseURL
+}) => {
+	const host = await browser.newPage({ baseURL });
+	try {
+		await signIn(host, 'ada');
+		await createSeries(host, 'Social trainer circuit');
+		const invite = await host.getByLabel('Group invite link').inputValue();
+		await openPage(page, invite);
+		await page.getByRole('link', { name: 'Create an account' }).click();
+		await page.getByRole('button', { name: 'Continue with Google' }).click();
+		await expect(page.getByRole('heading', { name: 'Create your trainer' })).toBeVisible();
+		await page.getByLabel('Trainer name').fill('Nova');
+		await page.getByRole('button', { name: 'Start your journey' }).click();
+		await expect(page).toHaveURL(invite);
+		await expect(page.getByRole('button', { name: 'Join series' })).toBeVisible();
+		await expect(host.getByRole('heading', { name: 'Trainers (1)' })).toBeVisible();
+		await openPage(page, '/account');
+		await expect(page.getByText('Google connected', { exact: true })).toBeVisible();
+		await expect(page.getByRole('link', { name: 'Set a password' })).toBeVisible();
+	} finally {
+		await host.close();
+	}
+});
+
+test('Discord sign-in returns an existing trainer to the same account', async ({ page }) => {
+	await signIn(page, 'ada');
+	const before = await (await page.request.get('/_test/claims')).json();
+	await page.locator('header summary').click();
+	await page.getByRole('button', { name: 'Sign out' }).click();
+	await page.getByRole('button', { name: 'Continue with Discord' }).click();
+	await expect(page.getByRole('heading', { name: 'My series' })).toBeVisible();
+	expect(await (await page.request.get('/_test/claims')).json()).toEqual(before);
+	await expect(page.locator('header summary')).toHaveText('Profile menu for Ada');
+});
+
+test('connecting a provider keeps the trainer and rejects a different signed-in account on return', async ({
+	page,
+	context,
+	baseURL
+}) => {
+	await signIn(page, 'ben');
+	const before = await (await page.request.get('/_test/claims')).json();
+	await openPage(page, '/account');
+	await page.getByRole('button', { name: 'Connect Google', exact: true }).click();
+	await expect(page.getByText('Sign-in method connected.', { exact: true })).toBeVisible();
+	await expect(page.getByText('Google connected', { exact: true })).toBeVisible();
+	expect(await (await page.request.get('/_test/claims')).json()).toEqual(before);
+	await expect(page.getByRole('button', { name: 'Connect Google', exact: true })).toHaveCount(0);
+
+	const start = await page.request.post('/auth/oauth', {
+		headers: { origin: baseURL! },
+		form: { provider: 'discord', intent: 'link' },
+		maxRedirects: 0
+	});
+	expect(start.status()).toBe(303);
+	await context.addCookies([{ name: 'test-trainer', value: 'ada@example.invalid', url: baseURL! }]);
+	await openPage(page, start.headers().location);
+	await expect(page.getByText(/sign-in attempt expired/)).toBeVisible();
+	const after = await (await page.request.get('/_test/claims')).json();
+	expect(after.email).toBe('ada@example.invalid');
+	expect(after.sub).not.toBe(before.sub);
+	await expect(page.getByText('Sign-in method connected.', { exact: true })).toHaveCount(0);
+});
+
+test('cancelled and unavailable providers leave email sign-in and the invitation usable', async ({
+	page,
+	context,
+	baseURL
+}) => {
+	const invite = 'c'.repeat(64);
+	await openPage(page, `/auth/signin?invite=${invite}`);
+	const start = await page.request.post(`/auth/oauth?invite=${invite}`, {
+		headers: { origin: baseURL! },
+		form: { provider: 'discord', intent: 'signin' },
+		maxRedirects: 0
+	});
+	expect(start.status()).toBe(303);
+	const cancelled = new URL(start.headers().location);
+	cancelled.searchParams.delete('code');
+	cancelled.searchParams.set('error', 'access_denied');
+	cancelled.searchParams.set('error_description', '<untrusted provider text>');
+	await openPage(page, cancelled.href);
+	await expect(page.getByText(/sign-in was cancelled/i)).toBeVisible();
+	await expect(page).toHaveURL(new RegExp(`/auth/signin\\?oauth=cancelled&invite=${invite}$`));
+	await expect(page.getByText('<untrusted provider text>')).toHaveCount(0);
+	await context.addCookies([{ name: 'test-oauth-unavailable', value: '1', url: baseURL! }]);
+	await page.getByRole('button', { name: 'Continue with Google' }).click();
+	await expect(page.getByText(/sign-in method is unavailable/i)).toBeVisible();
+	await page.getByLabel('Email address').fill('ada@example.invalid');
+	await page.getByLabel('Password', { exact: true }).fill(crypto.randomUUID());
+	await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+	await expect(page).toHaveURL(`/join/${invite}`);
+});
+
+test('OAuth rejects unsupported providers, cross-origin starts and callbacks without browser context', async ({
+	page,
+	baseURL
+}) => {
+	const invalid = await page.request.post('/auth/oauth', {
+		headers: { origin: baseURL! },
+		form: { provider: 'github', intent: 'signin' }
+	});
+	expect(invalid.status()).toBe(400);
+	const crossOrigin = await page.request.post('/auth/oauth', {
+		headers: { origin: 'https://other.example.invalid' },
+		form: { provider: 'google', intent: 'signin' }
+	});
+	expect(crossOrigin.status()).toBe(403);
+	await openPage(page, '/auth/oauth?code=unrequested&next=https://other.example.invalid');
+	await expect(page).toHaveURL(/\/auth\/signin\?oauth=expired$/);
+	await expect(page.getByText(/sign-in attempt expired/)).toBeVisible();
+
+	const start = await page.request.post('/auth/oauth', {
+		headers: { origin: baseURL! },
+		form: { provider: 'google', intent: 'signin' },
+		maxRedirects: 0
+	});
+	expect(start.status()).toBe(303);
+	await openPage(page, '/auth/oauth?code=invalid');
+	await expect(page).toHaveURL(/\/auth\/signin\?oauth=expired$/);
+	expect(await (await page.request.get('/_test/claims')).json()).toBeNull();
+	await openPage(page, start.headers().location);
+	await expect(page).toHaveURL(/\/auth\/signin\?oauth=expired$/);
+});
 
 test('mobile preparation retries basic details without allowing a pick', async ({ page }) => {
 	await signIn(page, 'ada');
