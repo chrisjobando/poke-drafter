@@ -1,6 +1,8 @@
 # Changelog
 
-## 1.0.1 — Unreleased
+## 1.0.1 — 2026-12-20
+
+[Open PokeDrafter](https://pokedrafter.chrisobando.dev) to pick up your series where you left off.
 
 - Find the Pokédex directly below your turn and shortlist. Scouting, round order and activity
   are still available below the device. Open **Turn alerts** to change sound and notifications.
@@ -12,6 +14,9 @@
   get brief visual feedback that respects reduced motion.
 - Hosts can jump to pending results. Win, Loss and Clear stay aligned, with save confirmation
   beside the trainer.
+
+No database migration is needed for this update. Favorites and shortlists remain in the browser
+where you saved them.
 
 ## 1.0.0 — 2026-12-20
 
