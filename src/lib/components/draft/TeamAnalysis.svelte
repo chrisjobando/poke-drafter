@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { analyzeTeam } from '#lib/typeChart.ts';
 	import type { TeamPokemon } from '#lib/db/schema/DatabaseTypes.ts';
-	import { TypeBadges } from '../pokemon/index.ts';
+	import { TypeBadges, typeColors } from '../pokemon/index.ts';
 
 	interface Props {
 		name: string;
@@ -51,7 +51,13 @@
 					<tbody>
 						{#each rows as row (row.type)}
 							<tr class="border-t border-line/20">
-								<th scope="row" class="py-1 text-left"><TypeBadges types={[row.type]} /></th>
+								<th scope="row" class="py-1 text-left">
+									<span class="flex">
+										<span class="type-badge" style:--type-color={typeColors[row.type]}>
+											{row.type}
+										</span>
+									</span>
+								</th>
 								<td class={row.exposed ? 'font-bold text-focus' : ''}>{row.weak}</td>
 								<td>{row.resistant}</td>
 								<td>{row.immune}</td>
