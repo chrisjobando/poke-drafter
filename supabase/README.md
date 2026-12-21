@@ -1,9 +1,9 @@
 # Supabase
 
 Schema, row level security (RLS) policies and the CLI config for the hosted PokeDrafter project.
-The Supabase CLI is a dev dependency, so run it with `npx supabase`. Log in once with
-`npx supabase login`, then link each clone with
-`npx supabase link --project-ref fenbegitxegtkfntmodc` so `db push` knows which project to target.
+The Supabase CLI is a dev dependency, so run it with `pnpm exec supabase`. Log in once with
+`pnpm exec supabase login`, then link each clone with
+`pnpm exec supabase link --project-ref fenbegitxegtkfntmodc` so `db push` knows which project to target.
 
 ## Migrations
 
@@ -11,15 +11,15 @@ Every schema change is a new file in `migrations/`, named `YYYYMMDDHHMMSS_short_
 timestamp, snake_case name). Never edit a migration that has already been applied; add a new one.
 
 ```bash
-npx supabase migration new add_trade_requests   # creates migrations/<timestamp>_add_trade_requests.sql
-npx supabase db push --remote --skip-vault --dry-run   # preview pending migrations
-npx supabase db push --remote --skip-vault             # apply them to the linked project
-npm run db:pull                                 # regenerates src/lib/db/types.ts
+pnpm exec supabase migration new add_trade_requests   # creates migrations/<timestamp>_add_trade_requests.sql
+pnpm exec supabase db push --remote --skip-vault --dry-run   # preview pending migrations
+pnpm exec supabase db push --remote --skip-vault             # apply them to the linked project
+pnpm db:pull                                 # regenerates src/lib/db/types.ts
 ```
 
 `db push` defaults to the local database. `--remote` targets the linked project and
 `--skip-vault` leaves Vault secrets unchanged. After applying the hosted migrations, run
-`npm run db:pull`, then `npm run check`, and commit the regenerated `src/lib/db/types.ts` with the
+`pnpm db:pull`, then `pnpm check`, and commit the regenerated `src/lib/db/types.ts` with the
 migration.
 
 ## RLS expectations
@@ -98,7 +98,7 @@ psql -v ON_ERROR_STOP=1 -f supabase/tests/private_series.sql
 psql -v ON_ERROR_STOP=1 -f supabase/tests/series_gyms.sql
 ```
 
-Generate local types with `npx supabase gen types typescript --schema public` against that stack;
-`npm run db:pull` instead reads the hosted schema.
+Generate local types with `pnpm exec supabase gen types typescript --schema public` against that stack;
+`pnpm db:pull` instead reads the hosted schema.
 
 `.temp/` is local CLI state and is not committed.

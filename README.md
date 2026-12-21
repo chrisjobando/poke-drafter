@@ -39,16 +39,19 @@ turn alerts, host controls and standings.
 
 ## Setup
 
-Requires Node.js 22.17 or newer (SvelteKit 3's minimum; CI uses 24) and npm.
+Requires Node.js 22.17 or newer (SvelteKit 3's minimum; CI uses 24) and pnpm 10.33.1,
+pinned in `package.json`. With Corepack installed, run `corepack enable pnpm` once;
+otherwise follow the [pnpm installation guide](https://pnpm.io/installation).
+Commit `pnpm-lock.yaml` when dependencies change; don't generate npm or Yarn lockfiles.
 
-When running `npm run dev` or `npm run demo` on localhost, the **Local preview** toolbar switches
+When running `pnpm dev` or `pnpm demo` on localhost, the **Local preview** toolbar switches
 between Mobile (390px), Tablet (768px) and Desktop (1280px or wider) without reloading the app.
 The preview scales down to fit and remembers the view for that tab. The toolbar is absent from
 production builds. Changing the view does not change which database the app uses.
 
 ### Local demo (no Supabase or PokéAPI)
 
-Run `npm ci` once, then `npm run demo` and open [the simulator](http://127.0.0.1:5312/).
+Run `pnpm install --frozen-lockfile` once, then `pnpm demo` and open [the simulator](http://127.0.0.1:5312/).
 No `.env`, account or database is needed. This separate SvelteKit app in `src/demo` shares the
 board components and styles, not the production hooks, page actions, Realtime client or API
 lookups. It uses 33 local species with initials instead of remote sprites.
@@ -75,18 +78,18 @@ The home page (`/`) opens [My series](#private-series) at `/series`. Create a pr
 or review an invitation. The server advances turns automatically after each accepted pick.
 
 ```bash
-npm ci
+pnpm install --frozen-lockfile
 cp .env.example .env   # then fill in your Supabase project URL and anon (publishable) key
-npm run dev            # http://localhost:5173
+pnpm dev               # http://localhost:5173
 ```
 
 `PUBLIC_SUPABASE_URL` and `PUBLIC_SUPABASE_ANON_KEY` are declared in `src/env.ts` and validated
 when Vite starts, so `dev`, `build`, `check` and `test` all need them. Placeholder values are fine
 for `check` and `test`.
 
-`npm ci` installs Obando UI from the versioned archive in `vendor/`. To upgrade, copy the
+`pnpm install --frozen-lockfile` installs Obando UI from the versioned archive in `vendor/`. To upgrade, copy the
 [verified archive](https://github.com/chrisjobando/obando-ui#local-package-archive) into that
-directory, run `npm install ./vendor/obando-ui-<version>.tgz`, and keep the archive, manifest and
+directory, run `pnpm add ./vendor/obando-ui-<version>.tgz`, and keep the archive, manifest and
 lockfile together. The package includes the library and font licenses. Import its stylesheet once
 in `src/app.css` and components from `@chrisjobando/obando-ui/svelte`. The theme control defaults
 to the system preference and stores explicit light or dark choices in the browser.
@@ -95,35 +98,35 @@ Database changes go through migrations in `supabase/migrations` (see
 [supabase/README.md](supabase/README.md)):
 
 ```bash
-npx supabase login       # once, so the CLI can reach the hosted project
-npx supabase link --project-ref fenbegitxegtkfntmodc   # once per clone
-npx supabase db push --remote --skip-vault   # apply pending migrations to the linked project
-npm run db:pull          # regenerate src/lib/db/types.ts and commit it
+pnpm exec supabase login       # once, so the CLI can reach the hosted project
+pnpm exec supabase link --project-ref fenbegitxegtkfntmodc   # once per clone
+pnpm exec supabase db push --remote --skip-vault   # apply pending migrations to the linked project
+pnpm db:pull                   # regenerate src/lib/db/types.ts and commit it
 ```
 
 ## Scripts
 
-| Script                | What it does                                                        |
-| --------------------- | ------------------------------------------------------------------- |
-| `npm run dev`         | Start the Vite dev server                                           |
-| `npm run demo`        | Run the isolated local draft simulator on port 5312                 |
-| `npm run build`       | Production build (Vercel output)                                    |
-| `npm run preview`     | Preview the production build                                        |
-| `npm run check`       | `svelte-kit sync` + `svelte-check` type checking                    |
-| `npm run check:watch` | Type checking in watch mode                                         |
-| `npm run lint`        | `prettier --check` + ESLint                                         |
-| `npm run format`      | Format everything with Prettier                                     |
-| `npm test`            | Run the Vitest suite once                                           |
-| `npm run test:e2e`    | Run isolated Chromium tests for account and multiplayer flows       |
-| `npm run db:pull`     | Generate `src/lib/db/types.ts` from the hosted schema (needs login) |
+| Script             | What it does                                                        |
+| ------------------ | ------------------------------------------------------------------- |
+| `pnpm dev`         | Start the Vite dev server                                           |
+| `pnpm demo`        | Run the isolated local draft simulator on port 5312                 |
+| `pnpm build`       | Production build (Vercel output)                                    |
+| `pnpm preview`     | Preview the production build                                        |
+| `pnpm check`       | `svelte-kit sync` + `svelte-check` type checking                    |
+| `pnpm check:watch` | Type checking in watch mode                                         |
+| `pnpm lint`        | `prettier --check` + ESLint                                         |
+| `pnpm format`      | Format everything with Prettier                                     |
+| `pnpm test`        | Run the Vitest suite once                                           |
+| `pnpm test:e2e`    | Run isolated Chromium tests for account and multiplayer flows       |
+| `pnpm db:pull`     | Generate `src/lib/db/types.ts` from the hosted schema (needs login) |
 
-Before opening a PR, run `npm run check`, `npm run lint`, `npm test` and `npm run test:e2e`.
-Linux CI also runs `npm run build` to verify the production output without deploying it.
+Before opening a PR, run `pnpm check`, `pnpm lint`, `pnpm test` and `pnpm test:e2e`.
+Linux CI also runs `pnpm build` to verify the production output without deploying it.
 
 ### Browser tests
 
-After `npm ci`, run `npx playwright install --only-shell chromium` once (add `--with-deps`
-on Linux if needed). `npm run test:e2e` starts its own SvelteKit server on `127.0.0.1:5399`.
+After `pnpm install --frozen-lockfile`, run `pnpm exec playwright install --only-shell chromium` once (add `--with-deps`
+on Linux if needed). `pnpm test:e2e` starts its own SvelteKit server on `127.0.0.1:5399`.
 Leave the port free. No `.env`, hosted project or Docker daemon is needed.
 
 The suite uses the app's routes and form actions with synthetic trainers. It applies the SQL
@@ -313,8 +316,10 @@ Apply the [database migrations](supabase/README.md#migrations) through
 `20261221013050_trainer_palette_options.sql` before deploying this version. The dashboard
 requires `series_lobby_snapshot`, and the new portrait choices need the expanded constraint.
 
-1. Import the repository into Vercel from `main` using the SvelteKit preset, repository root,
-   Node.js 24 and `npm run build`. Set `PUBLIC_SUPABASE_URL` and `PUBLIC_SUPABASE_ANON_KEY`
+1. Import the repository into Vercel from `main` using the SvelteKit preset, repository root
+   and Node.js 24. `vercel.json` sets `pnpm install --frozen-lockfile` as the install command
+   and `pnpm build` as the build command. Enable Corepack (`ENABLE_EXPERIMENTAL_COREPACK=1`) so Vercel uses the
+   `packageManager` version. Set `PUBLIC_SUPABASE_URL` and `PUBLIC_SUPABASE_ANON_KEY`
    in the production environment before building. Use the public browser key, never a service key.
 2. In Supabase Auth, set the site URL to your deployed HTTPS origin and allow the app's
    `/auth/confirm` callback with both `invite` and `next` query variants, including
@@ -330,7 +335,7 @@ requires `series_lobby_snapshot`, and the new portrait choices need the expanded
    badge corrections update both standings. This rehearsal writes real data; archive the
    completed test group when finished.
 
-On Windows, `npm run build` can fail with `EPERM` when `adapter-vercel` creates symlinks.
+On Windows, `pnpm build` can fail with `EPERM` when `adapter-vercel` creates symlinks.
 Enable Windows Developer Mode or build on Linux, then rerun the build. This permission issue
 doesn't affect `check`, `lint` or `test`.
 
@@ -351,5 +356,5 @@ Use `/release` to prepare a version or publish a verified deployment on GitHub.
 `.github/mcp.json` (Copilot CLI/app) and
 `.vscode/mcp.json` (VS Code) add the Svelte MCP server and a read-only Supabase MCP server for
 this project (sign in with OAuth on first use). `.github/github-app.yml` defines Setup/Run/Verify
-scripts for the GitHub Copilot app; Setup runs `npm install` and `scripts/copy-env.mjs`, which
+scripts for the GitHub Copilot app; Setup runs `pnpm install --frozen-lockfile` and `scripts/copy-env.mjs`, which
 copies the root checkout's `.env` into new worktrees.
