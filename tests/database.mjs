@@ -168,10 +168,13 @@ export function createServerClient(url, key, { cookies }) {
 			} else if (
 				[
 					'join_series',
+					'manage_series',
 					'share_gym_preview',
 					'start_series_gym',
+					'start_scouted_gym',
 					'control_series_draft',
-					'pick_series_species'
+					'pick_series_species',
+					'finish_series'
 				].includes(name)
 			) {
 				const id = name === 'join_series' ? result.data : args.target_id;

@@ -35,11 +35,12 @@
 	let conflict = $state<{ message: string; revision: number }>();
 	let capture = $state<Capture>();
 	const arriving = $derived(capture && board.last?.name === capture.name);
+	let watcher: ReturnType<typeof watchSeries>;
 
 	$effect(() => {
 		const gym = gymId;
 		let last = untrack(() => board.last?.number ?? 0);
-		return watchSeries(
+		watcher = watchSeries(
 			client,
 			seriesId,
 			complete ? { gymId: gym } : 'draft',
@@ -58,7 +59,19 @@
 				}
 			}
 		);
+		return watcher.stop;
 	});
+
+	async function committed(revision: number) {
+		const gym = gymId;
+		await watcher.refreshTo(revision);
+		if (gymId === gym && board.revision < revision) {
+			conflict = {
+				message: 'Pick saved. Refresh to see the latest board.',
+				revision: board.revision
+			};
+		}
+	}
 
 	async function refresh() {
 		await invalidate(`series:${seriesId}`);
@@ -338,7 +351,9 @@
 				resetKey={`${gymId}:${board.current?.number}`}
 				drafted={board.drafted}
 				{scouting}
+				oncommitted={committed}
 				preview={form?.success && 'selectedPokemon' in form ? form.selectedPokemon : undefined}
+				previewNotice={form?.success && 'detailStatus' in form ? form.message : undefined}
 				onpick={(pick) => {
 					conflict = undefined;
 					capture = pick;

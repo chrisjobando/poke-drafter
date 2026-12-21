@@ -13,20 +13,15 @@ export function watchSeries(
 	updated?: () => void
 ) {
 	let stopped = false;
-	let refreshing = false;
+	let refreshing: Promise<void> | undefined;
 	let queued = false;
+	let target = 0;
 	let subscribed = false;
 	function offline() {
 		connection(true);
 	}
-	async function refresh() {
-		if (stopped) return;
-		if (!navigator.onLine) return offline();
-		if (refreshing) {
-			queued = true;
-			return;
-		}
-		refreshing = true;
+	async function read() {
+		let retried = 0;
 		try {
 			do {
 				queued = false;
@@ -37,15 +32,35 @@ export function watchSeries(
 					if (!stopped) offline();
 					return;
 				}
-				if (!stopped) {
-					connection(!subscribed || !navigator.onLine);
-					updated?.();
+				if (stopped) return;
+				// A snapshot may already include events that arrived while it was loading.
+				const behind = target > 0 && revision(id) < target;
+				if (behind && target !== retried) {
+					retried = target;
+					queued = true;
 				}
-			} while (queued && !stopped);
+				connection(!subscribed || !navigator.onLine || (behind && !queued));
+				updated?.();
+			} while (queued && !stopped && navigator.onLine);
 		} finally {
-			refreshing = false;
+			refreshing = undefined;
 		}
 	}
+
+	function refresh() {
+		if (stopped) return;
+		if (!navigator.onLine) return offline();
+		if (refreshing) queued = true;
+		else refreshing = read();
+	}
+
+	async function refreshTo(revisionNumber: number) {
+		if (stopped || revision(id) >= revisionNumber) return;
+		target = Math.max(target, revisionNumber);
+		if (!refreshing) refresh();
+		await refreshing;
+	}
+
 	// Supabase reuses topics, and the previous page's unsubscribe may still be pending.
 	const channel = client.channel(`series:${id}:${++subscription}`);
 	if (typeof scope === 'string') {
@@ -58,7 +73,8 @@ export function watchSeries(
 				...(scope === 'list' ? {} : { filter: `id=eq.${id}` })
 			},
 			({ new: row }) => {
-				if (row.revision > revision(row.id)) void refresh();
+				if (scope === 'draft') void refreshTo(row.revision);
+				else if (row.revision > revision(row.id)) refresh();
 			}
 		);
 	}
@@ -85,11 +101,12 @@ export function watchSeries(
 	window.addEventListener('online', refresh);
 	// Removed members can no longer receive their former series' RLS-scoped updates.
 	if (scope === 'list' || scope === 'lobby') window.addEventListener('focus', refresh);
-	return () => {
+	function stop() {
 		stopped = true;
 		window.removeEventListener('offline', offline);
 		window.removeEventListener('online', refresh);
 		window.removeEventListener('focus', refresh);
 		void client.removeChannel(channel);
-	};
+	}
+	return { stop, refreshTo };
 }

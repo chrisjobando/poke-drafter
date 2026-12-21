@@ -113,5 +113,6 @@ export async function getBoard(locals: App.Locals, seriesId: string, gymId: stri
 		error(500, 'Could not load this gym.');
 	}
 	if (!data) error(404, 'Gym not found.');
-	return { ...projectBoard(data, viewer), seriesId, gymId };
+	const board = projectBoard(data, viewer);
+	return { ...board, drafted: board.myTurn ? board.drafted : undefined, seriesId, gymId };
 }

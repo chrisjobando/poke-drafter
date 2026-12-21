@@ -1,8 +1,7 @@
 <script lang="ts">
-	import { enhance, type SubmitFunction } from '$app/forms';
+	import { enhance } from '$app/forms';
 	import { Notice } from '@chrisjobando/obando-ui/svelte';
-	import type { IPokemonDetails } from '#lib/db/schema/DatabaseTypes.ts';
-	import type { IPokemonSelection } from '../store/pokemonSelectionStore.svelte.ts';
+	import type { IPokemonSelection, PreviewSubmit } from '../store/pokemonSelectionStore.svelte.ts';
 	import type { Favorites } from '../store/favorites.svelte.ts';
 	import PickIndicator from '../pokemon/PickIndicator.svelte';
 	import { recommendations, searchDex, type DexEntry } from '#lib/series/pokedex.ts';
@@ -12,7 +11,7 @@
 		entries: DexEntry[];
 		favorites: Favorites;
 		selectedId?: number;
-		submit: SubmitFunction<{ selectedPokemon: IPokemonDetails }, { message: string }>;
+		submit: PreviewSubmit;
 		onclear: () => void;
 		onbrowse: (favoritesOnly: boolean) => void;
 		disabled: boolean;

@@ -1,9 +1,12 @@
 import { fail } from '@sveltejs/kit';
-import type { EvolutionStage } from '#lib/db/schema/DatabaseTypes.ts';
+import { PokenodeError } from 'pokenode-ts';
+import type { EvolutionStage, IPokemonDetails } from '#lib/db/schema/DatabaseTypes.ts';
 import { SpeciesName } from '#lib/db/schema/SeriesSchema.ts';
 import { fault, success } from '#lib/db/utils.ts';
 import { findSpecies } from '#lib/series/catalog.ts';
 import { getPokemonDetails } from '#lib/server/pokeapi.ts';
+import { getWeaknesses } from '#lib/typeChart.ts';
+import { capitalizeFirstLetter } from '#lib/utils.ts';
 import { requireTrainer } from './lobby.ts';
 
 function labelFamily(stage: EvolutionStage): EvolutionStage {
@@ -37,17 +40,35 @@ export async function previewPokemon(
 		return fail(500, fault('Could not check series access.'));
 	}
 	if (!data) return fail(404, fault(gymId ? 'Gym not found.' : 'Series not found.'));
+
+	let details: IPokemonDetails;
 	try {
-		const details = await getPokemonDetails(species.name);
-		return success('', {
-			selectedPokemon: {
-				...details,
-				name: species.name,
-				evolutionFamily: details.evolutionFamily && labelFamily(details.evolutionFamily)
-			}
-		});
+		details = await getPokemonDetails(species.name);
 	} catch (cause) {
-		console.error('Loading series preview failed', cause);
-		return fail(502, fault('Could not load this Pokémon. Try again.'));
+		// pokenode-ts wraps HTTP errors but passes Node's fetch failures through unchanged.
+		const transportFailure =
+			cause instanceof TypeError &&
+			cause.message === 'fetch failed' &&
+			cause.cause instanceof Error;
+		if (!PokenodeError.isPokenodeError(cause) && !transportFailure) throw cause;
+
+		const selectedPokemon: IPokemonDetails = {
+			name: species.name,
+			type: species.type,
+			weakness: getWeaknesses(species.type).map(capitalizeFirstLetter),
+			avatar_url: null,
+			evolutionFamily: null
+		};
+		return success('Basic preview. Live details are unavailable.', {
+			selectedPokemon,
+			detailStatus: 'basic' as const
+		});
 	}
+	return success('', {
+		selectedPokemon: {
+			...details,
+			name: species.name,
+			evolutionFamily: details.evolutionFamily && labelFamily(details.evolutionFamily)
+		}
+	});
 }

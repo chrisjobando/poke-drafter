@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { catalog, findSpecies } from '#lib/series/catalog.ts';
 import { findOpponent, pixelmonGyms } from '#lib/series/scouting.ts';
-import { projectBoard } from './board.ts';
+import { getBoard, projectBoard } from './board.ts';
+import { seriesLocals } from './fixture.ts';
 
 const ada = '00000000-0000-4000-8000-000000000001';
 const ben = '00000000-0000-4000-8000-000000000002';
@@ -27,6 +28,23 @@ const gym = {
 };
 
 describe('series gym board', () => {
+	it('sends availability only on an active turn while keeping the waiting board intact', async () => {
+		const load = (id: string, paused = false) =>
+			getBoard(
+				seriesLocals(id, async () => Response.json({ ...gym, paused })),
+				ada,
+				ben
+			);
+		const { drafted, ...waiting } = await load(ada);
+		expect(drafted).toBeUndefined();
+		expect(waiting.current?.name).toBe('Ben');
+		expect(waiting.mine.teamPokemonData[0].name).toBe('Pikachu');
+		expect((await load(ben, true)).drafted).toBeUndefined();
+		const active = await load(ben);
+		expect(active.drafted?.get('Mr. Mime')?.gym).toBe('Gym 1: Pewter');
+		expect(active.drafted?.get('Raichu')?.mine).toBe(true);
+	});
+
 	it('keeps one matching outfit per trainer when switching perspectives', () => {
 		const portrait = { style: 'Neutral', cut: 'Long', skin: 'Bronze', hair: 'Ink', outfit: 'Pine' };
 		const input = {

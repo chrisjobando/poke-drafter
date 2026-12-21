@@ -11,7 +11,11 @@
 	import type { IPokemonDetails } from '#lib/db/schema/DatabaseTypes.ts';
 	import type { Scouting } from '#lib/series/scouting.ts';
 	import { capitalizeFirstLetter } from '#lib/utils.ts';
-	import { createPokemonSelection, type DraftPick } from '../store/pokemonSelectionStore.svelte.ts';
+	import {
+		createPokemonSelection,
+		type DraftPick,
+		type PreviewSubmit
+	} from '../store/pokemonSelectionStore.svelte.ts';
 	import PickIndicator from '../pokemon/PickIndicator.svelte';
 	import PokemonInformationDisplay from '../pokemon/PokemonInformationDisplay.svelte';
 	import PokemonSearch from './PokemonSearch.svelte';
@@ -26,10 +30,12 @@
 		favorites?: Favorites;
 		resetKey?: string;
 		preview?: IPokemonDetails;
+		previewNotice?: string;
 		message?: string;
 		names?: string[];
 		drafted?: ReadonlyMap<string, DraftPick>;
 		onpick?: (capture: PlayerCapture) => void;
+		oncommitted?: (revision: number) => Promise<void>;
 		holdOpen?: boolean;
 		turn?: { number: number; revision: number };
 		scouting?: Scouting;
@@ -42,10 +48,12 @@
 		favorites = createFavorites(() => trainerId),
 		resetKey,
 		preview,
+		previewNotice,
 		message,
 		names,
 		drafted,
 		onpick,
+		oncommitted,
 		holdOpen = false,
 		turn,
 		scouting,
@@ -61,6 +69,7 @@
 	const selectedEntry = $derived(entries.find((entry) => entry.id === selectedId));
 	let lookup = $state<AbortController>();
 	let errorMessage = $derived(message);
+	let basicNotice = $derived(previewNotice);
 	let drawer = $state(false);
 	let browsing = $state(false);
 	let favoritesOnly = $state(false);
@@ -81,10 +90,15 @@
 	function clearPreview() {
 		cancelLookup();
 		selection.selectedPokemon = undefined;
+		basicNotice = undefined;
 		errorMessage = undefined;
 	}
 
-	onDestroy(() => lookup?.abort());
+	let destroyed = false;
+	onDestroy(() => {
+		destroyed = true;
+		lookup?.abort();
+	});
 
 	$effect(() => {
 		// Cancel stale lookups and close the phone dialog when the turn changes.
@@ -100,8 +114,6 @@
 		}
 	});
 
-	type PreviewSubmit = SubmitFunction<{ selectedPokemon: IPokemonDetails }, { message: string }>;
-
 	const submitPreview =
 		(fromFamily: boolean, fromBrowser = false): PreviewSubmit =>
 		({ controller, cancel, formData }) => {
@@ -111,12 +123,13 @@
 				// Keep the current entry visible until the next scan resolves.
 				cancelLookup();
 				errorMessage = undefined;
-				if (name === selection.selectedPokemon?.name) return cancel();
+				if (name === selection.selectedPokemon?.name && !basicNotice) return cancel();
 			} else {
 				clearPreview();
 			}
-			function showPreview(pokemon: IPokemonDetails) {
+			function showPreview(pokemon: IPokemonDetails, notice?: string) {
 				selection.selectedPokemon = pokemon;
+				basicNotice = notice;
 				if (!fromFamily) drawer = narrow && (!fromBrowser || browsing);
 			}
 			const cached = typeof name === 'string' && previews.get(name);
@@ -129,10 +142,14 @@
 				if (controller.signal.aborted) return;
 				lookup = undefined;
 				if (result.type === 'success' && result.data) {
-					const pokemon = result.data.selectedPokemon;
-					previews.set(pokemon.name, pokemon);
-					showPreview(pokemon);
+					const { selectedPokemon: pokemon, detailStatus, message } = result.data;
+					if (detailStatus !== 'basic') previews.set(pokemon.name, pokemon);
+					showPreview(pokemon, detailStatus === 'basic' ? message : undefined);
 				} else if (result.type === 'failure') {
+					if (result.status === 403 || result.status === 404) {
+						drawer = false;
+						clearPreview();
+					}
 					errorMessage = result.data?.message || 'Could not load this Pokémon.';
 				} else if (result.type === 'error') {
 					errorMessage = 'Could not load this Pokémon. Check your connection and try again.';
@@ -147,9 +164,22 @@
 		return submitPreview(false, true)(event);
 	};
 
-	const submitDraft: SubmitFunction<undefined, { message: string }> = ({ cancel, formElement }) => {
+	const submitDraft: SubmitFunction<{ revision: number }, { message: string }> = ({
+		action,
+		cancel,
+		formData,
+		formElement
+	}) => {
 		const pokemon = selection.selectedPokemon;
-		if (readOnly || drafting || lookup || !active || !pokemon || drafted?.has(pokemon.name))
+		if (
+			readOnly ||
+			drafting ||
+			lookup ||
+			!active ||
+			!pokemon ||
+			drafted?.has(pokemon.name) ||
+			formData.get('pokemon_name') !== pokemon.name
+		)
 			return cancel();
 		// A Realtime insert can clear the preview before the form response arrives.
 		const portrait = formElement
@@ -159,13 +189,21 @@
 		drafting = true;
 		errorMessage = undefined;
 		return async ({ result }) => {
+			// Realtime can close the Pokédex on the final pick before its POST returns.
+			if (
+				result.type === 'success' &&
+				portrait &&
+				action.pathname === location.pathname &&
+				!matchMedia('(prefers-reduced-motion: reduce)').matches
+			) {
+				onpick?.({ name: pokemon.name, portrait });
+			}
+			if (destroyed) return;
 			try {
 				if (result.type === 'success') {
 					browsing = false;
-					if (portrait && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
-						onpick?.({ name: pokemon.name, portrait });
-					}
-					await refreshAll();
+					if (oncommitted && result.data) await oncommitted(result.data.revision);
+					else await refreshAll();
 					drawer = false;
 					selection.pokemonName = '';
 					clearPreview();
@@ -198,13 +236,27 @@
 			use:enhance={submitPreview(true)}
 			aria-busy={!!lookup}
 		>
+			{#if basicNotice}
+				<div class="ob-cluster mb-2 text-sm">
+					<span role="status">{basicNotice}</span>
+					<button
+						type="submit"
+						name="pokemon_name"
+						value={pokemon.name}
+						class="min-h-11 cursor-pointer font-semibold text-focus underline"
+						disabled={drafting || !!lookup || !active}
+					>
+						{lookup ? 'Scanning…' : 'Retry details'}
+					</button>
+				</div>
+			{/if}
 			<PokemonInformationDisplay
 				{pokemon}
 				{drafted}
 				{scouting}
 				{favorites}
 				entry={selectedEntry}
-				inspecting={browsing}
+				inspecting={browsing || !!basicNotice}
 				disabled={drafting || !active}
 			/>
 		</form>

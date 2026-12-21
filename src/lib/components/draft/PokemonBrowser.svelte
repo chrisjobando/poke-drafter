@@ -1,10 +1,10 @@
 <script lang="ts">
-	import { enhance, type SubmitFunction } from '$app/forms';
+	import { enhance } from '$app/forms';
 	import { Button, Notice, Select } from '@chrisjobando/obando-ui/svelte';
 	import { untrack, type Snippet } from 'svelte';
 	import { flip } from 'svelte/animate';
 	import { prefersReducedMotion } from 'svelte/motion';
-	import type { IPokemonDetails } from '#lib/db/schema/DatabaseTypes.ts';
+	import type { PreviewSubmit } from '../store/pokemonSelectionStore.svelte.ts';
 	import { browseDex, recommendations, sortLabels, type DexEntry } from '#lib/series/pokedex.ts';
 	import { gymTypes } from '#lib/typeChart.ts';
 	import {
@@ -29,7 +29,7 @@
 		loading: boolean;
 		drafting: boolean;
 		message?: string;
-		submit: SubmitFunction<{ selectedPokemon: IPokemonDetails }, { message: string }>;
+		submit: PreviewSubmit;
 		children: Snippet;
 	}
 	const {

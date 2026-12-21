@@ -23,14 +23,15 @@
 		groups.filter((group) => group.myTurn).map((group) => `${group.id}:${group.turnNumber}`)
 	);
 	let offline = $state(false);
-	$effect(() =>
-		watchSeries(
-			client,
-			'list',
-			'list',
-			(id) => data.series.find((group) => group.id === id)?.revision ?? 0,
-			(value) => (offline = value)
-		)
+	$effect(
+		() =>
+			watchSeries(
+				client,
+				'list',
+				'list',
+				(id) => data.series.find((group) => group.id === id)?.revision ?? 0,
+				(value) => (offline = value)
+			).stop
 	);
 	const submit: SubmitFunction = ({ action, cancel }) => {
 		if (pending) return cancel();

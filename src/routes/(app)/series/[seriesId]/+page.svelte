@@ -70,14 +70,15 @@
 		};
 	};
 
-	$effect(() =>
-		watchSeries(
-			client,
-			seriesId,
-			'lobby',
-			() => lobby.revision,
-			(offline) => (disconnected = offline)
-		)
+	$effect(
+		() =>
+			watchSeries(
+				client,
+				seriesId,
+				'lobby',
+				() => lobby.revision,
+				(offline) => (disconnected = offline)
+			).stop
 	);
 </script>
 
@@ -115,7 +116,7 @@
 			</p>
 		{/if}
 	</div>
-	{#if !busy && form?.message}
+	{#if !busy && form?.message && !('detailStatus' in form)}
 		<div {@attach (node) => node.scrollIntoView({ block: 'nearest' })}>
 			<FormMessage {form} />
 		</div>
@@ -334,6 +335,7 @@
 					drafted={lobby.drafted}
 					scouting={lobby.preview}
 					preview={form?.success && 'selectedPokemon' in form ? form.selectedPokemon : undefined}
+					previewNotice={form?.success && 'detailStatus' in form ? form.message : undefined}
 				/>
 			{/key}
 		</section>
