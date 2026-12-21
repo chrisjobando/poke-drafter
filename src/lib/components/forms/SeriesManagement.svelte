@@ -39,8 +39,8 @@
 	};
 </script>
 
-<details class="border-t border-line/30 pt-3">
-	<summary class="cursor-pointer py-2 font-semibold">Manage series</summary>
+<details class="draft-disclosure border-b-0">
+	<summary>Manage series</summary>
 	<div class="ob-stack mt-3">
 		{#if !lobby.archived}
 			<form class="grid gap-3" method="POST" action="?/manage" use:enhance={submit}>

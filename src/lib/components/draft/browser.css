@@ -294,6 +294,11 @@
 	background: #cfebbe;
 	box-shadow: inset 0 2px #93bc8f;
 }
+.filter-summary {
+	display: block;
+	font-weight: 500;
+	line-height: 1.25;
+}
 .catalog-actions {
 	justify-content: space-between;
 	font-size: 0.82rem;
@@ -378,6 +383,18 @@
 	padding: 6px 4px;
 	max-height: min(15rem, 32dvh);
 	overflow: auto;
+}
+.dex-catalog.editing .catalog-console {
+	flex: 1;
+	min-height: 0;
+	grid-template-rows: auto minmax(8rem, 1fr) auto;
+}
+.dex-catalog.editing .catalog-filters {
+	max-height: none;
+	align-content: start;
+}
+.dex-catalog.editing .catalog-body {
+	display: none;
 }
 .type-keys {
 	flex-wrap: wrap;
@@ -608,6 +625,7 @@
 	line-height: 1.25;
 }
 .dex-catalog.compact .catalog-body {
+	min-height: min(12rem, var(--view-height, 100dvh) - 6rem);
 	grid-template-columns: minmax(0, 1fr);
 }
 .dex-catalog.compact .catalog-results form {
@@ -623,34 +641,31 @@
 	}
 }
 @media (prefers-reduced-motion: no-preference) {
-	.browse-dialog[open]::backdrop {
+	.browse-dialog.intro::backdrop {
 		animation: dex-backdrop 480ms ease-out;
 	}
 	.browse-dialog.closing::backdrop {
 		animation: dex-backdrop 230ms ease-in reverse both;
 	}
-	.browse-dialog[open] .pc-indicator span {
+	.browse-dialog.intro .pc-indicator span {
 		animation: dex-pulse 380ms ease-out 680ms;
 	}
-	.browse-dialog[open] .pc-indicator i {
+	.browse-dialog.intro .pc-indicator i {
 		animation: dex-pulse 180ms ease-in-out 710ms;
 	}
-	.browse-dialog[open] .pc-indicator i:nth-of-type(2) {
+	.browse-dialog.intro .pc-indicator i:nth-of-type(2) {
 		animation-delay: 790ms;
 	}
-	.browse-dialog[open] .pc-indicator i:nth-of-type(3) {
+	.browse-dialog.intro .pc-indicator i:nth-of-type(3) {
 		animation-delay: 870ms;
 	}
-	.catalog-body::after {
+	.browse-dialog.intro .catalog-body::after {
 		content: '';
 		position: absolute;
 		inset: 0 2px;
 		pointer-events: none;
 		background: linear-gradient(transparent 97%, #50eacc80 99.5%, #98ffef);
 		animation: dex-power 240ms ease-out 670ms both;
-	}
-	.catalog-inspector {
-		animation: dex-arrive 200ms var(--ob-ease) 750ms backwards;
 	}
 	.catalog-inspector .dex-readout {
 		transition: opacity var(--ob-press);
@@ -661,12 +676,6 @@
 	.browse-dialog.closing .catalog-body {
 		opacity: 0.5;
 		transition: opacity 150ms;
-	}
-	.browse-dialog.closing .catalog-body::after {
-		display: none;
-	}
-	.initialGrid .dex-record:nth-child(-n + 12) .record-button {
-		animation: dex-arrive 160ms var(--ob-ease) calc(650ms + var(--reveal-delay)) backwards;
 	}
 	.record-button {
 		transition: transform var(--ob-press);
@@ -682,12 +691,6 @@
 	@keyframes dex-backdrop {
 		from {
 			background: transparent;
-		}
-	}
-	@keyframes dex-arrive {
-		from {
-			transform: translateY(7px);
-			opacity: 0.35;
 		}
 	}
 	@keyframes dex-power {
@@ -768,6 +771,9 @@
 	.catalog-controls {
 		grid-template-columns: minmax(0, 1fr) max(7rem, 36%);
 	}
+	.catalog-controls .catalog-toggle:has(.filter-summary) svg {
+		display: none;
+	}
 	.catalog-search {
 		padding-inline: 6px;
 		gap: 3px;
@@ -792,7 +798,6 @@
 		font-size: 0.7rem;
 	}
 	.catalog-filters {
-		max-height: min(21rem, calc(var(--view-height, 100dvh) * 0.38));
 		gap: 8px;
 		padding: 5px;
 	}

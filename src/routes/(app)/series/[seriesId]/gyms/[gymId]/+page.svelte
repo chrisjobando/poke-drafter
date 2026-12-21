@@ -13,6 +13,7 @@
 		type Capture
 	} from '#lib/components/draft/index.ts';
 	import { TEAM_SIZE } from '#lib/constants.ts';
+	import { badgeCue } from '#lib/components/draft/turnCue.svelte.ts';
 	import { FormMessage, RefreshSeries } from '#lib/components/forms/index.ts';
 	import { unconfirmed } from '#lib/components/forms/unconfirmed.ts';
 	import { TypeBadges } from '#lib/components/pokemon/index.ts';
@@ -34,6 +35,8 @@
 	let recap = $state.raw<ReturnType<typeof reconnectRecap>>();
 	let activityOpen = $state(false);
 	const activity = $derived(draftPicks(board).reverse());
+	const teams = $derived([board.mine, ...board.others]);
+	const pendingResult = $derived(teams.find((team) => team.outcome === 'pending'));
 	let saving = $state<string>();
 	let controlling = $state(false);
 	let confirmUndo = $state<number>();
@@ -98,7 +101,9 @@
 	<title>{board.myTurn ? 'Your turn · ' : ''}{board.label} | {board.name} | PokeDrafter</title>
 </svelte:head>
 
-<div class="relative grid gap-5">
+<div
+	class="relative grid min-w-0 gap-3 @max-[22rem]/app:-mt-4 @max-[22rem]/app:gap-1 @min-[40rem]/app:gap-4"
+>
 	<nav class="ob-cluster justify-between" aria-label="Series navigation">
 		<a
 			class="min-w-0 text-sm wrap-anywhere"
@@ -106,26 +111,18 @@
 		>
 			← {board.name}
 		</a>
-		<div class="ob-cluster">
-			{#if !board.complete}
-				{#key gymId}
-					<TurnSound
-						turns={board.myTurn && board.current ? [`${gymId}:${board.current.number}`] : []}
-					/>
-				{/key}
-			{/if}
-			<RefreshSeries id={seriesId} />
-		</div>
+		<RefreshSeries id={seriesId} />
 	</nav>
 	<div
-		class="board-banner grid justify-items-start gap-2 rounded-2xl border border-line p-5 @min-[40rem]/app:p-7"
+		class="board-banner grid justify-items-start gap-2 rounded-2xl border border-line p-5 @max-[22rem]/app:gap-1 @max-[22rem]/app:p-3 @min-[40rem]/app:p-7"
 	>
-		<p class="text-sm font-semibold">
+		<p class="draft-status rounded-md pr-2 text-sm font-semibold tabular-nums">
 			Gym {board.position} · {board.complete
 				? 'Results'
 				: board.paused
 					? 'Draft paused'
-					: 'Live draft'}
+					: 'Live draft'}{#if board.current}
+				· <span>{board.current.number - 1} / {board.total} picked</span>{/if}
 		</p>
 		<div class="ob-cluster">
 			<h1 class="ob-title">{board.label}</h1>
@@ -165,106 +162,85 @@
 			{/if}
 		</p>
 	</div>
-	{#if board.current && board.isHost}
-		<form
-			class="ob-surface ob-cluster justify-between"
-			aria-label="Host controls"
-			method="POST"
-			action="?/control"
-			use:enhance={({ cancel }) => {
-				if (controlling) return cancel();
-				controlling = true;
-				return async ({ result, update }) => {
-					try {
-						confirmUndo = undefined;
-						if (result.type === 'error') {
-							await unconfirmed(
-								'Could not confirm the change. Refresh the draft before trying again.'
-							);
-							return;
-						}
-						await update({ reset: false, refreshAll: false });
-						if (result.type === 'success' || result.status === 409) await refresh();
-					} finally {
-						controlling = false;
-					}
-				};
-			}}
-		>
-			<input type="hidden" name="revision" value={board.revision} />
-			{#if board.paused && board.last && confirmUndo === board.revision}
-				<p class="min-w-0 wrap-anywhere">
-					Return <strong>{board.last.name}</strong> to the pool and give pick {board.last.number}
-					back to {board.last.trainer}? The draft will stay paused.
-				</p>
-				<div class="ob-cluster">
-					<Button type="submit" name="command" value="undo" busy={controlling}>
-						{controlling ? 'Undoing…' : 'Confirm undo'}
-					</Button>
-					<Button
-						type="button"
-						variant="secondary"
-						disabled={controlling}
-						onclick={() => (confirmUndo = undefined)}
-					>
-						Cancel
-					</Button>
-				</div>
-			{:else}
-				<strong>Host controls</strong>
-				<div class="ob-cluster">
-					{#if board.paused && board.last}
-						<Button
-							type="button"
-							variant="secondary"
-							disabled={controlling}
-							onclick={() => (confirmUndo = board.revision)}
-						>
-							Undo last pick
-						</Button>
+	{#if board.current}
+		<div class="ob-cluster items-start justify-between">
+			{#key gymId}
+				<TurnSound turns={board.myTurn ? [`${gymId}:${board.current.number}`] : []} />
+			{/key}
+			{#if board.isHost}
+				<form
+					class="ob-cluster"
+					aria-label="Host controls"
+					method="POST"
+					action="?/control"
+					use:enhance={({ cancel }) => {
+						if (controlling) return cancel();
+						controlling = true;
+						return async ({ result, update }) => {
+							try {
+								confirmUndo = undefined;
+								if (result.type === 'error') {
+									await unconfirmed(
+										'Could not confirm the change. Refresh the draft before trying again.'
+									);
+									return;
+								}
+								await update({ reset: false, refreshAll: false });
+								if (result.type === 'success' || result.status === 409) await refresh();
+							} finally {
+								controlling = false;
+							}
+						};
+					}}
+				>
+					<input type="hidden" name="revision" value={board.revision} />
+					{#if board.paused && board.last && confirmUndo === board.revision}
+						<p class="min-w-0 wrap-anywhere">
+							Return <strong>{board.last.name}</strong> to the pool and give pick {board.last
+								.number}
+							back to {board.last.trainer}? The draft will stay paused.
+						</p>
+						<div class="ob-cluster">
+							<Button type="submit" name="command" value="undo" busy={controlling}>
+								{controlling ? 'Undoing…' : 'Confirm undo'}
+							</Button>
+							<Button
+								type="button"
+								variant="secondary"
+								disabled={controlling}
+								onclick={() => (confirmUndo = undefined)}
+							>
+								Cancel
+							</Button>
+						</div>
+					{:else}
+						<div class="ob-cluster">
+							{#if board.paused && board.last}
+								<Button
+									type="button"
+									variant="secondary"
+									disabled={controlling}
+									onclick={() => (confirmUndo = board.revision)}
+								>
+									Undo last pick
+								</Button>
+							{/if}
+							<Button
+								type="submit"
+								name="command"
+								value={board.paused ? 'resume' : 'pause'}
+								variant={board.paused ? 'primary' : 'secondary'}
+								busy={controlling}
+							>
+								{controlling ? 'Updating…' : board.paused ? 'Resume draft' : 'Pause draft'}
+							</Button>
+						</div>
 					{/if}
-					<Button
-						type="submit"
-						name="command"
-						value={board.paused ? 'resume' : 'pause'}
-						variant={board.paused ? 'primary' : 'secondary'}
-						busy={controlling}
-					>
-						{controlling ? 'Updating…' : board.paused ? 'Resume draft' : 'Pause draft'}
-					</Button>
-				</div>
+				</form>
 			{/if}
-		</form>
+		</div>
 	{/if}
 	{#if !board.complete && form && !form.success}<FormMessage {form} />{/if}
-	{#if scouting && (scouting.types.length || scouting.team.length)}
-		<details class="ob-surface">
-			<summary class="cursor-pointer font-heading text-lg font-semibold">
-				Scout the gym{scouting.team.length
-					? ` · ${scouting.team.length} ${scouting.team.length === 1 ? 'opponent' : 'opponents'}`
-					: ''}
-			</summary>
-			{#each scouting.types as specialty (specialty)}
-				<div class="ob-cluster mt-4 text-sm">
-					<strong>Strong against pure {specialty}</strong>
-					<TypeBadges types={getWeaknesses([specialty]).map(capitalizeFirstLetter)} />
-				</div>
-			{/each}
-			{#if scouting.team.length}
-				<ol class="mt-3 grid gap-x-5 @min-[40rem]/app:grid-cols-2 @min-[64rem]/app:grid-cols-3">
-					{#each scouting.team as opponent, i (i)}
-						<li class="ob-cluster justify-between border-t border-line/30 py-3 text-sm">
-							<strong>{opponent.name}</strong>
-							<TypeBadges types={opponent.type} />
-						</li>
-					{/each}
-				</ol>
-			{/if}
-			<p class="mt-2 text-sm text-muted">
-				Scouting only. Gym types and the leader’s team don’t restrict your picks.
-			</p>
-		</details>
-	{/if}
 	{#if offline}
 		<Notice kind="info">
 			Live updates are unavailable. Refresh to see the latest {board.complete
@@ -304,26 +280,63 @@
 					: 'The host records each trainer’s battle against the gym leader.'}
 				Each win earns one badge.
 			</p>
-			<FormMessage {form} />
+			{#if form && !form.success}<FormMessage {form} />{/if}
+			{#if board.isHost}
+				{#if pendingResult}
+					<a
+						class="justify-self-start text-sm wrap-anywhere"
+						href={`#result-${pendingResult.trainerData.id}`}
+					>
+						Next pending: {pendingResult.trainerData.display_name} ↓
+					</a>
+				{:else}
+					<p class="flex min-h-11 items-center text-sm font-semibold text-[var(--ob-success)]">
+						All results recorded
+					</p>
+				{/if}
+			{/if}
 			<ul class="divide-y divide-line/30">
-				{#each [board.mine, ...board.others] as { trainerData: trainer, outcome } (trainer.id)}
-					<li class="ob-cluster justify-between py-3">
+				{#each teams as { trainerData: trainer, outcome } (`${gymId}:${trainer.id}`)}
+					{@const saved =
+						!saving &&
+						form?.success &&
+						'trainer' in form &&
+						form.trainer === trainer.id &&
+						form.outcome === outcome}
+					<li
+						id={`result-${trainer.id}`}
+						tabindex="-1"
+						class="grid items-center gap-2 py-3 @min-[40rem]/app:grid-cols-[minmax(0,1fr)_auto]"
+					>
 						<div class="flex min-w-0 items-center gap-3">
-							{#if outcome === 'win'}
-								<GymBadge position={board.position} types={scouting?.types ?? []} />
-							{/if}
+							<span
+								class="grid h-10 w-9 shrink-0 place-items-center"
+								{@attach badgeCue(() =>
+									offline ? undefined : outcome === 'win' ? trainer.id : null
+								)}
+							>
+								{#if outcome === 'win'}
+									<GymBadge position={board.position} types={scouting?.types ?? []} />
+								{/if}
+							</span>
 							<div class="min-w-0 wrap-anywhere">
 								<strong>
 									{trainer.display_name}{trainer.id === board.mine.trainerData.id ? ' (you)' : ''}
 								</strong>
-								<p class="text-sm text-muted">
-									{saving === trainer.id
-										? 'Saving…'
-										: outcome === 'win'
-											? 'Win · Badge earned'
-											: outcome === 'loss'
-												? 'Loss'
-												: 'Pending'}
+								<p class="text-sm text-muted" role="status">
+									<span class="sr-only">{trainer.display_name}: </span>
+									<span>
+										{saving === trainer.id
+											? 'Saving…'
+											: outcome === 'win'
+												? 'Win · Badge earned'
+												: outcome === 'loss'
+													? 'Loss'
+													: 'Pending'}
+									</span>
+									{#if saved}<span class="ml-1 font-semibold text-[var(--ob-success)]">
+											· Saved
+										</span>{/if}
 								</p>
 							</div>
 						</div>
@@ -331,7 +344,7 @@
 							<form
 								method="POST"
 								action="?/result"
-								class="flex flex-wrap gap-2"
+								class="grid grid-cols-3 gap-2"
 								aria-label={`Result for ${trainer.display_name}`}
 								use:enhance={({ cancel }) => {
 									if (saving) return cancel();
@@ -375,42 +388,6 @@
 		</section>
 	{/if}
 	{#if conflict?.revision === board.revision}<Notice kind="error">{conflict.message}</Notice>{/if}
-	{#if board.current}
-		<div class="ob-cluster justify-between text-sm">
-			<strong>{board.current.number - 1} / {board.total} picked</strong>
-			<p class="wrap-anywhere">
-				Round order: {board.order.map((member) => member.display_name).join(' → ')}
-			</p>
-		</div>
-	{/if}
-	<details bind:open={activityOpen} class="border-y border-line/30 text-sm">
-		<summary class="cursor-pointer py-3 font-semibold">
-			Draft activity
-			{#if board.last}
-				<span class="ml-2 font-normal wrap-anywhere">
-					Last pick: {board.last.trainer} picked <strong>{board.last.name}</strong>
-				</span>
-			{/if}
-		</summary>
-		{#if activityOpen}
-			<ol
-				aria-label="Draft picks, newest first"
-				aria-live="polite"
-				class="max-h-64 divide-y divide-line/30 overflow-y-auto"
-			>
-				{#each activity as pick (pick.number)}
-					<li class="flex flex-wrap items-baseline gap-x-3 py-2">
-						<span class="text-muted tabular-nums">
-							#{pick.number} · Round {Math.ceil(pick.number / (board.others.length + 1))}
-						</span>
-						<span class="wrap-anywhere">{pick.trainer} picked <strong>{pick.name}</strong></span>
-					</li>
-				{:else}
-					<li class="pb-3 text-muted">No picks yet.</li>
-				{/each}
-			</ol>
-		{/if}
-	</details>
 	{#if !board.paused && (board.current || arriving)}
 		{#key gymId}
 			<PokedexDisplay
@@ -438,6 +415,69 @@
 			/>
 		{/key}
 	{/if}
+	<div class="grid min-w-0 text-sm">
+		{#if scouting && (scouting.types.length || scouting.team.length)}
+			<details class="draft-disclosure border-b-0">
+				<summary>
+					Scout the gym{scouting.team.length
+						? ` · ${scouting.team.length} ${scouting.team.length === 1 ? 'opponent' : 'opponents'}`
+						: ''}
+				</summary>
+				{#each scouting.types as specialty (specialty)}
+					<div class="ob-cluster py-1">
+						<strong>Strong against pure {specialty}</strong>
+						<TypeBadges types={getWeaknesses([specialty]).map(capitalizeFirstLetter)} />
+					</div>
+				{/each}
+				{#if scouting.team.length}
+					<ol class="mt-3 grid gap-x-5 @min-[40rem]/app:grid-cols-2 @min-[64rem]/app:grid-cols-3">
+						{#each scouting.team as opponent, i (i)}
+							<li class="ob-cluster justify-between border-t border-line/30 py-3">
+								<strong>{opponent.name}</strong>
+								<TypeBadges types={opponent.type} />
+							</li>
+						{/each}
+					</ol>
+				{/if}
+				<p class="mt-2 text-muted">
+					Scouting only. Gym types and the leader’s team don’t restrict your picks.
+				</p>
+			</details>
+		{/if}
+		<details bind:open={activityOpen} class="draft-disclosure">
+			<summary>
+				Draft activity
+				{#if board.last}
+					<span class="ml-2 font-normal wrap-anywhere">
+						Last pick: {board.last.trainer} picked <strong>{board.last.name}</strong>
+					</span>
+				{/if}
+			</summary>
+			{#if activityOpen}
+				{#if board.current}
+					<p class="mb-2 wrap-anywhere">
+						Round order: {board.order.map((member) => member.display_name).join(' → ')}
+					</p>
+				{/if}
+				<ol
+					aria-label="Draft picks, newest first"
+					aria-live="polite"
+					class="max-h-64 divide-y divide-line/30 overflow-y-auto"
+				>
+					{#each activity as pick (pick.number)}
+						<li class="flex flex-wrap items-baseline gap-x-3 py-2">
+							<span class="text-muted tabular-nums">
+								#{pick.number} · Round {Math.ceil(pick.number / (board.others.length + 1))}
+							</span>
+							<span class="wrap-anywhere">{pick.trainer} picked <strong>{pick.name}</strong></span>
+						</li>
+					{:else}
+						<li class="text-muted">No picks yet.</li>
+					{/each}
+				</ol>
+			{/if}
+		</details>
+	</div>
 	<DraftDisplay
 		activeTrainer={board.paused ? null : (board.current?.trainer ?? null)}
 		paused={board.paused}

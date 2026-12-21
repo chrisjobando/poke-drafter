@@ -16,6 +16,7 @@
 	let screen: HTMLDivElement;
 	let keyboard: HTMLDivElement;
 	let animations: Animation[] = [];
+	let intro = $state(false);
 	let closing = $state(false);
 
 	function finish() {
@@ -26,6 +27,7 @@
 	function powerUp() {
 		const { clientWidth: width, clientHeight: height } = dialog;
 		if (!width || !height || !cabinet.animate) return;
+		intro = true;
 		// Show the whole freestanding PC before zooming into its monitor. The base sits below it.
 		const size = Math.min(width * 0.72, height * 0.42);
 		const compact = `translateY(-${size * 0.39}px) scale(${size / width}, ${size / height})`;
@@ -82,13 +84,14 @@
 	}
 
 	function skipIntro() {
-		if (!closing && animations[0]?.playState === 'running') {
-			for (const animation of animations) animation.finish();
-		}
+		if (!intro) return;
+		intro = false;
+		for (const animation of animations) animation.finish();
 	}
 
 	function close() {
 		if (closing || !animations.length) return finish();
+		intro = false;
 		closing = true;
 		for (const animation of animations) {
 			animation.playbackRate = -1.6;
@@ -107,6 +110,7 @@
 			animations = [];
 		}
 		function interrupt() {
+			intro = false;
 			stop();
 			if (closing) finish();
 		}
@@ -125,6 +129,7 @@
 <dialog
 	bind:this={dialog}
 	class="ob-dialog browse-dialog"
+	class:intro
 	class:closing
 	aria-labelledby={title}
 	onpointerdown={skipIntro}

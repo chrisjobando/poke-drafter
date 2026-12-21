@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.0.1 — Unreleased
+
+- Find the Pokédex directly below your turn and shortlist. Scouting, round order and activity
+  are still available below the device. Open **Turn alerts** to change sound and notifications.
+- Jump to setup or preparation from the lobby. Returning trainers can expand the host, join and
+  portrait controls when needed. The live lobby no longer reports an unfinished draft as saved.
+- On phones, edit filters without crowding the results. **Done** or Escape brings back the grid
+  and comparison pair. Interacting with the PC skips the entire opening sequence.
+- Keyboard focus follows shortlist edits. New turns, reordered picks and newly earned badges
+  get brief visual feedback that respects reduced motion.
+- Hosts can jump to pending results. Win, Loss and Clear stay aligned, with save confirmation
+  beside the trainer.
+
 ## 1.0.0 — 2026-12-20
 
 [Open PokeDrafter](https://poke-drafter.vercel.app/) to start a private Pokémon draft with friends.

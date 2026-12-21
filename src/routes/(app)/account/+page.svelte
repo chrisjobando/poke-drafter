@@ -11,12 +11,12 @@
 	const submission = createAuthSubmission({ reset: false });
 </script>
 
-<svelte:head><title>Account | PokeDrafter</title></svelte:head>
+<svelte:head><title>Profile &amp; settings | PokeDrafter</title></svelte:head>
 
 <div class="mx-auto grid w-full max-w-2xl gap-5">
 	<a class="justify-self-start text-sm" href={resolve('/(app)/series')}>← My series</a>
 	<div class="board-banner grid justify-items-start gap-2 rounded-2xl border border-line p-6">
-		<h1 class="ob-title">Account</h1>
+		<h1 class="ob-title">Profile &amp; settings</h1>
 		<p class="draft-status rounded-md pr-2 font-semibold">{data.name}</p>
 	</div>
 	<form class="ob-surface ob-stack" method="POST" use:enhance={submission.submit}>

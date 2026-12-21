@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
-	import { Button, Dialog, Notice, Select } from '@chrisjobando/obando-ui/svelte';
-	import { untrack, type Snippet } from 'svelte';
+	import { Button, Notice, Select } from '@chrisjobando/obando-ui/svelte';
+	import { tick, untrack, type Snippet } from 'svelte';
 	import { flip } from 'svelte/animate';
 	import { prefersReducedMotion } from 'svelte/motion';
 	import type { PreviewSubmit } from '../store/pokemonSelectionStore.svelte.ts';
@@ -64,12 +64,19 @@
 	let sort = $state<keyof typeof sortLabels>('recommended');
 	let limit = $state(batch);
 	let comparisonIds = $state<number[]>([]);
-	let comparing = $state(false);
+	const comparisonTitle = $props.id();
+	let comparisonDialog: HTMLDialogElement;
 	let search: HTMLInputElement;
+	let filterToggle: HTMLButtonElement;
+	let filters = $state<HTMLDivElement>();
 	let list: HTMLDivElement;
 	let body: HTMLDivElement;
-	let initialGrid = $state(true);
+	let resultScroll = 0;
 	let lastSelection = untrack(() => selectedEntry?.id);
+	const editing = $derived(narrow && expanded);
+	const activeFilters = $derived(
+		[type, generation && `Gen ${generations[Number(generation) - 1]}`].filter(Boolean).join(' · ')
+	);
 	const recommended = $derived(recommendations(entries).map((entry) => entry.id));
 	const taken = $derived(entries.filter((entry) => entry.pick).length);
 	const results = $derived(
@@ -84,13 +91,16 @@
 		comparisonIds.map((id) => entries.find((entry) => entry.id === id)).filter((entry) => !!entry)
 	);
 
-	function toggleComparison(id: number) {
+	async function toggleComparison(id: number) {
 		const ids = comparison.map((entry) => entry.id);
 		if (ids.includes(id)) {
 			comparisonIds = ids.filter((selected) => selected !== id);
 		} else if (ids.length < 2) {
 			comparisonIds = [...ids, id];
-			comparing = comparisonIds.length === 2;
+			if (comparisonIds.length === 2) {
+				await tick();
+				comparisonDialog?.showModal();
+			}
 		}
 	}
 
@@ -130,8 +140,35 @@
 		return () => flight.cancel();
 	});
 
+	async function toggleFilters() {
+		if (!expanded) resultScroll = list.scrollTop;
+		expanded = !expanded;
+		await tick();
+		if (!expanded) {
+			if (narrow) list.scrollTop = resultScroll;
+			filterToggle.focus();
+		} else if (narrow && filters) {
+			const selected = filters.querySelector<HTMLButtonElement>('button[aria-pressed="true"]');
+			(selected ?? filters.querySelector('button'))?.focus();
+		}
+	}
+
+	function escape(event: KeyboardEvent) {
+		if (
+			event.key !== 'Escape' ||
+			!expanded ||
+			event.isComposing ||
+			event.defaultPrevented ||
+			!(event.target instanceof Element) ||
+			event.target.closest('dialog') !== filterToggle.closest('dialog')
+		)
+			return;
+		event.preventDefault();
+		toggleFilters();
+	}
+
 	function restart() {
-		initialGrid = false;
+		resultScroll = 0;
 		limit = batch;
 		list.scrollTop = 0;
 	}
@@ -144,7 +181,9 @@
 	}
 </script>
 
-<div class="dex-catalog" class:compact={narrow}>
+<svelte:window onkeydown={escape} />
+
+<div class="dex-catalog" class:compact={narrow} class:editing>
 	<div class="catalog-console">
 		<div class="catalog-controls">
 			<label class="catalog-search">
@@ -185,10 +224,11 @@
 			</div>
 			<Select label="Sort by" options={sorts} bind:value={sort} onchange={restart} />
 			<button
+				bind:this={filterToggle}
 				type="button"
 				class="catalog-toggle"
 				aria-expanded={expanded}
-				onclick={() => (expanded = !expanded)}
+				onclick={toggleFilters}
 			>
 				<svg
 					aria-hidden="true"
@@ -205,11 +245,16 @@
 						r="2"
 					/>
 				</svg>
-				{expanded ? 'Done' : 'Filters'}{!expanded && (type || generation) ? ' •' : ''}
+				<span>
+					{expanded ? 'Done' : 'Filters'}
+					{#if !expanded && activeFilters}
+						<span class="filter-summary">{activeFilters}</span>
+					{/if}
+				</span>
 			</button>
 		</div>
 		{#if expanded}
-			<div class="catalog-filters">
+			<div class="catalog-filters" bind:this={filters}>
 				<div role="group" aria-label="Type" class="type-keys">
 					{#each gymTypes as name (name)}
 						<button
@@ -257,7 +302,7 @@
 			</label>
 			<button type="button" onclick={reset}>Reset<span class="sr-only"> filters</span></button>
 		</div>
-		{#if comparison.length}
+		{#if comparison.length && !editing}
 			<div class="comparison-keys" role="group" aria-label="Comparison selection">
 				{#each comparison as entry (entry.id)}
 					<button
@@ -277,7 +322,7 @@
 						type="button"
 						class="catalog-toggle"
 						aria-haspopup="dialog"
-						onclick={() => (comparing = true)}
+						onclick={() => comparisonDialog.showModal()}
 					>
 						Compare
 					</button>
@@ -289,7 +334,7 @@
 	</div>
 	{#if favorites.warning}<Notice kind="info">{favorites.warning}</Notice>{/if}
 	{#if message && narrow}<Notice kind="error">{message}</Notice>{/if}
-	<div class="catalog-body" class:initialGrid bind:this={body}>
+	<div class="catalog-body" bind:this={body}>
 		{#if selectedEntry && !narrow}
 			<span class="emblem-flight" aria-hidden="true">
 				<TypeEmblem type={selectedEntry.type[0]} />
@@ -299,6 +344,7 @@
 			class="catalog-results"
 			bind:this={list}
 			onscroll={() => {
+				if (editing) return;
 				if (limit < results.length && list.scrollHeight - list.scrollTop - list.clientHeight < 180)
 					limit += batch;
 			}}
@@ -309,19 +355,18 @@
 				use:enhance={submit}
 				aria-label="Pokédex results"
 			>
-				{#each visible as entry, index (entry.id)}
+				{#each visible as entry (entry.id)}
 					{@const selected = selectedEntry?.id === entry.id}
 					{@const compared = comparisonIds.includes(entry.id)}
 					{@const suggested = recommended.includes(entry.id)}
 					{@const score = Number(entry.score.toFixed(2))}
 					<div
 						class="dex-record"
-						animate:flip={{ duration: prefersReducedMotion.current ? 0 : 210 }}
+						animate:flip={{ duration: editing || prefersReducedMotion.current ? 0 : 210 }}
 						class:selected
 						class:suggested
 						class:claimed={!!entry.pick}
 						class:mine={entry.pick?.mine}
-						style:--reveal-delay={`${Math.min(index, 11) * 12}ms`}
 						style:--tone={typeColors[entry.type[0]]}
 					>
 						<button
@@ -429,9 +474,14 @@
 			</aside>
 		{/if}
 	</div>
-	{#if comparison.length === 2}
-		<Dialog title="Compare Pokémon" bind:open={comparing}>
+	<!-- Native close needs no queued state update if Browse is dismissed in the same frame. -->
+	<dialog bind:this={comparisonDialog} aria-labelledby={comparisonTitle} class="ob-dialog">
+		<div class="ob-dialog-heading">
+			<h2 id={comparisonTitle}>Compare Pokémon</h2>
+			<Button variant="secondary" onclick={() => comparisonDialog.close()}>Close</Button>
+		</div>
+		{#if comparison.length === 2}
 			<PokemonComparison entries={comparison} />
-		</Dialog>
-	{/if}
+		{/if}
+	</dialog>
 </div>

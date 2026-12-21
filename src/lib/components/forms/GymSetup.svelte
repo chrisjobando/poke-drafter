@@ -26,7 +26,7 @@
 	let specialties = $state(initial?.types ?? []);
 	let leader = $state(initial?.leader ?? '');
 	let team = $state(Array.from({ length: TEAM_SIZE }, (_, i) => initial?.team[i]?.name ?? ''));
-	let open = $state(false);
+	let open = $derived(!!(errors?.leader || errors?.cap || errors?.opponents));
 	let starting = $state(false);
 	let shareButton: HTMLButtonElement;
 	let timer: ReturnType<typeof setTimeout>;
@@ -46,6 +46,7 @@
 
 	const submit: SubmitFunction<{ revision: number }, { message: string }> = ({
 		submitter,
+		formElement,
 		cancel
 	}) => {
 		if (starting || saving) return cancel();
@@ -63,6 +64,11 @@
 						return;
 					}
 					await update({ reset: false });
+					if (result.status === 400) {
+						formElement
+							.querySelector<HTMLElement>('[aria-invalid="true"], [role="alert"]')
+							?.focus();
+					}
 					if (result.status === 409) await invalidate(`series:${seriesId}`);
 				} finally {
 					starting = false;
@@ -82,6 +88,7 @@
 				} else {
 					problem =
 						(result.type === 'failure' && result.data?.message) || 'Could not share gym settings.';
+					if (result.status === 400) open = true;
 					if (result.status === 409) await invalidate(`series:${seriesId}`);
 				}
 			} finally {
@@ -154,7 +161,9 @@
 				</label>
 			{/each}
 		</div>
-		{#if errors?.specialties}<p class="ob-error" role="alert">{errors.specialties}</p>{/if}
+		{#if errors?.specialties}
+			<p class="ob-error" role="alert" tabindex="-1">{errors.specialties}</p>
+		{/if}
 		<p class="text-sm text-muted">
 			Specialties describe the opponent. All undrafted species stay available.
 		</p>
@@ -173,34 +182,45 @@
 			{presetLoaded ? 'Pixelmon preset loaded' : 'Load Pixelmon preset'} · {preset.leader}
 		</Button>
 	{/if}
-	<div class="grid gap-3 @min-[20rem]/app:grid-cols-[minmax(0,1fr)_7rem]">
-		<TextField
-			name="leader"
-			label="Gym leader"
-			placeholder="Optional"
-			bind:value={leader}
-			maxlength={64}
-			error={errors?.leader}
-		/>
-		<div class="ob-field">
-			<label for="gym-cap">Level cap</label>
-			<input
-				class="ob-control"
-				id="gym-cap"
-				name="cap"
-				value={initial?.levelCap ?? ''}
-				type="number"
-				min="1"
-				max="100"
-				step="1"
+	<details
+		bind:open
+		class="draft-disclosure"
+		oninvalidcapture={(event) => (event.currentTarget.open = true)}
+	>
+		<summary>Leader details · {count}/{TEAM_SIZE} opponents</summary>
+		<div class="mb-3 grid gap-3 @min-[20rem]/app:grid-cols-[minmax(0,1fr)_7rem]">
+			<TextField
+				name="leader"
+				label="Gym leader"
 				placeholder="Optional"
+				bind:value={leader}
+				maxlength={64}
+				error={errors?.leader}
 			/>
-			{#if errors?.cap}<small class="ob-error" role="alert">Use 1–100.</small>{/if}
+			<div class="ob-field">
+				<label for="gym-cap">Level cap</label>
+				<input
+					class="ob-control"
+					id="gym-cap"
+					name="cap"
+					value={initial?.levelCap ?? ''}
+					type="number"
+					min="1"
+					max="100"
+					step="1"
+					placeholder="Optional"
+					aria-invalid={errors?.cap ? true : undefined}
+					aria-describedby={errors?.cap ? 'gym-cap-error' : undefined}
+				/>
+				{#if errors?.cap}
+					<small id="gym-cap-error" class="ob-error" role="alert">Use 1–100.</small>
+				{/if}
+			</div>
 		</div>
-	</div>
-	<details bind:open class="border-y border-line/30">
-		<summary class="cursor-pointer py-3 font-semibold">Leader’s team · {count}/{TEAM_SIZE}</summary>
-		<div class="grid gap-3 pb-4 @min-[40rem]/app:grid-cols-2">
+		{#if errors?.opponents}
+			<p class="ob-error mb-3" role="alert" tabindex="-1">{errors.opponents}</p>
+		{/if}
+		<div class="grid gap-3 @min-[40rem]/app:grid-cols-2">
 			{#each team.keys() as i (i)}
 				<TextField
 					name="opponent"
@@ -219,7 +239,6 @@
 			</datalist>
 		{/if}
 	</details>
-	{#if errors?.opponents}<p class="ob-error" role="alert">{errors.opponents}</p>{/if}
 	<p class="text-sm text-muted">
 		{first
 			? 'Starting locks the roster and closes invitations.'

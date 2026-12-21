@@ -94,6 +94,26 @@
 		align-content: center;
 	}
 
+	.draft-disclosure {
+		min-width: 0;
+		border-block: 1px solid color-mix(in srgb, var(--ob-line) 30%, transparent);
+	}
+
+	.draft-disclosure > summary {
+		cursor: pointer;
+		padding-block: var(--ob-space-3);
+		font: 600 0.875rem/1.25rem var(--ob-heading);
+		overflow-wrap: anywhere;
+	}
+
+	.draft-disclosure > summary::marker {
+		color: var(--ob-focus);
+	}
+
+	.draft-disclosure[open] {
+		padding-bottom: var(--ob-space-3);
+	}
+
 	:is(a, button, summary, main):focus-visible {
 		outline: 3px solid var(--ob-focus);
 		outline-offset: 3px;

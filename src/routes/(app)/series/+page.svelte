@@ -5,6 +5,7 @@
 	import { FormMessage, RefreshSeries } from '#lib/components/forms/index.ts';
 	import { unconfirmed } from '#lib/components/forms/unconfirmed.ts';
 	import { TurnSound } from '#lib/components/draft/index.ts';
+	import { turnCue } from '#lib/components/draft/turnCue.svelte.ts';
 	import { TEAM_SIZE } from '#lib/constants.ts';
 	import { watchSeries } from '#lib/series/realtime.ts';
 	import type { PageProps } from './$types';
@@ -33,7 +34,7 @@
 				(value) => (offline = value)
 			).stop
 	);
-	const submit: SubmitFunction = ({ action, cancel }) => {
+	const submit: SubmitFunction = ({ action, cancel, formElement }) => {
 		if (pending) return cancel();
 		pending = action.searchParams.has('/invite') ? 'invite' : 'create';
 		return async ({ result, update }) => {
@@ -47,6 +48,11 @@
 					return;
 				}
 				await update();
+				if (result.type === 'failure') {
+					const disclosure = formElement.closest('details');
+					if (disclosure) disclosure.open = true;
+					formElement.querySelector<HTMLInputElement>('[aria-invalid="true"]')?.focus();
+				}
 			} finally {
 				pending = undefined;
 			}
@@ -65,11 +71,17 @@
 			series.myTurn ? 'border-focus bg-accent/10' : 'border-line/40'
 		]}
 		href={resolve('/(app)/series/[seriesId]', { seriesId: series.id })}
+		{@attach turnCue(() =>
+			offline ? undefined : series.myTurn ? `${series.id}:${series.turnNumber}` : null
+		)}
 	>
 		<span class="ob-cluster justify-between">
 			<strong class="min-w-0 font-heading text-lg wrap-anywhere">{series.name}</strong>
 			{#if series.myTurn}
-				<strong class="rounded-md bg-accent px-2 py-1 text-sm text-[var(--ob-on-accent)]">
+				<strong
+					data-turn-label
+					class="rounded-md bg-accent px-2 py-1 text-sm text-[var(--ob-on-accent)]"
+				>
 					Your turn
 				</strong>
 			{/if}
@@ -85,6 +97,43 @@
 			{series.count === 1 ? 'trainer' : 'trainers'}
 		</span>
 	</a>
+{/snippet}
+
+{#snippet host()}
+	<form method="POST" action="?/create" class="ob-stack" use:enhance={submit}>
+		<p class="text-muted">You’ll play too. Share your link and start when another trainer joins.</p>
+		<TextField
+			name="name"
+			label="Series name"
+			required
+			maxlength={64}
+			placeholder="Summit Circuit"
+			value={form && 'name' in form ? form.name : undefined}
+			error={form && 'errors' in form ? form.errors?.name : undefined}
+		/>
+		<Button type="submit" busy={pending === 'create'} disabled={!!pending}>
+			{pending === 'create' ? 'Creating…' : 'Create series'}
+		</Button>
+	</form>
+{/snippet}
+
+{#snippet join()}
+	<form method="POST" action="?/invite" class="ob-stack" use:enhance={submit}>
+		<p class="text-muted">Paste your host’s invitation to see the series name before you join.</p>
+		<TextField
+			label="Invite link or code"
+			name="invite"
+			autocomplete="off"
+			spellcheck={false}
+			maxlength={2048}
+			required
+			placeholder="Paste your invitation"
+			error={form && 'inviteError' in form ? form.inviteError : undefined}
+		/>
+		<Button type="submit" variant="secondary" busy={pending === 'invite'} disabled={!!pending}>
+			{pending === 'invite' ? 'Checking…' : 'Review invitation'}
+		</Button>
+	</form>
 {/snippet}
 
 <div class="grid gap-6">
@@ -113,7 +162,16 @@
 				: 'items-start @min-[48rem]/app:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]'
 		]}
 	>
-		{#if !firstVisit}
+		{#if firstVisit}
+			<section class="ob-surface ob-stack">
+				<h2>Host a series</h2>
+				{@render host()}
+			</section>
+			<section class="ob-surface ob-stack">
+				<h2>Join a series</h2>
+				{@render join()}
+			</section>
+		{:else}
 			<section class="ob-surface ob-stack">
 				<div class="ob-cluster justify-between">
 					<h2>Your groups</h2>
@@ -125,54 +183,25 @@
 					<p class="text-muted">All your series are archived.</p>
 				{/each}
 				{#if archived.length}
-					<details class="border-t border-line/30 pt-3">
-						<summary class="cursor-pointer font-semibold">Archived ({archived.length})</summary>
-						<div class="mt-3 grid gap-3">
+					<details class="draft-disclosure">
+						<summary>Archived ({archived.length})</summary>
+						<div class="grid gap-3">
 							{#each archived as series (series.id)}{@render groupLink(series)}{/each}
 						</div>
 					</details>
 				{/if}
 			</section>
+			<div class="ob-surface min-w-0">
+				<details class="draft-disclosure border-t-0" open={!!form && 'name' in form}>
+					<summary>Host a series</summary>
+					{@render host()}
+				</details>
+				<details class="draft-disclosure border-y-0" open={!!form && 'inviteError' in form}>
+					<summary>Join a series</summary>
+					{@render join()}
+				</details>
+			</div>
 		{/if}
-		<div class={firstVisit ? 'contents' : 'grid min-w-0 gap-6'}>
-			<form method="POST" action="?/create" class="ob-surface ob-stack" use:enhance={submit}>
-				<h2>Host a series</h2>
-				<p class="text-muted">
-					You’ll play too. Share your link and start when another trainer joins.
-				</p>
-				<TextField
-					name="name"
-					label="Series name"
-					required
-					maxlength={64}
-					placeholder="Summit Circuit"
-					value={form && 'name' in form ? form.name : undefined}
-					error={form && 'errors' in form ? form.errors?.name : undefined}
-				/>
-				<Button type="submit" busy={pending === 'create'} disabled={!!pending}>
-					{pending === 'create' ? 'Creating…' : 'Create series'}
-				</Button>
-			</form>
-			<form method="POST" action="?/invite" class="ob-surface ob-stack" use:enhance={submit}>
-				<h2>Join a series</h2>
-				<p class="text-muted">
-					Paste your host’s invitation to see the series name before you join.
-				</p>
-				<TextField
-					label="Invite link or code"
-					name="invite"
-					autocomplete="off"
-					spellcheck={false}
-					maxlength={2048}
-					required
-					placeholder="Paste your invitation"
-					error={form && 'inviteError' in form ? form.inviteError : undefined}
-				/>
-				<Button type="submit" variant="secondary" busy={pending === 'invite'} disabled={!!pending}>
-					{pending === 'invite' ? 'Checking…' : 'Review invitation'}
-				</Button>
-			</form>
-		</div>
 	</div>
 	{#if firstVisit}
 		<section class="ob-surface ob-stack">

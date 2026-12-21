@@ -154,42 +154,49 @@
 	onpagehide={dismiss}
 />
 
-<div class="grid min-w-0 gap-1 text-sm">
-	<div class="flex flex-wrap gap-x-4">
-		<Switch
-			label="Turn sound"
-			title="Dex Ping · This tab only"
-			checked={enabled}
-			onchange={(event) => {
-				warning = '';
-				remember(event.currentTarget.checked);
-				if (enabled) void ping();
-				else stop();
-			}}
-		/>
-		<Switch
-			label="Browser alerts"
-			title="Notify me of new turns while this tab is open in the background"
-			checked={alerts || asking}
-			disabled={!permission || permission === 'unsupported' || permission === 'denied' || asking}
-			onchange={(event) => {
-				if (!event.currentTarget.checked) return rememberAlerts(false);
-				void enableAlerts();
-			}}
-		/>
+<details class="min-w-0 text-sm">
+	<summary class="cursor-pointer py-3 font-heading font-semibold text-focus">
+		Turn alerts{#if enabled || alerts}<span class="font-normal text-muted">
+				· {enabled && alerts ? 'Both on' : enabled ? 'Sound on' : 'Alerts on'}
+			</span>{/if}
+	</summary>
+	<div class="grid gap-1">
+		<div class="flex flex-wrap gap-x-4">
+			<Switch
+				label="Turn sound"
+				title="Dex Ping · This tab only"
+				checked={enabled}
+				onchange={(event) => {
+					warning = '';
+					remember(event.currentTarget.checked);
+					if (enabled) void ping();
+					else stop();
+				}}
+			/>
+			<Switch
+				label="Browser alerts"
+				title="Notify me of new turns while this tab is open in the background"
+				checked={alerts || asking}
+				disabled={!permission || permission === 'unsupported' || permission === 'denied' || asking}
+				onchange={(event) => {
+					if (!event.currentTarget.checked) return rememberAlerts(false);
+					void enableAlerts();
+				}}
+			/>
+		</div>
+		{#if warning}<span class="text-muted" role="status">{warning}</span>{/if}
+		<span class="text-muted empty:hidden" role="status">
+			{#if asking}
+				Waiting for notification permission…
+			{:else if permission === 'unsupported'}
+				Browser alerts aren’t available here.
+			{:else if permission === 'denied'}
+				Alerts blocked. Allow notifications in site settings.
+			{:else if alertWarning}
+				{alertWarning}
+			{:else if alerts}
+				Keep this tab open for alerts while you’re away.
+			{/if}
+		</span>
 	</div>
-	{#if warning}<span class="text-muted" role="status">{warning}</span>{/if}
-	<span class="text-muted empty:hidden" role="status">
-		{#if asking}
-			Waiting for notification permission…
-		{:else if permission === 'unsupported'}
-			Browser alerts aren’t available here.
-		{:else if permission === 'denied'}
-			Alerts blocked. Allow notifications in site settings.
-		{:else if alertWarning}
-			{alertWarning}
-		{:else if alerts}
-			Keep this tab open for alerts while you’re away.
-		{/if}
-	</span>
-</div>
+</details>

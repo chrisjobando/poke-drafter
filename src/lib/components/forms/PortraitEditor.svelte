@@ -36,19 +36,21 @@
 	}
 </script>
 
-<fieldset class="min-w-0" {disabled}>
+<fieldset
+	class="grid min-w-0 items-start gap-4 @min-[38rem]/app:grid-cols-[auto_1fr] @min-[38rem]/app:gap-6"
+	{disabled}
+>
 	<legend class="sr-only">Trainer portrait</legend>
-	<div class="grid items-start gap-4 @min-[38rem]/app:grid-cols-[auto_1fr] @min-[38rem]/app:gap-6">
-		<div
-			class="flex items-center justify-center gap-3 @min-[38rem]/app:flex-col @min-[38rem]/app:pt-6"
-		>
-			<TrainerPortrait {portrait} size={128} />
-			<Button type="button" variant="secondary" onclick={randomize}>Randomize</Button>
-			<span class="sr-only" aria-live="polite">
-				{portrait.style} face, {portrait.cut}
-				{portrait.hair} hair, {portrait.skin} skin, {portrait.outfit} hat and jacket
-			</span>
-		</div>
+	<div class="flex flex-wrap items-center justify-center gap-3 @min-[38rem]/app:flex-col">
+		<TrainerPortrait {portrait} size={128} />
+		<Button type="button" variant="secondary" onclick={randomize}>Randomize</Button>
+		<span class="sr-only" aria-live="polite">
+			{portrait.style} face, {portrait.cut}
+			{portrait.hair} hair, {portrait.skin} skin, {portrait.outfit} hat and jacket
+		</span>
+	</div>
+	<details class="draft-disclosure min-w-0 self-center">
+		<summary>Customize portrait</summary>
 		<div class="grid min-w-0 gap-4">
 			{#each shapes as [key, label] (key)}
 				<fieldset class="min-w-0">
@@ -101,5 +103,5 @@
 				</fieldset>
 			{/each}
 		</div>
-	</div>
+	</details>
 </fieldset>

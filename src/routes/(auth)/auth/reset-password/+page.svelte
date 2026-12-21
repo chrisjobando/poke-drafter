@@ -17,9 +17,14 @@
 	{#if !submission.pending}<FormMessage form={submission.failure ?? form} />{/if}
 	{#if form?.success}
 		{#if data.invite}
-			<a href={resolve('/(app)/join/[code]', { code: data.invite })}>Review invitation</a>
+			<a
+				class="justify-self-center text-sm"
+				href={resolve('/(app)/join/[code]', { code: data.invite })}
+			>
+				Review invitation
+			</a>
 		{:else}
-			<a href={resolve('/(app)/series')}>Go to My series</a>
+			<a class="justify-self-center text-sm" href={resolve('/(app)/series')}>Go to My series</a>
 		{/if}
 	{:else}
 		{#if data.email}<p>Changing the password for {data.email}</p>{/if}
@@ -48,6 +53,7 @@
 		</Button>
 		{#if form || submission.failure}
 			<a
+				class="justify-self-center text-sm"
 				href={resolve(
 					data.invite ? `auth/forgot-password?invite=${data.invite}` : 'auth/forgot-password'
 				)}
@@ -55,6 +61,8 @@
 				Request another reset link
 			</a>
 		{/if}
-		<a href={resolve('/(app)/account')}>Back to account</a>
+		<a class="justify-self-center text-sm" href={resolve('/(app)/account')}>
+			Back to Profile &amp; settings
+		</a>
 	{/if}
 </form>

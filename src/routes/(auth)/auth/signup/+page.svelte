@@ -8,16 +8,17 @@
 
 	const { form, data }: PageProps = $props();
 	const submission = createAuthSubmission();
+	const heading = $derived(form?.success ? 'Check your email' : 'Create account');
 	const errors = $derived(form && !form.success ? form.errors : undefined);
 </script>
 
 <svelte:head>
-	<title>Create account | PokeDrafter</title>
+	<title>{heading} | PokeDrafter</title>
 	<meta name="description" content="Sign up for PokeDrafter" />
 </svelte:head>
 
 <form class="auth-form" method="post" use:enhance={submission.submit}>
-	<h1>Create account</h1>
+	<h1>{heading}</h1>
 	{#if data.invite}
 		<p class="text-sm">
 			Your invitation will be waiting after you confirm your email and create your trainer.
@@ -62,9 +63,8 @@
 		</Button>
 	{/if}
 	<p class="text-center text-sm">
-		Already registered? <a
-			href={resolve(data.invite ? `auth/signin?invite=${data.invite}` : 'auth/signin')}
-		>
+		{#if !form?.success}Already registered?{/if}
+		<a href={resolve(data.invite ? `auth/signin?invite=${data.invite}` : 'auth/signin')}>
 			Sign in
 		</a>
 	</p>

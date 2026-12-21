@@ -14,8 +14,8 @@
 	const covered = $derived(rows.filter((row) => row.coverage > 0).length);
 </script>
 
-<details class="mt-3 border-t border-line/30 pt-1">
-	<summary class="cursor-pointer py-2 font-semibold">
+<details class="draft-disclosure mt-3 border-b-0">
+	<summary>
 		Team analysis<span class="sr-only"> for {name}</span>
 		{#if team.length}
 			<span class="ml-1 text-sm font-normal text-muted tabular-nums">

@@ -1,6 +1,8 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import { Notice, Select } from '@chrisjobando/obando-ui/svelte';
+	import { tick } from 'svelte';
+	import { prefersReducedMotion } from 'svelte/motion';
 	import { catalog } from '#lib/series/catalog.ts';
 	import { createShortlist, type Favorites } from '../store/favorites.svelte.ts';
 	import type { DraftPick, PreviewSubmit } from '../store/pokemonSelectionStore.svelte.ts';
@@ -20,6 +22,9 @@
 		() => gym
 	);
 	let open = $state(false);
+	let details: HTMLDetailsElement;
+	let announcement = $state('');
+	let moves: Animation[] = [];
 	const candidates = $derived.by(() => {
 		const chosen = new Set(list.ids);
 		return favorites.ids.filter((id) => !chosen.has(id));
@@ -27,16 +32,59 @@
 	const picks = $derived(list.ids.map((id) => catalog.get(id)!));
 	const firstAvailable = $derived(drafted && picks.find((entry) => !drafted.has(entry.name)));
 
-	function move(index: number, by: number) {
+	function cancelMoves() {
+		for (const move of moves) move.cancel();
+		moves = [];
+	}
+
+	$effect(() => {
+		if (open && !prefersReducedMotion.current) return cancelMoves;
+	});
+
+	async function move(button: HTMLButtonElement, index: number, by: number) {
+		cancelMoves();
+		const rows = details.querySelectorAll('li');
+		const pair = [rows[index], rows[index + by]];
+		const before = prefersReducedMotion.current ? null : pair.map((row) => row.offsetTop);
 		const next = [...list.ids];
 		const [id] = next.splice(index, 1);
 		next.splice(index + by, 0, id);
+		announcement = `${picks[index].name} moved to position ${index + by + 1} of ${next.length}.`;
 		list.save(next);
+		await tick();
+		if (button.disabled) {
+			pair[0].querySelector<HTMLButtonElement>('button[type="button"]:enabled')?.focus();
+		} else {
+			button.focus();
+		}
+
+		if (!before || !open || prefersReducedMotion.current || !pair[0].animate) return;
+		const easing = getComputedStyle(details).getPropertyValue('--ob-ease').trim() || 'ease-out';
+		moves = pair.map((row, i) =>
+			row.animate(
+				[{ transform: `translateY(${before[i] - row.offsetTop}px)` }, { transform: 'none' }],
+				{ duration: 160, easing }
+			)
+		);
+	}
+
+	async function remove(index: number) {
+		cancelMoves();
+		announcement = `${picks[index].name} removed from shortlist.`;
+		list.save(list.ids.filter((_, i) => i !== index));
+		await tick();
+		const buttons = details.querySelectorAll<HTMLButtonElement>('[data-remove]');
+		const target =
+			buttons[index] ??
+			buttons[index - 1] ??
+			details.querySelector('select') ??
+			details.querySelector('summary');
+		target?.focus();
 	}
 </script>
 
-<details bind:open class="border-y border-line/30 text-sm">
-	<summary class="cursor-pointer py-3 font-heading font-semibold">
+<details bind:this={details} bind:open class="draft-disclosure text-sm">
+	<summary>
 		My shortlist{picks.length ? ` · ${picks.length}` : ''}
 		{#if drafted && picks.length}
 			<span class="ml-2 font-normal text-muted">
@@ -45,7 +93,8 @@
 		{/if}
 	</summary>
 	{#if open}
-		<div class="grid max-w-2xl gap-3 pb-3">
+		<div class="grid max-w-2xl gap-3">
+			<span role="status" class="sr-only">{announcement}</span>
 			<p class="text-muted">
 				Private to this browser. Listing a Pokémon doesn’t reserve or draft it.
 				{#if !drafted}Availability updates on your turn.{/if}
@@ -62,7 +111,11 @@
 					value=""
 					onchange={(event) => {
 						const id = Number(event.currentTarget.value);
-						if (candidates.includes(id)) list.save([...list.ids, id]);
+						if (candidates.includes(id)) {
+							cancelMoves();
+							announcement = '';
+							list.save([...list.ids, id]);
+						}
 						event.currentTarget.value = '';
 					}}
 				/>
@@ -73,7 +126,7 @@
 				<form method="POST" action="?/previewPokemon" use:enhance={submit}>
 					<ol
 						aria-label="Shortlist priority"
-						class="max-h-72 divide-y divide-line/30 overflow-y-auto"
+						class="relative max-h-72 divide-y divide-line/30 overflow-y-auto"
 					>
 						{#each picks as entry, i (entry.id)}
 							{@const pick = drafted?.get(entry.name)}
@@ -105,7 +158,7 @@
 										type="button"
 										aria-label={`Move ${entry.name} up`}
 										disabled={i === 0}
-										onclick={() => move(i, -1)}
+										onclick={(event) => move(event.currentTarget, i, -1)}
 									>
 										↑
 									</button>
@@ -113,14 +166,15 @@
 										type="button"
 										aria-label={`Move ${entry.name} down`}
 										disabled={i === picks.length - 1}
-										onclick={() => move(i, 1)}
+										onclick={(event) => move(event.currentTarget, i, 1)}
 									>
 										↓
 									</button>
 									<button
 										type="button"
+										data-remove
 										aria-label={`Remove ${entry.name} from shortlist`}
-										onclick={() => list.save(list.ids.filter((id) => id !== entry.id))}
+										onclick={() => remove(i)}
 									>
 										×
 									</button>

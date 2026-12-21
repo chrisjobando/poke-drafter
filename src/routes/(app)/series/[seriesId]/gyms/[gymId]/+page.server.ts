@@ -53,7 +53,7 @@ export const actions: Actions = {
 			console.error('Recording gym result failed', error.code);
 			return fail(500, fault('Could not save this result. Try again.'));
 		}
-		return success('Result saved.');
+		return success('Result saved.', { trainer, outcome });
 	},
 	previewPokemon: ({ locals, params, request }) =>
 		previewPokemon(locals, request, params.seriesId, params.gymId),

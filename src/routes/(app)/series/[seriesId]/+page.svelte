@@ -17,6 +17,7 @@
 		TrainerStandings,
 		TurnSound
 	} from '#lib/components/draft/index.ts';
+	import { turnCue } from '#lib/components/draft/turnCue.svelte.ts';
 	import { createFavorites } from '#lib/components/store/favorites.svelte.ts';
 	import { TEAM_SIZE } from '#lib/constants.ts';
 	import { watchSeries } from '#lib/series/realtime.ts';
@@ -35,7 +36,18 @@
 	const busy = $derived(!!pending);
 	const live = $derived(lobby.gyms.find((gym) => !gym.completed_at));
 	const myTurn = $derived(live?.current?.mine && !live.paused);
+	const turn = $derived(myTurn && live?.current ? `${live.id}:${live.current.number}` : null);
+	const alone = $derived(lobby.members.length < 2);
 	const history = $derived(lobby.gyms.filter((gym) => gym.completed_at));
+	const pendingResult = $derived.by(() => {
+		if (!lobby.isHost) return;
+		for (const gym of history) {
+			const trainer = lobby.members.find(
+				({ id }) => (gym.outcomes.get(id) ?? 'pending') === 'pending'
+			);
+			if (trainer) return { gym, trainer };
+		}
+	});
 	const favorites = createFavorites(() => lobby.viewerId);
 
 	async function copy(link: string) {
@@ -84,14 +96,65 @@
 
 <svelte:head><title>{myTurn ? 'Your turn · ' : ''}{lobby.name} | PokeDrafter</title></svelte:head>
 
+{#snippet resultLink(gym: PageProps['data']['lobby']['gyms'][number])}
+	<a
+		class="flex items-center justify-between gap-3 border-t border-line/30 py-2 no-underline"
+		href={resolve('/(app)/series/[seriesId]/gyms/[gymId]', { seriesId, gymId: gym.id })}
+	>
+		<span class="min-w-0 wrap-anywhere">
+			<strong class="underline underline-offset-4">Gym {gym.position} · {gym.label}</strong>
+			<span class="mt-1 block text-sm text-muted">
+				{gym.myResult === 'win'
+					? 'You won · Badge earned'
+					: gym.myResult === 'loss'
+						? 'You lost'
+						: 'Your result is pending'}
+			</span>
+		</span>
+		{#if gym.myResult === 'win'}
+			<GymBadge position={gym.position} types={gym.gym_types} />
+		{/if}
+	</a>
+{/snippet}
+
+{#snippet results()}
+	<section class="ob-surface grid min-w-0 gap-3">
+		<h2>Gym results</h2>
+		{@render resultLink(history[0])}
+		{#if pendingResult}
+			{@const { gym, trainer } = pendingResult}
+			<a
+				class="text-sm wrap-anywhere"
+				href={resolve(`/(app)/series/[seriesId]/gyms/[gymId]#result-${trainer.id}`, {
+					seriesId,
+					gymId: gym.id
+				})}
+			>
+				Next pending: {trainer.name} · Gym {gym.position} →
+			</a>
+		{/if}
+		{#if history.length > 1}
+			<details class="draft-disclosure">
+				<summary>Earlier gyms ({history.length - 1})</summary>
+				<div class="grid">
+					{#each history.slice(1) as gym (gym.id)}{@render resultLink(gym)}{/each}
+				</div>
+			</details>
+		{/if}
+	</section>
+{/snippet}
+
 <div class="grid gap-5">
 	<div class="ob-cluster justify-between">
 		<a class="text-sm" href={resolve('/(app)/series')}>← My series</a>
-		{#if lobby.status !== 'complete'}
-			{#key seriesId}
-				<TurnSound turns={myTurn && live?.current ? [`${live.id}:${live.current.number}`] : []} />
-			{/key}
-		{/if}
+		<div class="ob-cluster">
+			{#if lobby.status !== 'complete'}
+				{#key seriesId}
+					<TurnSound turns={turn ? [turn] : []} />
+				{/key}
+			{/if}
+			<RefreshSeries id={seriesId} />
+		</div>
 	</div>
 	<div class="board-banner grid justify-items-start gap-2 rounded-2xl border border-line p-6">
 		<p class="draft-status rounded-md py-1 pr-2 text-sm font-semibold">
@@ -110,12 +173,18 @@
 		<h1 class="ob-title min-w-0 wrap-anywhere">{lobby.name}</h1>
 		{#if lobby.gyms.length}
 			<p class="draft-status rounded-md py-1 pr-2 text-sm font-medium tabular-nums">
-				{history.length}
-				{history.length === 1 ? 'draft' : 'drafts'} complete · {lobby.members.length} trainers · {lobby.remaining}
-				species available
+				{#if history.length}
+					{history.length} {history.length === 1 ? 'draft' : 'drafts'} complete ·
+				{/if}
+				{lobby.members.length} trainers · {lobby.remaining} species available
 			</p>
 		{/if}
 	</div>
+	{#if disconnected}
+		<Notice kind="info">
+			Live updates are unavailable. Refresh to check the roster and gym settings.
+		</Notice>
+	{/if}
 	{#if !busy && form?.message && !('detailStatus' in form)}
 		<div {@attach (node) => node.scrollIntoView({ block: 'nearest' })}>
 			<FormMessage {form} />
@@ -125,16 +194,26 @@
 		<a
 			class="ob-surface ob-cluster justify-between no-underline"
 			href={resolve('/(app)/series/[seriesId]/gyms/[gymId]', { seriesId, gymId: live.id })}
+			{@attach turnCue(() => (disconnected ? undefined : turn))}
 		>
 			<span class="min-w-0 flex-1 basis-64 wrap-anywhere">
 				<strong class="block">Gym {live.position} · {live.label}</strong>
 				{#if live.current}
 					<span class="block text-sm text-muted" role="status">
-						Round {live.current.round} · {live.paused
-							? `Paused on ${live.current.trainer}’s pick`
-							: myTurn
-								? 'Your turn'
-								: `${live.current.trainer} is picking`} · {live.current.number - 1} / {lobby.needed} picked
+						Round {live.current.round} ·
+						{#if myTurn}
+							<strong
+								data-turn-label
+								class="inline-block rounded-md bg-accent px-2 py-1 text-sm text-[var(--ob-on-accent)]"
+							>
+								Your turn
+							</strong>
+						{:else}
+							{live.paused
+								? `Paused on ${live.current.trainer}’s pick`
+								: `${live.current.trainer} is picking`}
+						{/if}
+						· {live.current.number - 1} / {lobby.needed} picked
 					</span>
 					<progress
 						class="mt-2 block h-2 w-full accent-[var(--ob-accent)]"
@@ -148,180 +227,100 @@
 				{live.paused ? 'Open paused draft' : myTurn ? 'Make your pick' : 'Open live draft'} →
 			</span>
 		</a>
-	{/if}
-	<div class="grid items-start gap-5 @min-[64rem]/app:grid-cols-[1fr_1.25fr]">
-		<section class="ob-surface ob-stack min-w-0">
-			<div class="ob-cluster justify-between">
-				<h2>{history.length ? 'Standings' : `Trainers (${lobby.members.length})`}</h2>
-				<RefreshSeries id={seriesId} />
-			</div>
-			{#if disconnected}
-				<Notice kind="info">
-					Live updates are unavailable. Refresh to check the roster and gym settings.
-				</Notice>
-			{/if}
-			{#if history.length}
-				<p class="text-sm text-muted">Ranked by badges. Tied trainers share a place.</p>
-			{/if}
-			{#key seriesId}
-				<TrainerStandings {seriesId} members={lobby.members} gyms={lobby.gyms} {favorites} />
-			{/key}
-			{#if lobby.waiting}
-				<div class="border-t border-line/30 pt-4">
-					<div class="ob-cluster justify-between">
-						<h2>Draft rules</h2>
-						{#if !history.length}<strong class="text-sm text-focus">
-								{lobby.remaining} species available
-							</strong>{/if}
-					</div>
-					<p class="mt-2 text-sm">
-						{TEAM_SIZE} picks per trainer. The order is shuffled for each gym and reverses every round.
-						A species can only be picked once in the series. Evolutions count separately.
-					</p>
-				</div>
+	{:else if lobby.waiting}
+		<div class="ob-cluster">
+			{#if lobby.isHost && !alone}
+				<a class="ob-button no-underline" href="#gym-setup">Set up gym</a>
 			{/if}
 			{#if lobby.inviteUrl}
-				<h2 class="border-t border-line/30 pt-4">Invite trainers</h2>
-				<p class="text-muted">
-					Anyone with this link can sign in and join. Share it only with your group.
-				</p>
-				<TextField
-					label="Group invite link"
-					value={lobby.inviteUrl}
-					readonly
-					onclick={(event) => event.currentTarget.select()}
-				/>
 				<Button
+					variant={alone ? 'primary' : 'secondary'}
 					disabled={pending === 'replace' || pending === 'remove'}
 					onclick={() => lobby.inviteUrl && copy(lobby.inviteUrl)}
 				>
 					Copy invite link
 				</Button>
-				{#if feedback && !busy}
-					<Notice kind={feedback.failed ? 'error' : 'success'}>
-						{feedback.failed
-							? 'Select the link above and copy it manually.'
-							: 'Invite link copied.'}
-					</Notice>
-				{/if}
-				{#if data.replaced && !feedback && !replacing && !form && !busy}
-					<Notice kind="success">Link replaced. The old link no longer works.</Notice>
-				{/if}
-				{#if replacing}
-					<p>
-						Replacing the link stops new joins through the old one. Current trainers stay in the
-						series.
-					</p>
-					<form method="POST" action="?/replace" class="ob-cluster" use:enhance={submit}>
-						<Button type="submit" disabled={busy} busy={pending === 'replace'}>
-							{pending === 'replace' ? 'Replacing link…' : 'Replace link'}
-						</Button>
-						<Button
-							type="button"
-							variant="secondary"
-							disabled={busy}
-							onclick={() => (replacing = false)}
-						>
-							Cancel
-						</Button>
-					</form>
+			{/if}
+			<a class={lobby.isHost ? 'text-sm' : 'ob-button no-underline'} href="#prepare-picks">
+				Prepare your picks
+			</a>
+		</div>
+		{#if feedback && !busy}
+			<Notice kind={feedback.failed ? 'error' : 'success'}>
+				{#if feedback.failed}
+					<a href="#invite-link">Select the invite link</a> and copy it manually.
 				{:else}
-					<button
-						type="button"
-						class="min-h-11 cursor-pointer text-sm font-semibold text-focus underline underline-offset-4 disabled:cursor-not-allowed disabled:opacity-50"
-						disabled={busy}
-						onclick={() => (replacing = true)}
-					>
-						Replace invite link
-					</button>
+					Invite link copied.
 				{/if}
-			{/if}
-			{#if lobby.isHost}
-				{#key seriesId}
-					<SeriesManagement {lobby} bind:pending />
-				{/key}
-			{/if}
-		</section>
-		<section class="ob-surface ob-stack min-w-0">
-			{#if lobby.waiting && !lobby.isHost}
-				<GymPreview preview={lobby.preview} position={history.length + 1} />
-			{/if}
-			{#if history.length}
-				<h2>Gym results</h2>
-				{#each history as gym (gym.id)}
-					<a
-						class="flex items-center justify-between gap-3 border-t border-line/30 py-2 no-underline"
-						href={resolve('/(app)/series/[seriesId]/gyms/[gymId]', { seriesId, gymId: gym.id })}
-					>
-						<span class="min-w-0 wrap-anywhere">
-							<strong class="underline underline-offset-4">Gym {gym.position} · {gym.label}</strong>
-							<span class="mt-1 block text-sm text-muted">
-								{gym.myResult === 'win'
-									? 'You won · Badge earned'
-									: gym.myResult === 'loss'
-										? 'You lost'
-										: 'Your result is pending'}
-							</span>
-						</span>
-						{#if gym.myResult === 'win'}
-							<GymBadge position={gym.position} types={gym.gym_types} />
-						{/if}
-					</a>
-				{/each}
-			{:else if live}
-				<h2>Roster locked</h2>
-				<p class="text-muted">All six rounds are saved. Open the live draft to follow each pick.</p>
-			{/if}
-			{#if lobby.isHost && lobby.waiting}
-				{#if lobby.members.length < 2}
-					<p class="text-muted">
-						At least two trainers are needed. Share the invite to get started.
-					</p>
-				{:else if lobby.remaining < lobby.needed}
-					<Notice kind="info">
-						{lobby.remaining} species remain. A new gym needs {lobby.needed}.
-					</Notice>
-				{/if}
-				{#key `${seriesId}:${history.length}`}
-					<GymSetup
-						{seriesId}
-						revision={lobby.revision}
-						preview={lobby.preview}
-						first={!history.length}
-						canStart={!busy && lobby.members.length >= 2 && lobby.remaining >= lobby.needed}
-						errors={form && !form.success ? form.errors : undefined}
-					/>
-				{/key}
-				{#if history.length}
-					{#if ending}
-						<form method="POST" action="?/finish" class="ob-stack" use:enhance={submit}>
-							<input type="hidden" name="revision" value={lobby.revision} />
-							<p>Results will stay available, but no more gyms can start.</p>
-							<div class="ob-cluster">
-								<Button type="submit" disabled={busy} busy={pending === 'finish'}>
-									{pending === 'finish' ? 'Ending series…' : 'Confirm end'}
-								</Button>
-								<Button
-									type="button"
-									variant="secondary"
-									disabled={busy}
-									onclick={() => (ending = false)}
-								>
-									Cancel
-								</Button>
-							</div>
-						</form>
-					{:else}
-						<Button variant="secondary" disabled={busy} onclick={() => (ending = true)}>
-							End series
-						</Button>
+			</Notice>
+		{/if}
+	{/if}
+	<div
+		class={[
+			'grid items-start gap-5',
+			(lobby.waiting || history.length > 0) && '@min-[64rem]/app:grid-cols-[1.25fr_1fr]'
+		]}
+	>
+		{#if lobby.waiting}
+			<section id="gym-setup" tabindex="-1" class="ob-surface ob-stack min-w-0 scroll-mt-4">
+				{#if lobby.isHost}
+					{#if alone}
+						<p class="text-muted">
+							Share the invite with your group. You can start when another trainer joins.
+						</p>
+					{:else if lobby.remaining < lobby.needed}
+						<Notice kind="info">
+							{lobby.remaining} species remain. A new gym needs {lobby.needed}.
+						</Notice>
 					{/if}
+					{#key `${seriesId}:${history.length}`}
+						<GymSetup
+							{seriesId}
+							revision={lobby.revision}
+							preview={lobby.preview}
+							first={!history.length}
+							canStart={!busy && !alone && lobby.remaining >= lobby.needed}
+							errors={form && !form.success ? form.errors : undefined}
+						/>
+					{/key}
+					{#if history.length}
+						{#if ending}
+							<form method="POST" action="?/finish" class="ob-stack" use:enhance={submit}>
+								<input type="hidden" name="revision" value={lobby.revision} />
+								<p>Results will stay available, but no more gyms can start.</p>
+								<div class="ob-cluster">
+									<Button type="submit" disabled={busy} busy={pending === 'finish'}>
+										{pending === 'finish' ? 'Ending series…' : 'Confirm end'}
+									</Button>
+									<Button
+										type="button"
+										variant="secondary"
+										disabled={busy}
+										onclick={() => (ending = false)}
+									>
+										Cancel
+									</Button>
+								</div>
+							</form>
+						{:else}
+							<Button variant="secondary" disabled={busy} onclick={() => (ending = true)}>
+								End series
+							</Button>
+						{/if}
+					{/if}
+				{:else}
+					<GymPreview preview={lobby.preview} position={history.length + 1} />
 				{/if}
-			{/if}
-		</section>
+			</section>
+		{/if}
+		<div class="grid min-w-0 gap-5">
+			{#if lobby.waiting && history.length}{@render results()}{/if}
+			{@render trainers()}
+		</div>
+		{#if !lobby.waiting && history.length}{@render results()}{/if}
 	</div>
 	{#if lobby.waiting}
-		<section class="grid min-w-0 gap-3">
+		<section id="prepare-picks" tabindex="-1" class="grid min-w-0 scroll-mt-4 gap-3">
 			<div class="ob-cluster justify-between">
 				<h2>Prepare your picks</h2>
 				<p class="text-sm text-muted">
@@ -344,3 +343,76 @@
 		</section>
 	{/if}
 </div>
+
+{#snippet trainers()}
+	<section class="ob-surface ob-stack min-w-0">
+		<div class="ob-cluster justify-between">
+			<h2>{history.length ? 'Standings' : `Trainers (${lobby.members.length})`}</h2>
+			{#if live}
+				<p class="text-sm font-semibold text-muted">Roster locked</p>
+			{/if}
+		</div>
+		{#if history.length}
+			<p class="text-sm text-muted">Ranked by badges. Tied trainers share a place.</p>
+		{/if}
+		{#key seriesId}
+			<TrainerStandings {seriesId} members={lobby.members} gyms={lobby.gyms} {favorites} />
+		{/key}
+		{#if lobby.waiting}
+			<details class="draft-disclosure">
+				<summary>Draft rules</summary>
+				<p class="text-sm">
+					Each trainer gets {TEAM_SIZE} picks. The order shuffles for each gym and reverses each round.
+					Each species can be picked only once per series. Evolutions count separately.
+				</p>
+				{#if !history.length}
+					<p class="pb-3 text-sm font-semibold text-focus">{lobby.remaining} species available</p>
+				{/if}
+			</details>
+		{/if}
+		{#if lobby.inviteUrl}
+			<TextField
+				id="invite-link"
+				label="Group invite link"
+				hint="Anyone with this link can sign in and join. Share it only with your group."
+				value={lobby.inviteUrl}
+				readonly
+				onfocus={(event) => event.currentTarget.select()}
+				onclick={(event) => event.currentTarget.select()}
+			/>
+			{#if data.replaced && !feedback && !replacing && !form && !busy}
+				<Notice kind="success">Link replaced. The old link no longer works.</Notice>
+			{/if}
+			{#if replacing}
+				<p>The old link will stop working. Current trainers stay in the series.</p>
+				<form method="POST" action="?/replace" class="ob-cluster" use:enhance={submit}>
+					<Button type="submit" disabled={busy} busy={pending === 'replace'}>
+						{pending === 'replace' ? 'Replacing link…' : 'Replace link'}
+					</Button>
+					<Button
+						type="button"
+						variant="secondary"
+						disabled={busy}
+						onclick={() => (replacing = false)}
+					>
+						Cancel
+					</Button>
+				</form>
+			{:else}
+				<button
+					type="button"
+					class="min-h-11 cursor-pointer text-sm font-semibold text-focus underline underline-offset-4 disabled:cursor-not-allowed disabled:opacity-50"
+					disabled={busy}
+					onclick={() => (replacing = true)}
+				>
+					Replace invite link
+				</button>
+			{/if}
+		{/if}
+		{#if lobby.isHost}
+			{#key seriesId}
+				<SeriesManagement {lobby} bind:pending />
+			{/key}
+		{/if}
+	</section>
+{/snippet}

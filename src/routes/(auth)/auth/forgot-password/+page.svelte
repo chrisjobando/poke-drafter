@@ -8,12 +8,13 @@
 
 	const { data, form }: PageProps = $props();
 	const submission = createAuthSubmission();
+	const heading = $derived(form?.success ? 'Check your email' : 'Reset password');
 </script>
 
-<svelte:head><title>Reset password | PokeDrafter</title></svelte:head>
+<svelte:head><title>{heading} | PokeDrafter</title></svelte:head>
 
 <form class="auth-form" method="POST" use:enhance={submission.submit}>
-	<h1>{form?.success ? 'Check your email' : 'Reset password'}</h1>
+	<h1>{heading}</h1>
 	{#if !submission.pending}
 		{#if data.expired && !form}
 			<Notice kind="error">
@@ -44,7 +45,10 @@
 			{submission.pending ? 'Sending…' : 'Send reset link'}
 		</Button>
 	{/if}
-	<a href={resolve(data.invite ? `auth/signin?invite=${data.invite}` : 'auth/signin')}>
+	<a
+		class="justify-self-center text-sm"
+		href={resolve(data.invite ? `auth/signin?invite=${data.invite}` : 'auth/signin')}
+	>
 		Back to sign in
 	</a>
 </form>

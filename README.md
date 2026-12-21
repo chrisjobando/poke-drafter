@@ -177,6 +177,10 @@ pick and a check marks yours. Select a card to inspect all six base stats and ev
 beside the grid, or in the details drawer on phones. Close the drawer to return to the same
 filters. Expand the details to see abilities and evolution requirements when available.
 
+On phones, **Filters** temporarily replaces the grid. Choose **Done** or press Escape to return
+to the results without losing your comparison. The filter button shows the selected type and
+generation. Press Tab or tap the PC to skip the opening animation.
+
 Choose **Compare** on two cards, even across different searches, to see their types, availability,
 stats, gym matchup and draft score side by side. Higher values are highlighted. The comparison
 uses the current board without requesting live details. Close it to keep browsing, or remove a
@@ -202,7 +206,8 @@ Update it alongside `src/lib/species.json` when expanding the catalog.
 ## Private series
 
 After applying all [current migrations](supabase/README.md#migrations) to your development database, open
-**My series**. Create a series to join it as its playing host. Send the group invite to another
+**My series**. If you already belong to a group, expand **Host a series** or **Join a series**.
+Create a series to join it as its playing host. Send the group invite to another
 trainer. They can open the link directly or paste the link or code into **Join a series** on the
 home page. Sign in or create a trainer, review the group name, then select **Join series**.
 Opening the link alone doesn't add a member. Hosts can replace a link without removing members.
@@ -215,6 +220,7 @@ instead. The recap disappears when dismissed or when the board changes.
 
 **My series** puts groups awaiting your pick first. The page and browser tab show **Your turn**
 for an active, unpaused pick. The series dashboard and gym tab show the same cue for that group.
+Open **Turn alerts** to change sound and notifications.
 **Turn sound** is off by default. Switch it on to preview Dex Ping and hear it for new picks
 in this tab, including consecutive snake turns. Refreshing or opening a page does not replay
 the current turn. The switch applies only to this tab, not to other trainers or devices.
@@ -238,8 +244,8 @@ and uses the same browser favorites as the live draft. Browsing cannot reserve o
 Allow your app's `/auth/confirm` URL (including the `invite` query parameter) in Supabase Auth
 redirect settings for email confirmation. The invite survives sign-in, signup and profile creation.
 
-1. With at least **two trainers**, including the host, name the gym.
-   Optionally choose up to two specialties to suggest a name, set a leader and level cap, or
+1. With at least **two trainers**, including the host, choose **Set up gym** and name the gym.
+   Optionally choose up to two specialties to suggest a name. Expand **Leader details** to set a leader and level cap or
    enter up to six opponents. The Pokédex evaluates each specialty separately, not as one
    dual-type opponent. With a single specialty, **Load Pixelmon preset** fills an editable roster for the ten
    [base-mod gyms](https://pixelmonmod.com/wiki/Gym). The cap is a reminder, not a pick restriction.
@@ -253,7 +259,7 @@ redirect settings for email confirmation. The invite survives sign-in, signup an
    to block picks. While paused, **Undo last pick** asks for confirmation, returns that species to
    the pool and restores its trainer’s turn. **Resume draft** continues the same order. A completed
    draft cannot be reopened.
-   Expand **Draft activity** to see this gym's saved picks by round, newest first. The feed
+   Below the Pokédex, expand **Draft activity** for the round order and saved picks, newest first. The feed
    updates with the board, removes undone picks and remains available in results.
    Open **Scout the gym** to inspect the opposition. In the Pokédex, **Moves vs. leader’s team**
    compares attacks of the previewed species' types against each opponent's combined types.
@@ -261,7 +267,8 @@ redirect settings for email confirmation. The invite survives sign-in, signup an
 3. After six rounds, return to the series to review results. The host can start a fresh gym or
    permanently **End series**. Earlier picks stay unavailable, but their evolutions remain
    separate species. Saved teams are still readable if PokéAPI is unavailable.
-4. After playing outside the app, open a completed draft under **Gym results**. The host records
+4. After playing outside the app, open a completed draft under **Gym results**. Expand **Earlier gyms**
+   for older results or follow **Next pending** as host to jump to a trainer. The host records
    **Win** or **Loss** for each trainer, including themselves. **Clear** restores **Pending**.
    A win earns one badge for that gym. Corrections update the badge count, even after the series
    ends. Recording results is optional and never blocks the next draft.
@@ -279,7 +286,7 @@ of private series.
 ## Auth and data access
 
 After confirming your email, enter your trainer name on **Create your trainer**. Keep the default
-portrait, customize it, or use **Randomize** to try another look. **Start your journey** saves
+portrait, expand **Customize portrait**, or use **Randomize** to try another look. **Start your journey** saves
 both the name and portrait and takes you to **My series** or back to your pending invitation.
 
 Open your trainer portrait in the top right and choose **Profile & settings** to edit your name,

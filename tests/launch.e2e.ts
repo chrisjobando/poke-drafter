@@ -14,6 +14,13 @@ async function signIn(page: Page, trainer: string) {
 	await expect(page.getByRole('heading', { name: 'My series' })).toBeVisible();
 }
 
+async function createSeries(page: Page, name: string) {
+	const field = page.getByLabel('Series name');
+	if (!(await field.isVisible())) await page.getByText('Host a series', { exact: true }).click();
+	await field.fill(name);
+	await page.getByRole('button', { name: 'Create series' }).click();
+}
+
 async function confirmSignup(page: Page) {
 	await expect(page.getByRole('heading', { name: 'Create account' })).toBeVisible();
 	const password = crypto.randomUUID();
@@ -21,6 +28,7 @@ async function confirmSignup(page: Page) {
 	await page.getByLabel('Password', { exact: true }).fill(password);
 	await page.getByLabel('Confirm password').fill(password);
 	await page.getByRole('button', { name: 'Create account', exact: true }).click();
+	await expect(page.getByRole('heading', { name: 'Check your email' })).toBeVisible();
 	await expect(page.getByText(/check your email to confirm/i)).toBeVisible();
 	const link = new URL(await (await page.request.get('/_test/mail')).text());
 	expect(link.origin).toBe(new URL(page.url()).origin);
@@ -49,8 +57,7 @@ test('invited trainers keep their chosen look through a retry and return to the 
 	const host = await browser.newPage({ baseURL });
 	try {
 		await signIn(host, 'ada');
-		await host.getByLabel('Series name').fill('New trainer circuit');
-		await host.getByRole('button', { name: 'Create series' }).click();
+		await createSeries(host, 'New trainer circuit');
 		const invite = await host.getByLabel('Group invite link').inputValue();
 		expect(new URL(invite).origin).toBe(baseURL);
 		await openPage(page, invite);
@@ -62,6 +69,7 @@ test('invited trainers keep their chosen look through a retry and return to the 
 		const original = await preview.innerHTML();
 		await portrait.getByRole('button', { name: 'Randomize' }).click();
 		await expect(preview).not.toHaveJSProperty('innerHTML', original);
+		await portrait.getByText('Customize portrait').click();
 		await portrait.getByText('Braids', { exact: true }).click();
 		await portrait.locator('label[title="Indigo"]').click();
 		await portrait.locator('label[title="Teal"]').click();
@@ -71,6 +79,7 @@ test('invited trainers keep their chosen look through a retry and return to the 
 		await start.click();
 		await expect(page.getByText('Name is required')).toBeVisible();
 		await expect(portrait.getByRole('radio', { name: 'Teal' })).toBeChecked();
+		await portrait.getByText('Customize portrait').click();
 		await name.fill('Kai');
 		await start.click();
 		await expect(page).toHaveURL(invite);
@@ -84,6 +93,7 @@ test('invited trainers keep their chosen look through a retry and return to the 
 		await expect(host.getByRole('heading', { name: 'Trainers (1)' })).toBeVisible();
 		await openPage(page, '/account');
 		await expect(page.getByLabel('Trainer name')).toHaveValue('Kai');
+		await page.getByText('Customize portrait').click();
 		expect(speculative).toEqual([]);
 		for (const option of ['Braids', 'Indigo', 'Teal']) {
 			await expect(page.getByRole('radio', { name: option, exact: true })).toBeChecked();
@@ -111,7 +121,9 @@ test('the profile menu reflects saved changes and signs out from the mobile head
 	await menu.getByRole('link', { name: 'Profile & settings' }).click();
 	await expect(menu).toBeHidden();
 	await page.getByLabel('Trainer name').fill('  Sage  ');
+	await page.getByText('Customize portrait').click();
 	await page.locator('label[title="Violet"]').click();
+	await page.getByText('Customize portrait').click();
 	await page.getByRole('button', { name: 'Save profile' }).click();
 	await expect(page.getByText('Trainer profile saved.')).toBeVisible();
 	await expect(avatar).toHaveText('Profile menu for Sage');
@@ -122,6 +134,7 @@ test('the profile menu reflects saved changes and signs out from the mobile head
 	await page.reload();
 	await expect(page.getByLabel('Preview size')).toHaveText(/× [1-9]/);
 	await expect(page.getByLabel('Trainer name')).toHaveValue('Sage');
+	await page.getByText('Customize portrait').click();
 	await expect(page.getByRole('radio', { name: 'Violet' })).toBeChecked();
 	await page.getByRole('button', { name: 'Mobile', exact: true }).click();
 	await page.getByRole('heading', { name: 'Appearance' }).waitFor();
@@ -177,8 +190,7 @@ const unavailable = { 'x-test-pokemon': 'unavailable' };
 
 test('mobile preparation retries basic details without allowing a pick', async ({ page }) => {
 	await signIn(page, 'ada');
-	await page.getByLabel('Series name').fill('Practice');
-	await page.getByRole('button', { name: 'Create series' }).click();
+	await createSeries(page, 'Practice');
 	await expect(page.getByRole('heading', { name: 'Prepare your picks' })).toBeVisible();
 	await page.getByRole('button', { name: 'Mobile', exact: true }).click();
 	await expect(page.getByRole('button', { name: 'Review selection' })).toBeVisible();
@@ -201,25 +213,37 @@ test('mobile preparation retries basic details without allowing a pick', async (
 	await page.getByRole('button', { name: 'Preview Charmander from shortlist' }).click();
 	await expect(details.getByRole('heading', { name: 'Charmander' })).toBeVisible();
 	await details.getByRole('button', { name: 'Close' }).click();
-	await page.getByRole('button', { name: 'Remove Charmander from shortlist' }).click();
-	await expect(page.getByLabel('Add a favorite')).toBeVisible();
+	await page.getByRole('button', { name: 'Remove Charmander from shortlist' }).press('Enter');
+	await expect(page.getByLabel('Add a favorite')).toBeFocused();
 });
 
 test('compare across filters without fetching previews or losing the mobile grid', async ({
 	page
 }) => {
 	await signIn(page, 'ada');
-	await page.getByLabel('Series name').fill('Compare circuit');
-	await page.getByRole('button', { name: 'Create series' }).click();
+	await createSeries(page, 'Compare circuit');
 	await expect(page.getByRole('heading', { name: 'Prepare your picks' })).toBeVisible();
 	await page.getByRole('button', { name: 'Mobile', exact: true }).click();
 	const previews: string[] = [];
 	page.on('request', (request) => {
 		if (request.url().includes('?/previewPokemon')) previews.push(request.method());
 	});
-	await page.getByRole('button', { name: 'Browse', exact: true }).click();
+	await page.emulateMedia({ reducedMotion: 'no-preference' });
+	const open = page.getByRole('button', { name: 'Browse', exact: true });
+	await open.press('Enter');
 	const browse = page.getByRole('dialog', { name: 'Browse Pokédex' });
 	const search = browse.getByRole('searchbox', { name: 'Name or number' });
+	await browse.waitFor();
+	await page.keyboard.press('Tab');
+	await expect(search).toBeFocused();
+	const records = browse.getByRole('form', { name: 'Pokédex results' });
+	expect(
+		await records
+			.locator('.record-button')
+			.first()
+			.evaluate((el) => getComputedStyle(el).opacity)
+	).toBe('1');
+	await page.emulateMedia({ reducedMotion: 'reduce' });
 	for (const name of ['Bulbasaur', 'Charmander']) {
 		await search.fill(name);
 		await browse.getByRole('button', { name: `Compare ${name}`, exact: true }).click();
@@ -231,12 +255,31 @@ test('compare across filters without fetching previews or losing the mobile grid
 	await expect(table.getByRole('row', { name: 'Availability Available Available' })).toBeVisible();
 	await page.keyboard.press('Escape');
 	await expect(search).toHaveValue('Charmander');
+	const filters = browse.getByRole('button', { name: /^Filters/ });
+	await filters.click();
+	await expect(records).toBeHidden();
+	await browse.getByRole('button', { name: 'Fire', exact: true }).click();
+	await page.keyboard.press('Escape');
+	await expect(filters).toBeFocused();
+	await expect(filters).toContainText('Fire');
+	await expect(records).toBeVisible();
+	await expect(browse.getByRole('button', { name: 'Compare Charmander' })).toHaveAttribute(
+		'aria-pressed',
+		'true'
+	);
+	await filters.click();
+	await browse.getByRole('button', { name: 'Fire', exact: true }).click();
+	await browse.getByRole('button', { name: 'Done' }).click();
+	await expect(filters).toBeFocused();
 	await browse.getByRole('button', { name: 'Remove Bulbasaur from comparison' }).click();
 	await search.fill('Squirtle');
 	await browse.getByRole('button', { name: 'Compare Squirtle' }).click();
 	await expect(table.getByRole('columnheader', { name: 'Squirtle' })).toBeVisible();
 	await dialog.getByRole('button', { name: 'Close' }).click();
 	await expect(search).toHaveValue('Squirtle');
+	await page.keyboard.press('Escape');
+	await expect(open).toBeFocused();
+	expect(await page.pageErrors()).toEqual([]);
 	expect(previews).toEqual([]);
 });
 
@@ -262,9 +305,9 @@ async function mockAlerts(page: Page, answer: NotificationPermission = 'granted'
 test('blocking browser alerts leaves the sound switch available', async ({ page }) => {
 	await mockAlerts(page, 'denied');
 	await signIn(page, 'ben');
-	await page.getByLabel('Series name').fill('Private alerts');
-	await page.getByRole('button', { name: 'Create series' }).click();
+	await createSeries(page, 'Private alerts');
 	await expect(page.getByRole('heading', { name: 'Private alerts' })).toBeVisible();
+	await page.getByText('Turn alerts', { exact: true }).click();
 	const alerts = page.getByRole('switch', { name: 'Browser alerts' });
 	await alerts.click();
 	await expect(page.getByText(/Alerts blocked/)).toBeVisible();
@@ -283,8 +326,7 @@ test('two trainers reconnect, undo a pick and carry draft history into a scouted
 	try {
 		await Promise.all([mockAlerts(host), mockAlerts(guest)]);
 		await Promise.all([signIn(host, 'ada'), signIn(guest, 'ben')]);
-		await host.getByLabel('Series name').fill('Summit Circuit');
-		await host.getByRole('button', { name: 'Create series' }).click();
+		await createSeries(host, 'Summit Circuit');
 		const invite = await host.getByLabel('Group invite link').inputValue();
 		expect(new URL(invite).origin).toBe(baseURL);
 		await openPage(guest, invite);
@@ -300,8 +342,9 @@ test('two trainers reconnect, undo a pick and carry draft history into a scouted
 		const add = host.getByLabel('Add a favorite');
 		await add.selectOption({ label: 'Charmander' });
 		await add.selectOption({ label: 'Bulbasaur' });
-		await shortlist.getByRole('button', { name: 'Move Bulbasaur up' }).click();
+		await shortlist.getByRole('button', { name: 'Move Bulbasaur up' }).press('Enter');
 		await expect(shortlist.getByRole('listitem').first()).toContainText('Bulbasaur');
+		await expect(shortlist.getByRole('button', { name: 'Move Bulbasaur down' })).toBeFocused();
 		await expect(guest.getByText('My shortlist', { exact: true })).toBeVisible();
 		await host.getByLabel('Gym name').fill('Ridge');
 		await host.getByRole('checkbox', { name: 'Fire', exact: true }).check();
@@ -309,7 +352,10 @@ test('two trainers reconnect, undo a pick and carry draft history into a scouted
 		await expect(guest.getByRole('heading', { name: 'Ridge' })).toBeVisible();
 		await expect(guest.getByText('Rock', { exact: true }).first()).toBeVisible();
 		await host.getByRole('button', { name: 'Start gym' }).click();
-		await guest.getByRole('link', { name: /Make your pick|Open live draft/ }).click();
+		const live = guest.getByRole('link', { name: /Make your pick|Open live draft/ });
+		await expect(live).toContainText('0 / 12 picked');
+		await expect(guest.getByText(/All six rounds are saved/)).toHaveCount(0);
+		await live.click();
 		await expect(guest.getByRole('heading', { name: 'Ridge' })).toBeVisible();
 		await expect(guest.getByRole('button', { name: 'Pause draft' })).toHaveCount(0);
 
@@ -334,7 +380,14 @@ test('two trainers reconnect, undo a pick and carry draft history into a scouted
 			await expect(player.locator(`li[data-pick="${name}"]`)).toBeVisible();
 		}
 		const [first, second] = await startingOrder();
+		await first.getByRole('button', { name: 'Mobile', exact: true }).click();
+		await expect(first.getByLabel('Search by name or #')).toBeInViewport({ ratio: 1 });
+		await expect(first.getByRole('button', { name: 'Preview', exact: true })).toBeInViewport({
+			ratio: 1
+		});
+		await first.getByRole('button', { name: 'Desktop', exact: true }).click();
 		await expect(turn(second)).toContainText('Your pick in 1 turn');
+		await second.getByText('Turn alerts', { exact: true }).click();
 		const alerts = second.getByRole('switch', { name: 'Browser alerts' });
 		await expect(alerts).not.toBeChecked();
 		await expect(second.locator('html')).not.toHaveAttribute('data-asked');
@@ -368,6 +421,7 @@ test('two trainers reconnect, undo a pick and carry draft history into a scouted
 		);
 		await alerts.uncheck();
 		await expect(second.locator('html')).not.toHaveAttribute('data-alert');
+		await second.getByText('Turn alerts', { exact: true }).click();
 		await expect(turn(first)).toContainText('Your pick in 2 turns');
 		await expect(turn(second)).toContainText('You pick twice in a row');
 		await host.getByRole('button', { name: 'Pause draft' }).click();
@@ -443,11 +497,22 @@ test('two trainers reconnect, undo a pick and carry draft history into a scouted
 			await expect(turn(page)).toContainText('All 12 picks saved');
 			await expect(page.locator('.party li[data-pick]')).toHaveCount(12);
 		}
-		await host.getByRole('button', { name: 'Win for Ben' }).click();
+		await host.getByRole('button', { name: 'Mobile', exact: true }).click();
+		const win = host.getByRole('button', { name: 'Win for Ben' });
+		const beforeWin = await win.boundingBox();
+		await win.click();
 		await expect(guest.getByText('Win · Badge earned')).toBeVisible();
+		await expect(host.getByRole('status').filter({ hasText: 'Ben:' })).toContainText('Saved');
+		await expect(win).toBeDisabled();
+		expect((await win.boundingBox())?.x).toBe(beforeWin?.x);
 		await host.getByRole('button', { name: 'Loss for Ben' }).click();
 		await expect(guest.getByText('Loss', { exact: true })).toBeVisible();
 		await expect(guest.getByText('Win · Badge earned')).toHaveCount(0);
+		await host.getByRole('button', { name: 'Clear for Ben' }).click();
+		await expect(guest.getByRole('status').filter({ hasText: 'Ben:' })).toContainText('Pending');
+		await host.getByRole('button', { name: 'Loss for Ben' }).click();
+		await expect(guest.getByText('Loss', { exact: true })).toBeVisible();
+		await host.getByRole('button', { name: 'Desktop', exact: true }).click();
 		await expect(feed.getByRole('listitem').first()).toContainText(/#12 · Round 6.*Lapras/);
 		await host.getByRole('button', { name: 'Win for Ada' }).click();
 		await expect(guest.getByText('Win · Badge earned')).toBeVisible();
