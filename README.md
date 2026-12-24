@@ -48,13 +48,37 @@ When running `pnpm dev` or `pnpm demo` on localhost, the **Local preview** toolb
 between Mobile (390px), Tablet (768px) and Desktop (1280px or wider) without reloading the app.
 The preview scales down to fit and remembers the view for that tab. The toolbar is absent from
 production builds. Changing the view does not change which database the app uses.
+The view switcher uses Obando UI's public `Preview` component, shared with MC Deck Builder.
+Arrow keys select and focus the next/previous mode with wrapping; Tab, Enter and Space keep
+native button behavior. Viewport changes are immediate, with the packaged Momentum marker
+stretching or leaning on hover without moving the real controls. Product theme colors,
+viewport sizing and simulation remain local. Reduced motion and forced colors keep selection immediate.
 
-### Local demo (no Supabase or PokéAPI)
+### Full local app preview (no Supabase or PokéAPI)
 
-Run `pnpm install --frozen-lockfile` once, then `pnpm demo` and open [the simulator](http://127.0.0.1:5312/).
-No `.env`, account or database is needed. This separate SvelteKit app in `src/demo` shares the
-board components and styles, not the production hooks, page actions, Realtime client or API
-lookups. It uses 33 local species with initials instead of remote sprites.
+Run `pnpm install --frozen-lockfile` once, then `pnpm demo` and open
+[the full app](http://127.0.0.1:5312/). No `.env`, real account or hosted database is needed.
+This runs the real routes, components and form actions against an isolated in-memory database
+with the project's migrations and draft rules. Auth, email, Realtime transport and Pokémon
+lookups use local fixtures; artwork and external authentication are not live integrations.
+
+The **Local app preview** bar lets you browse as Ada, Ben, Cam or a guest. Choose a trainer to
+explore seeded series for gym setup, a live draft, and completed teams/results/history.
+Profile editing, invitations, scouting, standings, host controls and public/auth screens use
+their normal app routes. New local series can use **Add sample trainers** rather than requiring
+other people to join. In a gym, **Simulate next pick** makes the next other trainer's legal pick;
+**Autoplay other trainers** continues until your turn. Your own picks still use the real preview
+and Draft confirmation flow. Paused and completed drafts cannot be advanced by the helper.
+Autoplay stops on navigation, trainer changes or errors.
+
+Sample data resets when the server stops. The preview binds only to localhost; its helper
+endpoints and public preview flag are installed only by this runner, never by `pnpm dev` or a
+production build. Browser tests use a separate fixture database on port 5399.
+
+### Standalone draft simulator
+
+`pnpm demo:draft` retains the smaller picking-only app in `src/demo`, also on port 5312.
+Stop the full preview before running it. It uses 33 local species and three simulated trainers:
 
 - Play as Ada. Press a blue key or enter a name and choose **Preview** to scan a Pokémon.
   Select a name in the evolution family to switch previews without making a pick.
@@ -87,12 +111,39 @@ pnpm dev               # http://localhost:5173
 when Vite starts, so `dev`, `build`, `check` and `test` all need them. Placeholder values are fine
 for `check` and `test`.
 
-`pnpm install --frozen-lockfile` installs Obando UI from the versioned archive in `vendor/`. To upgrade, copy the
-[verified archive](https://github.com/chrisjobando/obando-ui#local-package-archive) into that
-directory, run `pnpm add ./vendor/obando-ui-<version>.tgz`, and keep the archive, manifest and
-lockfile together. The package includes the library and font licenses. Import its stylesheet once
-in `src/app.css` and components from `@chrisjobando/obando-ui/svelte`. The theme control defaults
-to the system preference and stores explicit light or dark choices in the browser.
+`pnpm install --frozen-lockfile` installs Obando UI 0.5.1 from the versioned archive in `vendor/`.
+To upgrade, download the archive and its `.tgz.sha256` file from the exact stable
+[GitHub release](https://github.com/chrisjobando/obando-ui/releases/tag/v0.5.1), verify the
+SHA-256 against both the checksum file and release asset digest, then copy the archive into
+that directory and run `pnpm add @chrisjobando/obando-ui@file:vendor/obando-ui-<version>.tgz`.
+Keep the archive, manifest and lockfile together. The package includes the library and font licenses.
+
+`src/app.css` imports `style.css`, then `refined.css`, then PokeDrafter's palette overrides.
+`AppShell` opts into Momentum with one `ob-refined ob-honeycomb` wrapper and `refinedHybrid` action.
+The packaged honeycomb scrolls at 25% speed without a second dot-parallax layer. Shared switches
+inherit Momentum; sorting and shortlist selects use `selectionMotion`, and the shortlist count
+uses `valueMotion`. These effects never delay selection or draft actions and respect reduced
+motion. Stat meters retain their nodes between previews so their readings transition rather than
+restarting from zero. Ordinary actions and rich portrait/type choices use shared controls.
+Expandable series, gym, scouting, portrait and Pokémon-detail sections use the packaged
+Accordion, including rich summaries, keyboard control and reduced-motion behavior. Lazy
+content, validation reveal/focus, product forms, permission handling and shortlist reordering
+remain local.
+Trainer rows and the profile drawer keep portraits, roles and results distinct, while ordinary
+back/forward navigation uses labelled secondary-button links. Browse keeps its product-specific
+PC shell: the cabinet reveals with the opening animation without moving the Close target.
+Comparison uses the shared Dialog. Browse retains its native dialog because the shared
+Dialog's fixed header cannot preserve the cabinet-contained controls without internal overrides.
+
+The icon theme control uses the packaged segmented `RadioGroup`, including its Momentum marker
+and native radio semantics. The profile menu uses `Dropdown` with native navigation links and
+a sign-out POST; Turn alerts uses the same floating surface with independent switches that
+apply immediately without closing it. The theme defaults
+to the system preference and stores explicit light or dark choices in the browser. Device buttons
+keep their hit targets stationary, and selected controls remain distinguishable in forced-colors
+mode. Reordering updates immediately without moving interactive rows through intermediate positions.
+Product-specific preview and capture artwork stays local: accepted picks remain visible during
+capture, and dismissing Browse cancels inspection immediately rather than waiting for its outro.
 
 Database changes go through migrations in `supabase/migrations` (see
 [supabase/README.md](supabase/README.md)):
@@ -106,19 +157,20 @@ pnpm db:pull                   # regenerate src/lib/db/types.ts and commit it
 
 ## Scripts
 
-| Script             | What it does                                                        |
-| ------------------ | ------------------------------------------------------------------- |
-| `pnpm dev`         | Start the Vite dev server                                           |
-| `pnpm demo`        | Run the isolated local draft simulator on port 5312                 |
-| `pnpm build`       | Production build (Vercel output)                                    |
-| `pnpm preview`     | Preview the production build                                        |
-| `pnpm check`       | `svelte-kit sync` + `svelte-check` type checking                    |
-| `pnpm check:watch` | Type checking in watch mode                                         |
-| `pnpm lint`        | `prettier --check` + ESLint                                         |
-| `pnpm format`      | Format everything with Prettier                                     |
-| `pnpm test`        | Run the Vitest suite once                                           |
-| `pnpm test:e2e`    | Run isolated Chromium tests for account and multiplayer flows       |
-| `pnpm db:pull`     | Generate `src/lib/db/types.ts` from the hosted schema (needs login) |
+| Script             | What it does                                                               |
+| ------------------ | -------------------------------------------------------------------------- |
+| `pnpm dev`         | Start the Vite dev server                                                  |
+| `pnpm demo`        | Preview the full app with local sample data and group helpers on port 5312 |
+| `pnpm demo:draft`  | Run the standalone picking simulator on port 5312                          |
+| `pnpm build`       | Production build (Vercel output)                                           |
+| `pnpm preview`     | Preview the production build                                               |
+| `pnpm check`       | `svelte-kit sync` + `svelte-check` type checking                           |
+| `pnpm check:watch` | Type checking in watch mode                                                |
+| `pnpm lint`        | `prettier --check` + ESLint                                                |
+| `pnpm format`      | Format everything with Prettier                                            |
+| `pnpm test`        | Run the Vitest suite once                                                  |
+| `pnpm test:e2e`    | Run isolated Chromium tests for account and multiplayer flows              |
+| `pnpm db:pull`     | Generate `src/lib/db/types.ts` from the hosted schema (needs login)        |
 
 Before opening a PR, run `pnpm check`, `pnpm lint`, `pnpm test` and `pnpm test:e2e`.
 Linux CI also runs `pnpm build` to verify the production output without deploying it.
@@ -223,7 +275,11 @@ instead. The recap disappears when dismissed or when the board changes.
 
 **My series** puts groups awaiting your pick first. The page and browser tab show **Your turn**
 for an active, unpaused pick. The series dashboard and gym tab show the same cue for that group.
-Open **Turn alerts** to change sound and notifications.
+Open **Turn alerts** to change sound and notifications in the packaged Dropdown, with its animated
+chevron and floating surface rather than an expanding page section. Its two independent Switch
+controls apply immediately without closing the menu or requiring Apply. The same control appears
+in My series, individual series and the active gym. Escape or clicking outside dismisses it;
+reopening keeps your settings.
 **Turn sound** is off by default. Switch it on to preview Dex Ping and hear it for new picks
 in this tab, including consecutive snake turns. Refreshing or opening a page does not replay
 the current turn. The switch applies only to this tab, not to other trainers or devices.

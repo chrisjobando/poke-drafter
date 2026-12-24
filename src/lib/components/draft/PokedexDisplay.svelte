@@ -75,6 +75,7 @@
 	let basicNotice = $derived(previewNotice);
 	let drawer = $state(false);
 	let browsing = $state(false);
+	let browseDismissing = false;
 	let favoritesOnly = $state(false);
 	let narrow = $state(false);
 	let drafting = $state(false);
@@ -120,7 +121,7 @@
 	const submitPreview =
 		(fromFamily: boolean, fromBrowser = false): PreviewSubmit =>
 		({ controller, cancel, formData }) => {
-			if (!active || drafting) return cancel();
+			if (!active || drafting || (browsing && browseDismissing)) return cancel();
 			const name = formData.get('pokemon_name');
 			if (fromFamily || (fromBrowser && !narrow)) {
 				// Keep the current entry visible until the next scan resolves.
@@ -142,7 +143,7 @@
 			}
 			lookup = controller;
 			return async ({ result }) => {
-				if (controller.signal.aborted) return;
+				if (destroyed || controller.signal.aborted || lookup !== controller) return;
 				lookup = undefined;
 				if (result.type === 'success' && result.data) {
 					const { selectedPokemon: pokemon, detailStatus, message } = result.data;
@@ -333,6 +334,8 @@
 							submit={submitPreview(false)}
 							onclear={clearPreview}
 							onbrowse={(saved) => {
+								if (browsing) return;
+								browseDismissing = false;
 								favoritesOnly = saved;
 								browsing = true;
 							}}
@@ -398,8 +401,11 @@
 	</div>
 	{#if browsing}
 		<BrowseDialog
-			onclose={() => {
+			ondismiss={() => {
+				browseDismissing = true;
 				cancelLookup();
+			}}
+			onclose={() => {
 				browsing = false;
 			}}
 		>

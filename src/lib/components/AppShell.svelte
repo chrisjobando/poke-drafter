@@ -1,9 +1,11 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import { dev } from '$app/env';
+	import { PUBLIC_LOCAL_PREVIEW } from '$app/env/public';
 	import { page } from '$app/state';
 	import LocalViewport from './LocalViewport.svelte';
-	import { parallax } from '@chrisjobando/obando-ui/parallax';
+	import PreviewControls from './PreviewControls.svelte';
+	import { refinedHybrid } from '@chrisjobando/obando-ui/refined';
 	import ProfileMenu, { type MenuUser } from './ProfileMenu.svelte';
 	import ThemePicker from './ThemePicker.svelte';
 	import type { Snippet } from 'svelte';
@@ -17,9 +19,14 @@
 	const { children, user }: Props = $props();
 </script>
 
-{#snippet app()}
-	<div class="ob-depth @container/app flex min-h-[var(--view-height,100dvh)] flex-col">
-		<div class="ob-dots" aria-hidden="true" use:parallax></div>
+{#snippet app(contained = false)}
+	<div
+		class={[
+			'ob-depth ob-refined ob-honeycomb @container/app flex flex-col',
+			contained ? 'flex-1' : 'min-h-[var(--view-height,100dvh)]'
+		]}
+		use:refinedHybrid
+	>
 		<a
 			href="#main-content"
 			class="absolute top-2 left-2 z-20 rounded-lg bg-surface px-4 py-3 not-focus:sr-only"
@@ -85,7 +92,16 @@
 {/snippet}
 
 {#if dev && ['localhost', '127.0.0.1', '[::1]'].includes(page.url.hostname)}
-	<LocalViewport>{@render app()}</LocalViewport>
+	<LocalViewport>
+		{#if PUBLIC_LOCAL_PREVIEW}
+			<div class="flex min-h-[var(--view-height,100dvh)] flex-col">
+				<PreviewControls />
+				{@render app(true)}
+			</div>
+		{:else}
+			{@render app()}
+		{/if}
+	</LocalViewport>
 {:else}
 	{@render app()}
 {/if}

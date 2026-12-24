@@ -438,14 +438,33 @@
 .dex-keys button,
 .dex-modes button,
 .dex-gold {
+	position: relative;
+	isolation: isolate;
 	cursor: pointer;
 	min-height: 44px;
 	padding: 8px 12px;
 	border-radius: 7px;
 	font: 700 0.95rem/1.25 var(--ob-body);
-	transition:
-		transform var(--ob-press),
-		filter var(--ob-press);
+}
+
+/* The decorative face may travel; the native target and its labels never do. */
+:is(.dex-keys button, .dex-modes button, .dex-gold)::before {
+	content: '';
+	position: absolute;
+	inset: 0;
+	z-index: -1;
+	pointer-events: none;
+	border-radius: inherit;
+	background: var(--dex-key-face);
+	box-shadow: var(--dex-key-shadow);
+}
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+	:is(.dex-keys button, .dex-modes button, .dex-gold)::before {
+		transition:
+			translate var(--ob-press) var(--ob-ease),
+			filter var(--ob-press) var(--ob-ease),
+			box-shadow var(--ob-press) var(--ob-ease);
+	}
 }
 
 .dex-keys button {
@@ -455,11 +474,9 @@
 	gap: 9px;
 	text-align: left;
 	overflow-wrap: anywhere;
-	background: light-dark(#a6ddf8, #87bfe1);
+	--dex-key-face: light-dark(#a6ddf8, #87bfe1);
 	color: #092b42;
-	box-shadow:
-		inset 0 2px #ffffff66,
-		0 2px #427599;
+	--dex-key-shadow: inset 0 2px #ffffff66, 0 2px #427599;
 }
 
 .dex-keys small {
@@ -469,15 +486,15 @@
 	color: #153e50;
 }
 .dex-keys button[aria-pressed='true'] {
-	background: #e0f6ff;
-	box-shadow: inset 0 0 0 3px #18547a;
+	--dex-key-face: #e0f6ff;
+	--dex-key-shadow: inset 0 0 0 3px #18547a;
 }
 .dex-keys button.taken {
-	background: light-dark(#c1cbd5, #a5b2c1);
+	--dex-key-face: light-dark(#c1cbd5, #a5b2c1);
 	color: #28374a;
 }
 .dex-keys button.mine {
-	background: light-dark(#b6e6d4, #92d0be);
+	--dex-key-face: light-dark(#b6e6d4, #92d0be);
 	color: #123f38;
 }
 .dex-taken {
@@ -499,12 +516,14 @@
 	color: light-dark(#174c42, #aeeddc);
 }
 .dex-gold {
-	border: 2px solid #311921;
+	border: 2px solid transparent;
 	color: #3f2706;
-	background: var(--draft-gold);
-	box-shadow:
-		inset 0 2px #fff5,
-		0 2px #783718;
+	--dex-key-face: var(--draft-gold);
+	--dex-key-shadow: inset 0 2px #fff5, 0 2px #783718;
+}
+.dex-gold::before {
+	inset: -2px;
+	border: 2px solid #311921;
 }
 .dex-modes {
 	display: grid;
@@ -518,15 +537,18 @@
 	font-size: clamp(0.72rem, 2cqw, 0.875rem);
 	border: 2px solid #170e19;
 	color: #fff9eb;
-	background: #303241;
-	box-shadow:
-		inset 0 2px #535564,
-		0 3px #1d1523;
+	--dex-key-face: #303241;
+	--dex-key-shadow: inset 0 2px #535564, 0 3px #1d1523;
 }
 .dex-modes button[aria-pressed='true'] {
-	background: #cfebbe;
+	--dex-key-face: #cfebbe;
 	color: #23391a;
-	box-shadow: inset 0 3px #92b287;
+	--dex-key-shadow: inset 0 3px #92b287;
+}
+:is(.dex-keys, .dex-modes) button[aria-pressed='true'] {
+	text-decoration: underline;
+	text-decoration-thickness: 2px;
+	text-underline-offset: 0.2em;
 }
 .dex-search button:disabled,
 .dex-gold:disabled {
@@ -534,23 +556,31 @@
 	filter: saturate(0.3) brightness(0.7);
 }
 @media (hover: hover) and (pointer: fine) {
-	.dex-search button:hover:enabled,
-	.dex-gold:hover:enabled {
+	.dex-search button:hover:enabled::before,
+	.dex-gold:hover:enabled::before {
 		filter: brightness(1.06);
-		transform: translate(-1px, -1px);
 	}
 }
-.dex-search button:active:enabled,
-.dex-gold:active:enabled {
-	transform: translateY(2px);
+.dex-search button:active:enabled::before,
+.dex-gold:active:enabled::before {
+	box-shadow: inset 0 2px 3px #0006;
+	filter: brightness(0.9);
+}
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+	@media (hover: hover) and (pointer: fine) {
+		.dex-keys button:hover:enabled:not(:active)::before,
+		.dex-gold:hover:enabled:not(:active)::before {
+			translate: -1px -1px;
+		}
+	}
+	.dex-keys button:active:enabled::before,
+	.dex-gold:active:enabled::before {
+		translate: 0 2px;
+	}
 }
 @media (prefers-reduced-motion: reduce) {
 	.dex * {
 		transition: none;
-	}
-	.dex-search button,
-	.dex-gold {
-		transform: none !important;
 	}
 }
 .dex-search :is(input, button):focus-visible,
@@ -564,6 +594,42 @@
 	outline: 2px solid var(--ob-focus);
 	outline-offset: -2px;
 	border-radius: 9px;
+}
+
+@media (forced-colors: active) {
+	:is(.dex-keys button, .dex-modes button, .dex-gold)::before {
+		display: none;
+	}
+	:is(.dex-keys button, .dex-modes button, .dex-gold) {
+		border: 2px solid ButtonText;
+		background: ButtonFace;
+		color: ButtonText;
+		filter: none;
+	}
+	.dex-keys small {
+		color: inherit;
+	}
+	:is(.dex-keys, .dex-modes) button[aria-pressed='true'] {
+		outline: 3px solid Highlight;
+		outline-offset: -5px;
+	}
+	.dex-search button:active:enabled,
+	.dex-gold:active:enabled {
+		outline: 2px solid Highlight;
+		outline-offset: -5px;
+	}
+	.dex-search :is(input, button):focus-visible,
+	.dex-gold:focus-visible {
+		outline: 3px dashed Highlight;
+		outline-offset: 2px;
+		box-shadow: none;
+	}
+	.dex-search button:disabled,
+	.dex-gold:disabled {
+		color: GrayText;
+		border-color: GrayText;
+		filter: none;
+	}
 }
 
 @container (width < 700px) {

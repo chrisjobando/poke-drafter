@@ -1,22 +1,24 @@
 <script lang="ts">
 	import { afterNavigate } from '$app/navigation';
+	import { Preview, type PreviewMode } from '@chrisjobando/obando-ui/svelte';
 	import { onMount, type Snippet } from 'svelte';
 
 	interface Props {
 		children: Snippet;
 	}
 	const { children }: Props = $props();
-	const views = [
-		{ name: 'Mobile', width: 390, height: 844, icon: 'M7 2h10v20H7zM11 19h2' },
-		{ name: 'Tablet', width: 768, height: 1024, icon: 'M4 2h16v20H4zM11 19h2' },
-		{ name: 'Desktop', width: 1280, height: Infinity, icon: 'M2 4h20v13H2zM12 17v3m-5 0h10' }
-	];
+	const views = {
+		mobile: { name: 'Mobile', width: 390, height: 844 },
+		tablet: { name: 'Tablet', width: 768, height: 1024 },
+		desktop: { name: 'Desktop', width: 1280, height: Infinity }
+	} satisfies Record<PreviewMode, { name: string; width: number; height: number }>;
 	const key = 'pokedrafter:local-view';
-	let selected = $state(views[2]);
+	let mode = $state<PreviewMode>('desktop');
+	const selected = $derived(views[mode]);
 	let scrollport: HTMLDivElement;
 	let width = $state(0);
 	let height = $state(0);
-	const device = $derived(selected.name !== 'Desktop');
+	const device = $derived(mode !== 'desktop');
 	const frameWidth = $derived(device ? selected.width : Math.max(width, selected.width));
 	const fit = $derived(frameWidth && width ? Math.min(1, width / frameWidth) : 1);
 	const frameHeight = $derived(Math.min(selected.height, Math.floor(height / fit)));
@@ -28,16 +30,18 @@
 	onMount(() => {
 		try {
 			const name = sessionStorage.getItem(key);
-			selected = views.find((view) => view.name === name) ?? views[2];
+			mode = name === 'Mobile' ? 'mobile' : name === 'Tablet' ? 'tablet' : 'desktop';
 		} catch (error) {
 			console.warn('Local view preference is unavailable.', error);
 		}
 	});
 
-	function choose(view: (typeof views)[number]) {
-		selected = view;
+	function setMode(next: PreviewMode) {
+		if (next === mode) return;
+		mode = next;
+		scrollport.scrollTop = 0;
 		try {
-			sessionStorage.setItem(key, view.name);
+			sessionStorage.setItem(key, views[next].name);
 		} catch (error) {
 			console.warn('Local view applies only to this page.', error);
 		}
@@ -45,41 +49,14 @@
 </script>
 
 <div class="viewport">
-	<div class="bar">
-		<strong>Local preview</strong>
-		<div role="group" aria-label="View mode">
-			{#each views as view (view.name)}
-				<button
-					type="button"
-					aria-pressed={selected.name === view.name}
-					onclick={() => choose(view)}
-				>
-					<svg
-						aria-hidden="true"
-						width="17"
-						height="17"
-						viewBox="0 0 24 24"
-						stroke="currentColor"
-						stroke-width="1.8"
-						stroke-linecap="round"
-						stroke-linejoin="round"
-						fill="none"
-					>
-						<path d={view.icon} />
-					</svg>
-					{view.name}
-				</button>
-			{/each}
-		</div>
-		<output aria-label="Preview size">
-			{frameWidth} × {frameHeight}{fit < 1 ? ` · ${Math.round(fit * 100)}%` : ''}
-		</output>
+	<!-- CSS-only Preview opt-in; the app below owns the persistent refinedHybrid action. -->
+	<div class="ob-refined">
+		<Preview bind:mode={() => mode, setMode} width={frameWidth} height={frameHeight} scale={fit} />
 	</div>
 	<div class="stage" bind:clientWidth={width} bind:clientHeight={height}>
 		<div
-			class="frame"
+			class={['frame', { device }]}
 			data-preview-frame
-			class:device
 			style:--view-width={frameWidth ? `${frameWidth}px` : '100vw'}
 			style:--view-height={frameHeight ? `${frameHeight}px` : '100dvh'}
 			style:--fit={fit}
@@ -97,51 +74,6 @@
 		height: 100dvh;
 		grid-template-rows: 52px minmax(0, 1fr);
 		background: color-mix(in srgb, var(--ob-line) 10%, var(--ob-bg));
-	}
-	.bar {
-		display: grid;
-		grid-template-columns: 1fr auto 1fr;
-		align-items: center;
-		padding-inline: clamp(4px, 2vw, 28px);
-		background: var(--ob-surface);
-		border-bottom: 1px solid var(--ob-line);
-		font-size: 0.85rem;
-	}
-	.bar > div {
-		display: flex;
-		grid-column: 2;
-		padding: 2px;
-		gap: 2px;
-		background: var(--ob-bg);
-		border: 1px solid var(--ob-line);
-		border-radius: 12px;
-	}
-	button {
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		gap: 6px;
-		min-height: 36px;
-		padding-inline: clamp(6px, 2vw, 14px);
-		border-radius: 9px;
-		font-weight: 650;
-		cursor: pointer;
-	}
-	button:hover {
-		background: color-mix(in srgb, var(--ob-accent) 12%, transparent);
-	}
-	button[aria-pressed='true'] {
-		color: var(--ob-on-accent);
-		background: var(--ob-accent);
-	}
-	button:focus-visible {
-		outline: 2px solid var(--ob-focus);
-		outline-offset: 2px;
-	}
-	output {
-		text-align: right;
-		color: var(--ob-muted);
-		font-variant-numeric: tabular-nums;
 	}
 	.stage {
 		position: relative;
@@ -175,15 +107,5 @@
 	}
 	.frame :global(.ob-dialog[data-placement='end']) {
 		margin-right: max(0px, (100vw - var(--view-width)) / 2);
-	}
-	@media (width < 650px) {
-		.bar strong,
-		output {
-			display: none;
-		}
-		button {
-			font-size: 0.78rem;
-			gap: 4px;
-		}
 	}
 </style>

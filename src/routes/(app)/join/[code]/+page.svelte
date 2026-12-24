@@ -55,11 +55,24 @@
 			<Notice kind="error">{data.unavailable}</Notice>
 		{/if}
 		<a
-			class="justify-self-center text-sm"
+			class="ob-button justify-self-center no-underline"
+			data-variant="secondary"
 			href={resolve('/(app)/series')}
 			data-sveltekit-preload-data="tap"
 		>
-			{data.name ? 'Not now' : 'Back to My series'}
+			<svg
+				class="size-4 shrink-0"
+				viewBox="0 0 24 24"
+				fill="none"
+				stroke="currentColor"
+				stroke-width="2"
+				stroke-linecap="round"
+				stroke-linejoin="round"
+				aria-hidden="true"
+			>
+				<path d="M19 12H5m6-6-6 6 6 6" />
+			</svg>
+			<span>{data.name ? 'Not now' : 'Back to My series'}</span>
 		</a>
 	</form>
 </section>

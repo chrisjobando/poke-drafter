@@ -5,6 +5,7 @@ node_modules
 /.svelte-kit
 /.svelte-kit-demo
 /.svelte-kit-e2e
+/.svelte-kit-preview
 /test-results
 /package
 .env

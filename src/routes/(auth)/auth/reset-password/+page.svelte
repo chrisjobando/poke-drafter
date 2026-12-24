@@ -18,13 +18,44 @@
 	{#if form?.success}
 		{#if data.invite}
 			<a
-				class="justify-self-center text-sm"
+				class="ob-button justify-self-center no-underline"
+				data-variant="secondary"
 				href={resolve('/(app)/join/[code]', { code: data.invite })}
 			>
-				Review invitation
+				<span>Review invitation</span>
+				<svg
+					class="size-4 shrink-0"
+					viewBox="0 0 24 24"
+					fill="none"
+					stroke="currentColor"
+					stroke-width="2"
+					stroke-linecap="round"
+					stroke-linejoin="round"
+					aria-hidden="true"
+				>
+					<path d="M5 12h14m-6-6 6 6-6 6" />
+				</svg>
 			</a>
 		{:else}
-			<a class="justify-self-center text-sm" href={resolve('/(app)/series')}>Go to My series</a>
+			<a
+				class="ob-button justify-self-center no-underline"
+				data-variant="secondary"
+				href={resolve('/(app)/series')}
+			>
+				<span>Go to My series</span>
+				<svg
+					class="size-4 shrink-0"
+					viewBox="0 0 24 24"
+					fill="none"
+					stroke="currentColor"
+					stroke-width="2"
+					stroke-linecap="round"
+					stroke-linejoin="round"
+					aria-hidden="true"
+				>
+					<path d="M5 12h14m-6-6 6 6-6 6" />
+				</svg>
+			</a>
 		{/if}
 	{:else}
 		{#if data.email}<p>Changing the password for {data.email}</p>{/if}
@@ -53,16 +84,45 @@
 		</Button>
 		{#if form || submission.failure}
 			<a
-				class="justify-self-center text-sm"
+				class="ob-button justify-self-center no-underline"
+				data-variant="secondary"
 				href={resolve(
 					data.invite ? `auth/forgot-password?invite=${data.invite}` : 'auth/forgot-password'
 				)}
 			>
-				Request another reset link
+				<span>Request another reset link</span>
+				<svg
+					class="size-4 shrink-0"
+					viewBox="0 0 24 24"
+					fill="none"
+					stroke="currentColor"
+					stroke-width="2"
+					stroke-linecap="round"
+					stroke-linejoin="round"
+					aria-hidden="true"
+				>
+					<path d="M5 12h14m-6-6 6 6-6 6" />
+				</svg>
 			</a>
 		{/if}
-		<a class="justify-self-center text-sm" href={resolve('/(app)/account')}>
-			Back to Profile &amp; settings
+		<a
+			class="ob-button justify-self-center no-underline"
+			data-variant="secondary"
+			href={resolve('/(app)/account')}
+		>
+			<svg
+				class="size-4 shrink-0"
+				viewBox="0 0 24 24"
+				fill="none"
+				stroke="currentColor"
+				stroke-width="2"
+				stroke-linecap="round"
+				stroke-linejoin="round"
+				aria-hidden="true"
+			>
+				<path d="M19 12H5m6-6-6 6 6 6" />
+			</svg>
+			<span>Back to Profile &amp; settings</span>
 		</a>
 	{/if}
 </form>

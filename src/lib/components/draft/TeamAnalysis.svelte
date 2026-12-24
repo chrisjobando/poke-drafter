@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { Accordion } from '@chrisjobando/obando-ui/svelte';
 	import { analyzeTeam } from '#lib/typeChart.ts';
 	import type { TeamPokemon } from '#lib/db/schema/DatabaseTypes.ts';
 	import { TypeBadges, typeColors } from '../pokemon/index.ts';
@@ -12,17 +13,12 @@
 	const rows = $derived(analyzeTeam(team));
 	const gaps = $derived(rows.filter((row) => row.exposed).map((row) => row.type));
 	const covered = $derived(rows.filter((row) => row.coverage > 0).length);
+	const label = $derived(
+		`Team analysis for ${name}${team.length ? ` — ${covered}/${rows.length} types covered` : ''}`
+	);
 </script>
 
-<details class="draft-disclosure mt-3 border-b-0">
-	<summary>
-		Team analysis<span class="sr-only"> for {name}</span>
-		{#if team.length}
-			<span class="ml-1 text-sm font-normal text-muted tabular-nums">
-				{covered}/{rows.length} types covered
-			</span>
-		{/if}
-	</summary>
+{#snippet analysis()}
 	{#if team.length}
 		<div class="grid gap-3 pt-1 text-sm">
 			<div>
@@ -76,4 +72,8 @@
 	{:else}
 		<p class="text-sm text-muted">Type matchups appear after the first pick.</p>
 	{/if}
-</details>
+{/snippet}
+
+<div class="team-analysis mt-3">
+	<Accordion items={[{ id: 'analysis', label, content: analysis }]} />
+</div>

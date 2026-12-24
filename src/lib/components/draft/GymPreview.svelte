@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { Accordion } from '@chrisjobando/obando-ui/svelte';
 	import type { Scouting } from '#lib/series/scouting.ts';
 	import { getWeaknesses } from '#lib/typeChart.ts';
 	import { capitalizeFirstLetter } from '#lib/utils.ts';
@@ -30,20 +31,30 @@
 		<div>
 			<h3 class="mb-1 text-sm font-semibold text-muted">Leader’s team · Select for weaknesses</h3>
 			{#each preview.team as opponent, i (i)}
-				<details class="border-t border-line/30 text-sm">
-					<summary class="cursor-pointer py-2">
-						<span
-							class="inline-flex w-[90%] flex-wrap items-center justify-between gap-1 align-middle"
-						>
-							<strong>{opponent.name}</strong>
-							<TypeBadges types={opponent.type} />
-						</span>
-					</summary>
+				{#snippet opponentSummary()}
+					<span class="inline-flex flex-wrap items-center gap-2">
+						<strong>{opponent.name}</strong>
+						<TypeBadges types={opponent.type} />
+					</span>
+				{/snippet}
+				{#snippet opponentWeaknesses()}
 					<div class="ob-cluster pb-3">
 						Weak to
 						<TypeBadges types={getWeaknesses(opponent.type).map(capitalizeFirstLetter)} />
 					</div>
-				</details>
+				{/snippet}
+				<div class="text-sm">
+					<Accordion
+						items={[
+							{
+								id: `opponent-${i}`,
+								label: `${opponent.name} · ${opponent.type.join(', ')} · Weaknesses`,
+								summary: opponentSummary,
+								content: opponentWeaknesses
+							}
+						]}
+					/>
+				</div>
 			{/each}
 		</div>
 	{:else}

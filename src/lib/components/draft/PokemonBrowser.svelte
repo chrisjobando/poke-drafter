@@ -1,8 +1,8 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
-	import { Button, Notice, Select } from '@chrisjobando/obando-ui/svelte';
-	import { tick, untrack, type Snippet } from 'svelte';
-	import { flip } from 'svelte/animate';
+	import { Button, Checkbox, Dialog, Notice, Select } from '@chrisjobando/obando-ui/svelte';
+	import { selectionMotion, valueMotion } from '@chrisjobando/obando-ui/refined';
+	import { onDestroy, tick, untrack, type Snippet } from 'svelte';
 	import { prefersReducedMotion } from 'svelte/motion';
 	import type { PreviewSubmit } from '../store/pokemonSelectionStore.svelte.ts';
 	import { browseDex, recommendations, sortLabels, type DexEntry } from '#lib/series/pokedex.ts';
@@ -17,6 +17,7 @@
 	} from '../pokemon/index.ts';
 	import type { Favorites } from '../store/favorites.svelte.ts';
 	import PokemonComparison from './PokemonComparison.svelte';
+	import { feedbackTiming } from './turnCue.svelte.ts';
 	import './browser.css';
 
 	interface Props {
@@ -64,8 +65,8 @@
 	let sort = $state<keyof typeof sortLabels>('recommended');
 	let limit = $state(batch);
 	let comparisonIds = $state<number[]>([]);
-	const comparisonTitle = $props.id();
-	let comparisonDialog: HTMLDialogElement;
+	let comparisonOpen = $state(false);
+	let comparisonDialog = $state<HTMLDialogElement>();
 	let search: HTMLInputElement;
 	let filterToggle: HTMLButtonElement;
 	let filters = $state<HTMLDivElement>();
@@ -91,6 +92,18 @@
 		comparisonIds.map((id) => entries.find((entry) => entry.id === id)).filter((entry) => !!entry)
 	);
 
+	function openComparison() {
+		if (comparison.length !== 2 || !comparisonDialog?.isConnected) return;
+		// Open natively before syncing state, including when a close event is still queued.
+		if (!comparisonDialog.open) comparisonDialog.showModal();
+		comparisonOpen = true;
+	}
+
+	onDestroy(() => {
+		// Release the native top layer and restore focus before Browse removes this component.
+		comparisonDialog?.close();
+	});
+
 	async function toggleComparison(id: number) {
 		const ids = comparison.map((entry) => entry.id);
 		if (ids.includes(id)) {
@@ -99,7 +112,7 @@
 			comparisonIds = [...ids, id];
 			if (comparisonIds.length === 2) {
 				await tick();
-				comparisonDialog?.showModal();
+				openComparison();
 			}
 		}
 	}
@@ -135,7 +148,7 @@
 				{ opacity: 0.9, offset: 0.55 },
 				{ transform: position(to), opacity: 0 }
 			],
-			{ duration: 290, easing: 'cubic-bezier(.2,.7,.2,1)' }
+			feedbackTiming(icon)
 		);
 		return () => flight.cancel();
 	});
@@ -222,7 +235,13 @@
 					</button>
 				{/each}
 			</div>
-			<Select label="Sort by" options={sorts} bind:value={sort} onchange={restart} />
+			<Select
+				label="Sort by"
+				options={sorts}
+				bind:value={sort}
+				onchange={restart}
+				{@attach selectionMotion}
+			/>
 			<button
 				bind:this={filterToggle}
 				type="button"
@@ -290,16 +309,29 @@
 		{/if}
 		<div class="catalog-actions">
 			<output aria-live="polite">
-				{loading && narrow
-					? 'Scanning…'
-					: `${results.length} ${results.length === 1 ? 'match' : 'matches'}`}
+				{#if loading && narrow}
+					Scanning…
+				{:else}
+					<span class="ob-value" use:valueMotion={results.length}>
+						<span>{results.length}</span>
+					</span>
+					{results.length === 1 ? 'match' : 'matches'}
+				{/if}
 			</output>
-			<span class="tally">{entries.length - taken} available · {taken} taken</span>
-			<label class="favorites-key">
-				<input class="sr-only" type="checkbox" bind:checked={saved} onchange={restart} />
-				<span aria-hidden="true">{saved ? '★' : '☆'}</span>
-				Favorites only
-			</label>
+			<span class="tally">
+				<span class="ob-value" use:valueMotion={entries.length - taken}>
+					<span>{entries.length - taken}</span>
+				</span>
+				available · <span class="ob-value" use:valueMotion={taken}><span>{taken}</span></span> taken
+			</span>
+			<div class="favorites-key">
+				<Checkbox label="Favorites only" class="sr-only" bind:checked={saved} onchange={restart}>
+					{#snippet content()}
+						<i class="favorites-star" aria-hidden="true">{saved ? '★' : '☆'}</i>
+						Favorites only
+					{/snippet}
+				</Checkbox>
+			</div>
 			<button type="button" onclick={reset}>Reset<span class="sr-only"> filters</span></button>
 		</div>
 		{#if comparison.length && !editing}
@@ -322,7 +354,7 @@
 						type="button"
 						class="catalog-toggle"
 						aria-haspopup="dialog"
-						onclick={() => comparisonDialog.showModal()}
+						onclick={openComparison}
 					>
 						Compare
 					</button>
@@ -362,7 +394,6 @@
 					{@const score = Number(entry.score.toFixed(2))}
 					<div
 						class="dex-record"
-						animate:flip={{ duration: editing || prefersReducedMotion.current ? 0 : 210 }}
 						class:selected
 						class:suggested
 						class:claimed={!!entry.pick}
@@ -474,14 +505,52 @@
 			</aside>
 		{/if}
 	</div>
-	<!-- Native close needs no queued state update if Browse is dismissed in the same frame. -->
-	<dialog bind:this={comparisonDialog} aria-labelledby={comparisonTitle} class="ob-dialog">
-		<div class="ob-dialog-heading">
-			<h2 id={comparisonTitle}>Compare Pokémon</h2>
-			<Button variant="secondary" onclick={() => comparisonDialog.close()}>Close</Button>
-		</div>
+	<!-- Keep mounted so queued native close events cannot target a replacement dialog. -->
+	<Dialog title="Compare Pokémon" bind:element={comparisonDialog} bind:open={comparisonOpen}>
 		{#if comparison.length === 2}
 			<PokemonComparison entries={comparison} />
 		{/if}
-	</dialog>
+	</Dialog>
 </div>
+
+<style>
+	.favorites-key {
+		padding: 0;
+	}
+	.favorites-key :global(.ob-choice) {
+		flex: 1;
+		justify-content: center;
+		min-height: 42px;
+		margin: 0;
+		padding: 4px 12px;
+		color: inherit;
+		font: inherit;
+		cursor: pointer;
+	}
+	/* browser.css sizes legacy favorite spans as stars, not the public rich label. */
+	.favorites-key :global(.ob-choice > span) {
+		display: flex;
+		align-items: center;
+		gap: 6px;
+		width: auto;
+		color: inherit;
+		font: inherit;
+		text-align: inherit;
+	}
+	.favorites-star {
+		width: 1.1rem;
+		color: var(--draft-gold);
+		font:
+			1.2rem/1 system-ui,
+			sans-serif;
+		text-align: center;
+	}
+	.favorites-key:has(:checked) .favorites-star {
+		color: inherit;
+	}
+	@container app (width < 700px) {
+		.favorites-key :global(.ob-choice) {
+			padding-inline: 4px;
+		}
+	}
+</style>

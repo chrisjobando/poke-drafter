@@ -12,6 +12,7 @@ export default defineConfig(
 			'.svelte-kit/',
 			'.svelte-kit-demo/',
 			'.svelte-kit-e2e/',
+			'.svelte-kit-preview/',
 			'test-results/',
 			'.vercel/',
 			'package/',

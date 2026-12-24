@@ -6,7 +6,8 @@
 	"packageManager": "pnpm@10.33.1",
 	"scripts": {
 		"dev": "vite dev",
-		"demo": "cd src/demo && vite dev",
+		"demo": "node tests/serve.mjs --preview",
+		"demo:draft": "cd src/demo && vite dev",
 		"build": "vite build",
 		"preview": "vite preview",
 		"db:pull": "supabase gen types typescript --remote=fenbegitxegtkfntmodc --schema public > src/lib/db/types.ts",
@@ -42,7 +43,7 @@
 		"vitest": "^5.1.2"
 	},
 	"dependencies": {
-		"@chrisjobando/obando-ui": "file:vendor/obando-ui-0.2.1.tgz",
+		"@chrisjobando/obando-ui": "file:vendor/obando-ui-0.5.1.tgz",
 		"@supabase/ssr": "^0.12.7",
 		"@supabase/supabase-js": "^2.120.1",
 		"pokenode-ts": "^5.0.3",

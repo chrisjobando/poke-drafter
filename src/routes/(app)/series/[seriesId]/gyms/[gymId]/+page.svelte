@@ -3,7 +3,8 @@
 	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
 	import { untrack } from 'svelte';
-	import { Button, Notice } from '@chrisjobando/obando-ui/svelte';
+	import { Accordion, Button, Notice } from '@chrisjobando/obando-ui/svelte';
+	import { valueMotion } from '@chrisjobando/obando-ui/refined';
 	import {
 		DraftDisplay,
 		GymBadge,
@@ -33,7 +34,7 @@
 	let offline = $state(false);
 	let disconnectedAt: typeof board | undefined;
 	let recap = $state.raw<ReturnType<typeof reconnectRecap>>();
-	let activityOpen = $state(false);
+	let activityOpen = $state<string>();
 	const activity = $derived(draftPicks(board).reverse());
 	const teams = $derived([board.mine, ...board.others]);
 	const pendingResult = $derived(teams.find((team) => team.outcome === 'pending'));
@@ -102,19 +103,32 @@
 </svelte:head>
 
 <div
-	class="relative grid min-w-0 gap-3 @max-[22rem]/app:-mt-4 @max-[22rem]/app:gap-1 @min-[40rem]/app:gap-4"
+	class="relative grid min-w-0 gap-2 @max-[22rem]/app:-mt-4 @max-[22rem]/app:gap-1 @min-[40rem]/app:gap-4"
 >
 	<nav class="ob-cluster justify-between" aria-label="Series navigation">
 		<a
-			class="min-w-0 text-sm wrap-anywhere"
+			class="ob-button min-w-0 no-underline"
+			data-variant="secondary"
 			href={resolve('/(app)/series/[seriesId]', { seriesId })}
 		>
-			← {board.name}
+			<svg
+				class="size-4 shrink-0"
+				viewBox="0 0 24 24"
+				fill="none"
+				stroke="currentColor"
+				stroke-width="2"
+				stroke-linecap="round"
+				stroke-linejoin="round"
+				aria-hidden="true"
+			>
+				<path d="M19 12H5m6-6-6 6 6 6" />
+			</svg>
+			<span class="min-w-0 text-left wrap-anywhere">{board.name}</span>
 		</a>
 		<RefreshSeries id={seriesId} />
 	</nav>
 	<div
-		class="board-banner grid justify-items-start gap-2 rounded-2xl border border-line p-5 @max-[22rem]/app:gap-1 @max-[22rem]/app:p-3 @min-[40rem]/app:p-7"
+		class="board-banner grid justify-items-start gap-2 rounded-2xl border border-line p-4 @max-[22rem]/app:gap-1 @max-[22rem]/app:p-3 @min-[40rem]/app:p-7"
 	>
 		<p class="draft-status rounded-md pr-2 text-sm font-semibold tabular-nums">
 			Gym {board.position} · {board.complete
@@ -122,7 +136,12 @@
 				: board.paused
 					? 'Draft paused'
 					: 'Live draft'}{#if board.current}
-				· <span>{board.current.number - 1} / {board.total} picked</span>{/if}
+				· <span>
+					<span class="ob-value" use:valueMotion={board.current.number - 1}>
+						<span>{board.current.number - 1}</span>
+					</span>
+					/ {board.total} picked
+				</span>{/if}
 		</p>
 		<div class="ob-cluster">
 			<h1 class="ob-title">{board.label}</h1>
@@ -251,14 +270,14 @@
 		<Notice kind="info">
 			<div class="ob-cluster justify-between">
 				<strong>While you were away</strong>
-				<button
+				<Button
 					type="button"
-					class="min-h-11 cursor-pointer font-semibold text-focus underline"
+					variant="secondary"
 					aria-label="Dismiss recap"
 					onclick={() => (recap = undefined)}
 				>
 					Dismiss
-				</button>
+				</Button>
 			</div>
 			{#if recap.picks.length}
 				<ol class="grid max-h-44 gap-1 overflow-auto text-sm">
@@ -368,17 +387,17 @@
 								<input type="hidden" name="trainer" value={trainer.id} />
 								<input type="hidden" name="expected" value={outcome} />
 								{#each ['win', 'loss', 'pending'] as value (value)}
-									<button
+									<Button
 										type="submit"
 										name="outcome"
 										{value}
-										class="min-h-11 cursor-pointer rounded-lg border border-line/50 px-4 text-sm font-semibold hover:bg-accent/10 disabled:cursor-default disabled:opacity-50 aria-pressed:bg-accent aria-pressed:text-[var(--ob-on-accent)] aria-pressed:opacity-100"
+										variant={value === outcome ? 'primary' : 'secondary'}
 										aria-pressed={value === 'pending' ? undefined : value === outcome}
 										disabled={!!saving || value === outcome}
 									>
 										{value === 'win' ? 'Win' : value === 'loss' ? 'Loss' : 'Clear'}
 										<span class="sr-only"> for {trainer.display_name}</span>
-									</button>
+									</Button>
 								{/each}
 							</form>
 						{/if}
@@ -417,12 +436,7 @@
 	{/if}
 	<div class="grid min-w-0 text-sm">
 		{#if scouting && (scouting.types.length || scouting.team.length)}
-			<details class="draft-disclosure border-b-0">
-				<summary>
-					Scout the gym{scouting.team.length
-						? ` · ${scouting.team.length} ${scouting.team.length === 1 ? 'opponent' : 'opponents'}`
-						: ''}
-				</summary>
+			{#snippet scoutGym()}
 				{#each scouting.types as specialty (specialty)}
 					<div class="ob-cluster py-1">
 						<strong>Strong against pure {specialty}</strong>
@@ -442,18 +456,27 @@
 				<p class="mt-2 text-muted">
 					Scouting only. Gym types and the leader’s team don’t restrict your picks.
 				</p>
-			</details>
+			{/snippet}
+			<Accordion
+				items={[
+					{
+						id: 'scout-gym',
+						label: `Scout the gym${scouting.team.length ? ` · ${scouting.team.length} ${scouting.team.length === 1 ? 'opponent' : 'opponents'}` : ''}`,
+						content: scoutGym
+					}
+				]}
+			/>
 		{/if}
-		<details bind:open={activityOpen} class="draft-disclosure">
-			<summary>
-				Draft activity
-				{#if board.last}
-					<span class="ml-2 font-normal wrap-anywhere">
-						Last pick: {board.last.trainer} picked <strong>{board.last.name}</strong>
-					</span>
-				{/if}
-			</summary>
-			{#if activityOpen}
+		{#snippet activitySummary()}
+			<span>Draft activity</span>
+			{#if board.last}
+				<span class="ml-2 font-normal wrap-anywhere">
+					Last pick: {board.last.trainer} picked <strong>{board.last.name}</strong>
+				</span>
+			{/if}
+		{/snippet}
+		{#snippet activityFeed()}
+			{#if activityOpen === 'draft-activity'}
 				{#if board.current}
 					<p class="mb-2 wrap-anywhere">
 						Round order: {board.order.map((member) => member.display_name).join(' → ')}
@@ -476,7 +499,18 @@
 					{/each}
 				</ol>
 			{/if}
-		</details>
+		{/snippet}
+		<Accordion
+			items={[
+				{
+					id: 'draft-activity',
+					label: `Draft activity${board.last ? ` Last pick: ${board.last.trainer} picked ${board.last.name}` : ''}`,
+					summary: activitySummary,
+					content: activityFeed
+				}
+			]}
+			bind:open={activityOpen}
+		/>
 	</div>
 	<DraftDisplay
 		activeTrainer={board.paused ? null : (board.current?.trainer ?? null)}
@@ -489,8 +523,24 @@
 		teamFull={board.mine.teamPokemonData.length === TEAM_SIZE}
 	/>
 	{#if board.complete}
-		<a class="justify-self-start" href={resolve('/(app)/series/[seriesId]', { seriesId })}>
-			Back to series and gym history →
+		<a
+			class="ob-button justify-self-start no-underline"
+			data-variant="secondary"
+			href={resolve('/(app)/series/[seriesId]', { seriesId })}
+		>
+			<svg
+				class="size-4 shrink-0"
+				viewBox="0 0 24 24"
+				fill="none"
+				stroke="currentColor"
+				stroke-width="2"
+				stroke-linecap="round"
+				stroke-linejoin="round"
+				aria-hidden="true"
+			>
+				<path d="M19 12H5m6-6-6 6 6 6" />
+			</svg>
+			<span>Back to series and gym history</span>
 		</a>
 	{/if}
 	{#if capture && arriving}

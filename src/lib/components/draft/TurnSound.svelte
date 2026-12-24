@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Switch } from '@chrisjobando/obando-ui/svelte';
+	import { Dropdown, Switch } from '@chrisjobando/obando-ui/svelte';
 	import { onMount, untrack } from 'svelte';
 
 	interface Props {
@@ -7,6 +7,7 @@
 	}
 
 	const { turns }: Props = $props();
+	const uid = $props.id();
 	const key = 'pokedrafter:turn-sound';
 	const alertKey = 'pokedrafter:turn-alerts';
 	let enabled = $state(false);
@@ -14,6 +15,9 @@
 	let audio: HTMLAudioElement | undefined;
 	let previous = untrack(() => turns);
 	let alerts = $state(false);
+	const status = $derived(
+		enabled && alerts ? 'Both on' : enabled ? 'Sound on' : alerts ? 'Alerts on' : ''
+	);
 	let asking = $state(false);
 	let permission = $state<NotificationPermission | 'unsupported'>();
 	let alertWarning = $state('');
@@ -154,49 +158,62 @@
 	onpagehide={dismiss}
 />
 
-<details class="min-w-0 text-sm">
-	<summary class="cursor-pointer py-3 font-heading font-semibold text-focus">
-		Turn alerts{#if enabled || alerts}<span class="font-normal text-muted">
-				· {enabled && alerts ? 'Both on' : enabled ? 'Sound on' : 'Alerts on'}
-			</span>{/if}
-	</summary>
-	<div class="grid gap-1">
-		<div class="flex flex-wrap gap-x-4">
-			<Switch
-				label="Turn sound"
-				title="Dex Ping · This tab only"
-				checked={enabled}
-				onchange={(event) => {
-					warning = '';
-					remember(event.currentTarget.checked);
-					if (enabled) void ping();
-					else stop();
-				}}
-			/>
-			<Switch
-				label="Browser alerts"
-				title="Notify me of new turns while this tab is open in the background"
-				checked={alerts || asking}
-				disabled={!permission || permission === 'unsupported' || permission === 'denied' || asking}
-				onchange={(event) => {
-					if (!event.currentTarget.checked) return rememberAlerts(false);
-					void enableAlerts();
-				}}
-			/>
+{#snippet content()}
+	<div class="grid gap-2 pt-1">
+		<div class="grid divide-y divide-line/30">
+			<div class="grid gap-1 pb-3">
+				<Switch
+					label="Turn sound"
+					title="Dex Ping · This tab only"
+					aria-describedby="{uid}-sound-help"
+					checked={enabled}
+					onchange={(event) => {
+						warning = '';
+						remember(event.currentTarget.checked);
+						if (enabled) void ping();
+						else stop();
+					}}
+				/>
+				<p id="{uid}-sound-help" class="text-xs text-muted">Dex Ping · This tab only</p>
+				{#if warning}<p class="text-muted" role="status">{warning}</p>{/if}
+			</div>
+			<div class="grid gap-1 pt-3">
+				<Switch
+					label="Browser alerts"
+					title="Notify me of new turns while this tab is open in the background"
+					aria-describedby="{uid}-alerts-help"
+					checked={alerts || asking}
+					disabled={!permission ||
+						permission === 'unsupported' ||
+						permission === 'denied' ||
+						asking}
+					onchange={(event) => {
+						if (!event.currentTarget.checked) return rememberAlerts(false);
+						void enableAlerts();
+					}}
+				/>
+				<p id="{uid}-alerts-help" class="text-xs text-muted">
+					New turns while this tab is in the background. Keep it open.
+				</p>
+				<p class="text-muted empty:hidden" role="status">
+					{#if asking}
+						Waiting for permission…
+					{:else if permission === 'unsupported'}
+						Browser alerts aren’t available here.
+					{:else if permission === 'denied'}
+						Alerts blocked. Allow notifications in site settings.
+					{:else if alertWarning}
+						{alertWarning}
+					{/if}
+				</p>
+			</div>
 		</div>
-		{#if warning}<span class="text-muted" role="status">{warning}</span>{/if}
-		<span class="text-muted empty:hidden" role="status">
-			{#if asking}
-				Waiting for notification permission…
-			{:else if permission === 'unsupported'}
-				Browser alerts aren’t available here.
-			{:else if permission === 'denied'}
-				Alerts blocked. Allow notifications in site settings.
-			{:else if alertWarning}
-				{alertWarning}
-			{:else if alerts}
-				Keep this tab open for alerts while you’re away.
-			{/if}
-		</span>
 	</div>
-</details>
+{/snippet}
+
+<div class="min-w-0 text-sm">
+	<p class="min-h-4 text-xs text-muted" role="status">{status}</p>
+	<Dropdown label="Turn alerts" chevron variant="secondary">
+		{@render content()}
+	</Dropdown>
+</div>

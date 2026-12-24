@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { valueMotion } from '@chrisjobando/obando-ui/refined';
 	import { TEAM_SIZE } from '#lib/constants.ts';
 	import { PokemonPreview, TrainerPortrait, TypeBadges } from '../pokemon/index.ts';
 	import type { Portrait } from '#lib/db/schema/PortraitSchema.ts';
@@ -21,7 +22,11 @@
 		<TrainerPortrait {portrait} />
 		<h3 class="mr-auto text-lg wrap-anywhere">{name}</h3>
 		{#if active}<strong class="text-sm text-focus">Picking</strong>{/if}
-		<span class="text-sm text-muted tabular-nums">{team.length}/{TEAM_SIZE}</span>
+		<span class="text-sm text-muted tabular-nums">
+			<span class="ob-value" use:valueMotion={team.length}>
+				<span>{team.length}</span>
+			</span>/{TEAM_SIZE}
+		</span>
 	</div>
 	<ol aria-label={`${name} team`}>
 		{#each { length: TEAM_SIZE }, slot (slot)}

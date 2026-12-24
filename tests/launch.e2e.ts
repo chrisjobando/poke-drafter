@@ -16,7 +16,8 @@ async function signIn(page: Page, trainer: string) {
 
 async function createSeries(page: Page, name: string) {
 	const field = page.getByLabel('Series name');
-	if (!(await field.isVisible())) await page.getByText('Host a series', { exact: true }).click();
+	if (!(await field.isVisible()))
+		await page.getByRole('button', { name: 'Host a series', exact: true }).click();
 	await field.fill(name);
 	await page.getByRole('button', { name: 'Create series' }).click();
 }
@@ -41,6 +42,8 @@ test('the public homepage explains the app and links to account entry points', a
 	expect(response.status()).toBe(200);
 	expect(await response.text()).toContain('Draft Pokemon with your friends.');
 	await openPage(page, '/');
+	await expect(page.locator('[data-preview-controls]')).toHaveCount(0);
+	expect((await page.request.get('/_preview/state')).status()).toBe(404);
 	await expect(page).toHaveURL(/\/$/);
 	await expect(page.getByRole('heading', { level: 1 })).toHaveText(
 		'Draft Pokemon with your friends.'
@@ -60,6 +63,541 @@ test('signed-in trainers return from the homepage to My series', async ({ page }
 	await openPage(page, '/');
 	await expect(page).toHaveURL(/\/series$/);
 	await expect(page.getByRole('heading', { name: 'My series' })).toBeVisible();
+});
+
+test('series forms and shortlist use shared keyboard-accessible expansion', async ({ page }) => {
+	await page.emulateMedia({ reducedMotion: 'no-preference' });
+	await signIn(page, 'ada');
+	await createSeries(page, 'Initial series');
+	await expect(page.getByRole('heading', { name: 'Initial series', exact: true })).toBeVisible();
+	await openPage(page, '/series');
+
+	async function expand(name: string) {
+		const trigger = page.getByRole('button', { name, exact: true });
+		const panel = page.getByRole('region', { name, exact: true, includeHidden: true });
+		const fold = page.locator('.ob-fold').filter({ has: panel });
+		if ((await trigger.getAttribute('aria-expanded')) === 'true') {
+			await trigger.press('Enter');
+		}
+		await expect(fold).toHaveCSS('grid-template-rows', '0px');
+		await fold.evaluate((node) => {
+			node.removeAttribute('data-expansion-observed');
+			node.addEventListener('transitionrun', function observe(event) {
+				if (
+					event instanceof TransitionEvent &&
+					event.target === node &&
+					event.propertyName === 'grid-template-rows'
+				) {
+					node.setAttribute('data-expansion-observed', 'true');
+					node.removeEventListener('transitionrun', observe);
+				}
+			});
+		});
+		await trigger.press('Enter');
+		await expect(trigger).toHaveAttribute('aria-expanded', 'true');
+		await expect(panel).toBeVisible();
+		await expect(fold).toHaveAttribute('data-expansion-observed', 'true');
+		await expect(trigger).toBeFocused();
+		return { trigger, panel, fold };
+	}
+
+	const host = await expand('Host a series');
+	await host.panel.getByLabel('Series name').fill('Kept between expansions');
+	await host.trigger.press('Space');
+	await expect(host.panel).not.toBeVisible();
+	await host.trigger.press('Enter');
+	await expect(host.panel.getByLabel('Series name')).toHaveValue('Kept between expansions');
+
+	const join = await expand('Join a series');
+	const invite = join.panel.getByRole('textbox').first();
+	await invite.fill('x'.repeat(64));
+	const validationReady = Promise.withResolvers<void>();
+	const showValidation = Promise.withResolvers<void>();
+	await page.route(
+		(url) => url.pathname === '/series' && url.search === '?/invite',
+		async (route) => {
+			const response = await route.fetch();
+			validationReady.resolve();
+			await showValidation.promise;
+			await route.fulfill({ response });
+		},
+		{ times: 1 }
+	);
+	try {
+		await join.panel.getByRole('button', { name: 'Review invitation', exact: true }).click();
+		await validationReady.promise;
+		await join.trigger.press('Space');
+		await expect(join.panel).not.toBeVisible();
+		showValidation.resolve();
+		await expect(join.trigger).toHaveAttribute('aria-expanded', 'true');
+		await expect(
+			join.panel.getByText('Paste the full invite link or the 64-character code from your host.')
+		).toBeVisible();
+	} finally {
+		showValidation.resolve();
+	}
+
+	await createSeries(page, 'Shared disclosures');
+	await expect(page.getByRole('heading', { name: 'Shared disclosures' })).toBeVisible();
+	const shortlist = await expand('My shortlist');
+	const shortlistContent = await shortlist.panel.textContent();
+	expect(shortlistContent).toMatch(/\S/);
+	await shortlist.trigger.press('Space');
+	await expect(shortlist.panel).not.toBeVisible();
+	expect(await shortlist.panel.textContent()).toBe(shortlistContent);
+	expect(await page.pageErrors()).toEqual([]);
+});
+
+test('gym validation reopens Leader details and keeps its datalist lazy', async ({
+	page: host,
+	browser,
+	baseURL
+}) => {
+	const guest = await browser.newPage({ baseURL });
+	try {
+		await Promise.all([signIn(host, 'ada'), signIn(guest, 'ben')]);
+		await createSeries(host, 'Leader validation');
+		await openPage(guest, await host.getByLabel('Group invite link').inputValue());
+		await guest.getByRole('button', { name: 'Join series', exact: true }).click();
+		await expect(host.getByRole('heading', { name: 'Trainers (2)' })).toBeVisible();
+		await host.getByLabel('Gym name', { exact: true }).fill('Validation gym');
+		const trigger = host.getByRole('button', { name: /^Leader details/ });
+		const opponents = host.locator('#gym-opponents');
+		const cap = host.getByRole('spinbutton', { name: 'Level cap', exact: true });
+		const start = host.getByRole('button', { name: 'Start gym', exact: true });
+		await expect(opponents).toHaveCount(0);
+		await trigger.press('Enter');
+		await expect(opponents).toHaveCount(1);
+		await cap.fill('101');
+		await trigger.press('Enter');
+		await expect(opponents).toHaveCount(0);
+		await start.click();
+		await expect(trigger).toHaveAttribute('aria-expanded', 'true');
+		await expect(cap).toBeFocused();
+		await expect(opponents).toHaveCount(1);
+		await cap.fill('50');
+
+		const leader = host.getByRole('textbox', { name: 'Gym leader', exact: true });
+		await leader.evaluate((node) => node.removeAttribute('maxlength'));
+		await leader.fill('x'.repeat(65));
+		await trigger.press('Enter');
+		await expect(opponents).toHaveCount(0);
+		const validation = host.waitForResponse(
+			(response) =>
+				new URL(response.url()).search === '?/start' && response.request().method() === 'POST'
+		);
+		await start.click();
+		expect((await validation).status()).toBe(400);
+		await expect(trigger).toHaveAttribute('aria-expanded', 'true');
+		await expect(leader).toHaveAttribute('aria-invalid', 'true');
+		await expect(leader).toBeFocused();
+		await expect(leader).toHaveValue('x'.repeat(65));
+		await expect(opponents).toHaveCount(1);
+		expect(await host.pageErrors()).toEqual([]);
+	} finally {
+		await guest.close();
+	}
+});
+
+test('turn alert settings float without moving My series or individual series content', async ({
+	page
+}) => {
+	await mockAlerts(page);
+	await signIn(page, 'ada');
+	await createSeries(page, 'Floating alerts');
+	await expect(page.getByRole('heading', { name: 'Floating alerts', exact: true })).toBeVisible();
+	const seriesURL = page.url();
+	let savedSound: boolean | undefined;
+
+	for (const mode of ['Desktop', 'Mobile']) {
+		for (const route of ['/series', seriesURL]) {
+			await openPage(page, route);
+			await page.getByRole('button', { name: mode, exact: true }).click();
+			await expect(page.getByLabel('Preview size')).toHaveText(
+				new RegExp(`^${mode === 'Mobile' ? 390 : 1280} × [1-9]`)
+			);
+			await page.emulateMedia({ reducedMotion: 'no-preference' });
+			const trigger = page.getByRole('button', { name: 'Turn alerts', exact: true });
+			const anchor =
+				route === '/series'
+					? page.getByRole('link', { name: /Floating alerts/ }).first()
+					: page.getByRole('button', { name: 'My shortlist', exact: true });
+			await trigger.scrollIntoViewIfNeeded();
+			const before = await anchor.boundingBox();
+			expect(before).not.toBeNull();
+			const viewport = page.locator('[data-preview-frame] > .scrollport');
+			const scrollHeight = await viewport.evaluate((node) => node.scrollHeight);
+			const panelId = await trigger.getAttribute('aria-controls');
+			if (!panelId) throw new Error('Turn alerts must identify its controlled surface');
+			const surface = page.locator(`[id="${panelId}"]`);
+			const chevron = trigger.locator('.ob-chevron');
+			await page.mouse.move(0, 0);
+			await expect(chevron).toHaveCSS('rotate', '45deg');
+			await chevron.evaluate((node) => {
+				node.addEventListener('transitionrun', function observe(event) {
+					if (
+						event instanceof TransitionEvent &&
+						event.target === node &&
+						event.propertyName === 'rotate'
+					) {
+						node.setAttribute('data-chevron-motion', 'rotate');
+						node.removeEventListener('transitionrun', observe);
+					}
+				});
+			});
+			await page.evaluate((id) => {
+				document.addEventListener('transitionrun', function observe(event) {
+					if (
+						event instanceof TransitionEvent &&
+						event.target instanceof HTMLElement &&
+						event.target.id === id &&
+						['opacity', 'transform', 'translate', 'scale'].includes(event.propertyName)
+					) {
+						event.target.setAttribute('data-opening-motion', event.propertyName);
+						document.removeEventListener('transitionrun', observe);
+					}
+				});
+			}, panelId);
+			await trigger.press('Enter');
+			await expect(trigger).toHaveAttribute('aria-expanded', 'true');
+			await expect(chevron).toHaveAttribute('data-chevron-motion', 'rotate');
+			await expect(chevron).toHaveCSS('rotate', '225deg');
+			await expect(surface).toBeVisible();
+			await expect(surface).toHaveAccessibleName('Turn alerts');
+			await expect(surface).toHaveAttribute(
+				'data-opening-motion',
+				/opacity|transform|translate|scale/
+			);
+			const sound = page.getByRole('switch', { name: 'Turn sound', exact: true });
+			const alerts = page.getByRole('switch', { name: 'Browser alerts', exact: true });
+			await expect(sound).toBeEnabled();
+			await expect(alerts).toBeEnabled();
+			await expect(sound).toBeInViewport({ ratio: 1 });
+			await expect(alerts).toBeInViewport({ ratio: 1 });
+			if (savedSound !== undefined) await expect(sound).toBeChecked({ checked: savedSound });
+			const previousAlerts = await alerts.isChecked();
+			savedSound = !(await sound.isChecked());
+			await sound.setChecked(savedSound);
+			await expect(alerts).toBeChecked({ checked: previousAlerts });
+			await expect(trigger).toHaveAttribute('aria-expanded', 'true');
+			await expect(surface).toBeVisible();
+			await expect
+				.poll(async () => {
+					const panel = await surface.boundingBox();
+					const frame = await page.locator('[data-preview-frame]').boundingBox();
+					return (
+						!!panel &&
+						!!frame &&
+						panel.x >= frame.x - 1 &&
+						panel.y >= frame.y - 1 &&
+						panel.x + panel.width <= frame.x + frame.width + 1 &&
+						panel.y + panel.height <= frame.y + frame.height + 1
+					);
+				})
+				.toBe(true);
+			expect(await anchor.boundingBox()).toEqual(before);
+			expect(await viewport.evaluate((node) => node.scrollHeight)).toBe(scrollHeight);
+			await alerts.check();
+			await expect(trigger).toHaveAttribute('aria-expanded', 'true');
+			await expect(surface).toBeVisible();
+			await alerts.press('Escape');
+			await expect(alerts).not.toBeVisible();
+			await expect(trigger).toBeFocused();
+			await expect(chevron).toHaveCSS('rotate', '45deg');
+			await trigger.press('Space');
+			await expect(alerts).toBeChecked();
+			await expect(sound).toBeChecked({ checked: savedSound });
+			await alerts.uncheck();
+			await page.getByRole('banner').click({ position: { x: 8, y: 8 } });
+			await expect(alerts).not.toBeVisible();
+			await page.emulateMedia({ reducedMotion: 'reduce' });
+			await trigger.press('Enter');
+			await expect(alerts).toBeVisible();
+			await expect(surface).toHaveCSS('transition-duration', /^0s(?:,\s*0s)*$/);
+			await alerts.press('Escape');
+			await expect(alerts).not.toBeVisible();
+		}
+	}
+	expect(await page.pageErrors()).toEqual([]);
+});
+
+test('viewport switching keeps the app mounted and supports keyboard, persistence and narrow screens', async ({
+	page
+}) => {
+	await page.emulateMedia({ reducedMotion: 'no-preference', colorScheme: 'light' });
+	await openPage(page, '/auth/signin');
+	const modes = page.getByRole('group', { name: 'View mode', exact: true });
+	await expect(modes.getByRole('button')).toHaveCount(3);
+	const mobile = modes.getByRole('button', { name: 'Mobile', exact: true });
+	const tablet = modes.getByRole('button', { name: 'Tablet', exact: true });
+	const desktop = modes.getByRole('button', { name: 'Desktop', exact: true });
+	await expect(modes.getByRole('button').locator('svg')).toHaveCount(3);
+	for (const metrics of await modes
+		.getByRole('button')
+		.locator('svg')
+		.evaluateAll((icons) =>
+			icons.map((icon) => {
+				const bounds = icon.getBoundingClientRect();
+				return [bounds.width, bounds.height, getComputedStyle(icon).strokeWidth];
+			})
+		))
+		expect(metrics).toEqual([16, 16, '2px']);
+	const marker = modes.locator('.ob-segment-ink[aria-hidden="true"]');
+	await expect(marker).toHaveCSS('pointer-events', 'none');
+	await expect(marker.locator('button, a, input')).toHaveCount(0);
+	const normalInk = await modes
+		.getByRole('button')
+		.evaluateAll((buttons) => buttons.map((button) => getComputedStyle(button).color));
+	const email = page.getByLabel('Email address');
+	await email.fill('viewport@example.invalid');
+	const main = await page.getByRole('main').elementHandle();
+	if (!main) throw new Error('The preview app is not mounted');
+
+	async function selected(name: string, width: number) {
+		await expect(modes.getByRole('button', { name, exact: true })).toHaveAttribute(
+			'aria-pressed',
+			'true'
+		);
+		await expect(modes.getByRole('button', { pressed: true })).toHaveCount(1);
+		await expect(page.getByLabel('Preview size')).toHaveText(new RegExp(`^${width} × [1-9]`));
+		await expect
+			.poll(() => page.locator('[data-preview-frame]').evaluate((node) => node.clientWidth))
+			.toBe(width);
+	}
+
+	await expect(desktop).toHaveAttribute('aria-pressed', 'true');
+	const target = await tablet.boundingBox();
+	expect(target).not.toBeNull();
+	await tablet.hover();
+	await expect
+		.poll(() =>
+			marker.evaluate((node) => getComputedStyle(node).getPropertyValue('--ob-lean').trim())
+		)
+		.toBe('-3px');
+	expect(await tablet.boundingBox()).toEqual(target);
+	await expect(desktop).toHaveAttribute('aria-pressed', 'true');
+	await page.mouse.move(0, 0);
+	await expect
+		.poll(() =>
+			marker.evaluate((node) => getComputedStyle(node).getPropertyValue('--ob-lean').trim())
+		)
+		.toBe('0px');
+	const originalClip = await marker.evaluate((node) => getComputedStyle(node).clipPath);
+	await marker.evaluate((node) => {
+		node.addEventListener('transitionrun', function observe(event) {
+			if (
+				event instanceof TransitionEvent &&
+				event.target === node &&
+				['--ob-segment-start', '--ob-segment-end'].includes(event.propertyName)
+			) {
+				node.setAttribute(
+					'data-marker-motion',
+					`${node.getAttribute('data-marker-motion') ?? ''} ${event.propertyName}`
+				);
+				const observed = node.getAttribute('data-marker-motion') ?? '';
+				if (observed.includes('start') && observed.includes('end')) {
+					node.removeEventListener('transitionrun', observe);
+					for (const animation of node.getAnimations()) {
+						if (
+							animation instanceof CSSTransition &&
+							['--ob-segment-start', '--ob-segment-end'].includes(animation.transitionProperty)
+						) {
+							animation.pause();
+							animation.currentTime = 78;
+						}
+					}
+				}
+			}
+		});
+	});
+	await mobile.click();
+	await selected('Mobile', 390);
+	await expect(marker).toHaveAttribute('data-marker-motion', /start/);
+	await expect(marker).toHaveAttribute('data-marker-motion', /end/);
+	expect(
+		await marker.evaluate((node) =>
+			getComputedStyle(node)
+				.transitionDuration.split(',')
+				.map(
+					(duration) => Number.parseFloat(duration) * (duration.trim().endsWith('ms') ? 1 : 1000)
+				)
+		)
+	).toEqual(expect.arrayContaining([250, 310]));
+	const middleClip = await marker.evaluate((node) => getComputedStyle(node).clipPath);
+	expect(middleClip).toMatch(/^inset\(/);
+	expect(middleClip).not.toBe(originalClip);
+	expect(
+		await modes
+			.getByRole('button')
+			.evaluateAll((buttons) => buttons.map((button) => getComputedStyle(button).color))
+	).toEqual(normalInk);
+	expect(
+		await modes.evaluate((node) => {
+			const real = Array.from(node.querySelectorAll('button .ob-preview-label'));
+			const copies = Array.from(node.querySelectorAll('.ob-segment-ink .ob-preview-label'));
+			return (
+				real.length === 3 &&
+				copies.length === 3 &&
+				real.every((label, index) => {
+					const first = label.getBoundingClientRect();
+					const second = copies[index].getBoundingClientRect();
+					return (
+						Math.abs(first.x - second.x) < 0.1 &&
+						Math.abs(first.y - second.y) < 0.1 &&
+						Math.abs(first.width - second.width) < 0.1 &&
+						Math.abs(first.height - second.height) < 0.1
+					);
+				})
+			);
+		})
+	).toBe(true);
+	for (const metrics of await modes
+		.locator('button, .ob-preview-label, .ob-segment-ink')
+		.evaluateAll((nodes) =>
+			nodes.map((node) => {
+				const style = getComputedStyle(node);
+				return [style.fontWeight, style.fontSize, style.lineHeight];
+			})
+		))
+		expect(metrics).toEqual(['650', '14px', '20px']);
+	const finalClip = await marker.evaluate((node) => {
+		for (const animation of node.getAnimations()) animation.finish();
+		return getComputedStyle(node).clipPath;
+	});
+	expect(finalClip).not.toBe(middleClip);
+	await mobile.press('ArrowLeft');
+	await expect(desktop).toBeFocused();
+	await selected('Desktop', 1280);
+	await desktop.press('ArrowUp');
+	await expect(tablet).toBeFocused();
+	await selected('Tablet', 768);
+	await tablet.press('ArrowRight');
+	await desktop.press('ArrowDown');
+	await expect(mobile).toBeFocused();
+	await selected('Mobile', 390);
+	await mobile.press('Control+ArrowRight');
+	await selected('Mobile', 390);
+	await mobile.press('ArrowDown');
+	await selected('Tablet', 768);
+	await expect(email).toHaveValue('viewport@example.invalid');
+	expect(await main.evaluate((node) => node.isConnected)).toBe(true);
+	await main.dispose();
+
+	await page.reload();
+	await selected('Tablet', 768);
+	const labels = modes.getByRole('button').locator('.ob-preview-label');
+	await expect(labels).toHaveCount(3);
+	for (const width of [383, 384, 390, 639, 640]) {
+		await page.setViewportSize({ width, height: 844 });
+		expect((await modes.boundingBox())?.width).toBe(width >= 384 ? 298 : 154);
+		expect(await modes.locator('..').ariaSnapshot()).toContain('Local preview');
+		await expect(page.getByRole('status', { name: 'Preview size' })).toHaveCount(1);
+		for (const label of await labels.all()) {
+			if (width >= 384) await expect(label).toBeVisible();
+			else await expect(label).not.toBeVisible();
+		}
+		for (const side of [
+			page.getByText('Local preview', { exact: true }),
+			page.getByLabel('Preview size')
+		]) {
+			await expect
+				.poll(async () => {
+					const bounds = await side.boundingBox();
+					return !!bounds && bounds.width > 1 && bounds.height > 1;
+				})
+				.toBe(width >= 640);
+		}
+		expect(
+			await modes.evaluate((node) => {
+				const bounds = node.getBoundingClientRect();
+				const bar = node.parentElement;
+				return (
+					!!bar &&
+					bar.getBoundingClientRect().height === 52 &&
+					bounds.left >= 0 &&
+					bounds.right <= innerWidth
+				);
+			})
+		).toBe(true);
+	}
+	await page.setViewportSize({ width: 375, height: 720 });
+	await expect(mobile).toHaveAccessibleName('Mobile');
+	await expect(tablet).toHaveAccessibleName('Tablet');
+	await expect(desktop).toHaveAccessibleName('Desktop');
+	expect(
+		await modes.evaluate((node) => {
+			const bounds = node.getBoundingClientRect();
+			return bounds.left >= 0 && bounds.right <= innerWidth;
+		})
+	).toBe(true);
+	await page.emulateMedia({ reducedMotion: 'reduce', forcedColors: 'active' });
+	await expect(marker).toBeHidden();
+	await tablet.press('ArrowRight');
+	await expect(desktop).toBeFocused();
+	await expect(desktop).toHaveAttribute('aria-pressed', 'true');
+	expect(await page.pageErrors()).toEqual([]);
+});
+
+test('Momentum keeps button targets stationary and preserves themes on narrow screens', async ({
+	page
+}) => {
+	await page.emulateMedia({ reducedMotion: 'no-preference', colorScheme: 'light' });
+	await openPage(page, '/auth/signin');
+	const shell = page.locator('.ob-refined.ob-honeycomb');
+	await expect(shell).toHaveClass(/ob-honeycomb/);
+	await expect(shell).not.toHaveCSS('background-image', 'none');
+	await expect(page.locator('.ob-dots')).toHaveCount(0);
+	const submit = page.getByRole('button', { name: 'Sign in', exact: true });
+	const before = await submit.boundingBox();
+	if (!before) throw new Error('Sign-in button is not visible');
+	await submit.hover({ position: { x: before.width - 4, y: before.height / 2 } });
+	await expect
+		.poll(() => submit.evaluate((node) => node.style.getPropertyValue('--ob-pull-x')))
+		.not.toBe('');
+	expect(await submit.boundingBox()).toEqual(before);
+	const darkTheme = page.getByRole('radio', { name: 'Dark', exact: true }).locator('..');
+	const themeTarget = await darkTheme.boundingBox();
+	const highlight = page
+		.getByRole('group', { name: 'Color theme', exact: true })
+		.locator('.ob-segment-ink');
+	const highlightX = () =>
+		highlight.evaluate((node) =>
+			Number.parseFloat(getComputedStyle(node).getPropertyValue('--ob-lean'))
+		);
+	const restingX = await highlightX();
+	await darkTheme.hover();
+	await expect.poll(highlightX).toBeGreaterThan(restingX + 1);
+	expect(await darkTheme.boundingBox()).toEqual(themeTarget);
+	await expect(page.getByRole('radio', { name: 'System', exact: true })).toBeChecked();
+	await page.mouse.move(0, 0);
+	await expect.poll(highlightX).toBeCloseTo(restingX, 1);
+	await submit.hover({ position: { x: before.width - 4, y: before.height / 2 } });
+	await expect
+		.poll(() => submit.evaluate((node) => node.style.getPropertyValue('--ob-pull-x')))
+		.not.toBe('');
+	await page.emulateMedia({ reducedMotion: 'reduce' });
+	await expect
+		.poll(() => shell.evaluate((node) => node.style.getPropertyValue('--ob-grid-offset')))
+		.toBe('');
+	await expect
+		.poll(() => submit.evaluate((node) => node.style.getPropertyValue('--ob-pull-x')))
+		.toBe('');
+	await darkTheme.hover();
+	await expect.poll(highlightX).toBeCloseTo(restingX, 1);
+
+	await page.getByRole('button', { name: 'Mobile', exact: true }).click();
+	await page.getByRole('radio', { name: 'Dark', exact: true }).check();
+	await expect(shell).toHaveCSS('color-scheme', 'dark');
+	await expect(shell).toHaveCSS('background-color', 'rgb(21, 21, 23)');
+	await page.reload();
+	await expect(page.getByRole('radio', { name: 'Dark', exact: true })).toBeChecked();
+	await page.getByRole('radio', { name: 'Light', exact: true }).focus();
+	await page.keyboard.press('Space');
+	await expect(shell).toHaveCSS('color-scheme', 'light');
+	await expect(shell).toHaveCSS('background-color', 'rgb(250, 247, 243)');
+	await page.getByRole('radio', { name: 'System', exact: true }).check();
+	await page.emulateMedia({ colorScheme: 'dark' });
+	await expect(shell).toHaveCSS('background-color', 'rgb(21, 21, 23)');
 });
 
 test('the privacy policy is public and remains accessible after sign-in', async ({ page }) => {
@@ -84,7 +622,9 @@ test('the privacy policy is public and remains accessible after sign-in', async 
 	await page.getByRole('contentinfo').getByRole('link', { name: 'Privacy policy' }).click();
 	await expect(page).toHaveURL(/\/privacy$/);
 	await expect(page.getByRole('heading', { name: 'Privacy policy', exact: true })).toBeVisible();
-	await expect(page.locator('header summary')).toHaveText('Profile menu for Ada');
+	await expect(
+		page.getByRole('button', { name: 'Profile menu for Ada', exact: true })
+	).toBeVisible();
 });
 
 test('terms are public, preserve the approved wording and remain accessible after sign-in', async ({
@@ -118,7 +658,9 @@ test('terms are public, preserve the approved wording and remain accessible afte
 	await signIn(page, 'ada');
 	await page.getByRole('contentinfo').getByRole('link', { name: 'Terms of use' }).click();
 	await expect(page).toHaveURL(/\/terms$/);
-	await expect(page.locator('header summary')).toHaveText('Profile menu for Ada');
+	await expect(
+		page.getByRole('button', { name: 'Profile menu for Ada', exact: true })
+	).toBeVisible();
 	await expect(
 		page.getByRole('contentinfo').getByRole('link', { name: 'Terms of use' })
 	).toHaveAttribute('aria-current', 'page');
@@ -134,7 +676,9 @@ test('confirmed trainers can keep the default portrait and skip setup on return'
 	await expect(page.getByRole('heading', { name: 'My series' })).toBeVisible();
 	await openPage(page, '/auth/create-profile');
 	await expect(page).toHaveURL(/\/series$/);
-	await expect(page.locator('header summary')).toHaveText('Profile menu for Rin');
+	await expect(
+		page.getByRole('button', { name: 'Profile menu for Rin', exact: true })
+	).toBeVisible();
 });
 
 test('invited trainers keep their chosen look through a retry and return to the invitation', async ({
@@ -153,7 +697,7 @@ test('invited trainers keep their chosen look through a retry and return to the 
 		await confirmSignup(page);
 		await page.getByRole('button', { name: 'Mobile', exact: true }).click();
 		const portrait = page.getByRole('group', { name: 'Trainer portrait' });
-		const preview = portrait.locator('svg');
+		const preview = portrait.locator('svg[viewBox="0 0 32 32"]');
 		const original = await preview.innerHTML();
 		await portrait.getByRole('button', { name: 'Randomize' }).click();
 		await expect(preview).not.toHaveJSProperty('innerHTML', original);
@@ -195,7 +739,7 @@ test('the profile menu reflects saved changes and signs out from the mobile head
 	page
 }) => {
 	await signIn(page, 'cam');
-	const avatar = page.locator('header summary');
+	const avatar = page.getByRole('button', { name: /^Profile menu for / });
 	const menu = page.getByRole('navigation', { name: 'Trainer account' });
 	await avatar.press('Enter');
 	await expect(menu.getByText('cam@example.invalid')).toBeVisible();
@@ -210,11 +754,17 @@ test('the profile menu reflects saved changes and signs out from the mobile head
 	await expect(menu).toBeHidden();
 	await page.getByLabel('Trainer name').fill('  Sage  ');
 	await page.getByText('Customize portrait').click();
+	const face = page.getByRole('group', { name: 'Face style' }).getByRole('radio').nth(1);
+	const hair = page.getByRole('group', { name: 'Hairstyle' }).getByRole('radio').nth(1);
+	await face.check();
+	await hair.check();
+	const faceValue = await face.getAttribute('value');
+	const hairValue = await hair.getAttribute('value');
 	await page.locator('label[title="Violet"]').click();
 	await page.getByText('Customize portrait').click();
 	await page.getByRole('button', { name: 'Save profile' }).click();
 	await expect(page.getByText('Trainer profile saved.')).toBeVisible();
-	await expect(avatar).toHaveText('Profile menu for Sage');
+	await expect(avatar).toHaveAccessibleName('Profile menu for Sage');
 	await expect(avatar.locator('svg')).toHaveJSProperty(
 		'innerHTML',
 		await page.locator('form.ob-surface svg[viewBox="0 0 32 32"]').innerHTML()
@@ -224,9 +774,13 @@ test('the profile menu reflects saved changes and signs out from the mobile head
 	await expect(page.getByLabel('Trainer name')).toHaveValue('Sage');
 	await page.getByText('Customize portrait').click();
 	await expect(page.getByRole('radio', { name: 'Violet' })).toBeChecked();
+	await expect(face).toBeChecked();
+	await expect(hair).toBeChecked();
+	await expect(face).toHaveAttribute('value', faceValue!);
+	await expect(hair).toHaveAttribute('value', hairValue!);
 	await page.getByRole('button', { name: 'Mobile', exact: true }).click();
 	await page.getByRole('heading', { name: 'Appearance' }).waitFor();
-	await page.getByText('Dark', { exact: true }).click();
+	await page.getByRole('radio', { name: 'Dark', exact: true }).check();
 	await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
 	await avatar.click();
 	await page.getByRole('banner').click({ position: { x: 8, y: 8 } });
@@ -235,7 +789,9 @@ test('the profile menu reflects saved changes and signs out from the mobile head
 	await menu.getByRole('button', { name: 'Sign out' }).click();
 	await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible();
 	await expect(avatar).toHaveCount(0);
-	await expect(page.getByRole('banner').getByRole('radio', { name: 'Dark mode' })).toBeChecked();
+	await expect(
+		page.getByRole('banner').getByRole('radio', { name: 'Dark', exact: true })
+	).toBeChecked();
 });
 
 test('password recovery handles an expired link and preserves the invitation', async ({
@@ -306,12 +862,14 @@ test('Google signup preserves an invitation through trainer creation without joi
 test('Discord sign-in returns an existing trainer to the same account', async ({ page }) => {
 	await signIn(page, 'ada');
 	const before = await (await page.request.get('/_test/claims')).json();
-	await page.locator('header summary').click();
+	await page.getByRole('button', { name: 'Profile menu for Ada', exact: true }).click();
 	await page.getByRole('button', { name: 'Sign out' }).click();
 	await page.getByRole('button', { name: 'Continue with Discord' }).click();
 	await expect(page.getByRole('heading', { name: 'My series' })).toBeVisible();
 	expect(await (await page.request.get('/_test/claims')).json()).toEqual(before);
-	await expect(page.locator('header summary')).toHaveText('Profile menu for Ada');
+	await expect(
+		page.getByRole('button', { name: 'Profile menu for Ada', exact: true })
+	).toBeVisible();
 });
 
 test('connecting a provider keeps the trainer and rejects a different signed-in account on return', async ({
@@ -433,6 +991,257 @@ test('mobile preparation retries basic details without allowing a pick', async (
 	await expect(page.getByLabel('Add a favorite')).toBeFocused();
 });
 
+test('device controls keep fixed targets and visible selection in forced colors', async ({
+	page
+}) => {
+	await signIn(page, 'ada');
+	await createSeries(page, 'Control feedback');
+	await expect(page.getByRole('heading', { name: 'Control feedback', exact: true })).toBeVisible();
+	const seriesURL = page.url();
+	await openPage(page, '/privacy');
+	await page.emulateMedia({ reducedMotion: 'no-preference' });
+	const shell = page.locator('.ob-honeycomb');
+	const scrollport = page.locator('.scrollport');
+	await scrollport.evaluate((node) => (node.scrollTop = 120));
+	await expect.poll(() => scrollport.evaluate((node) => node.scrollTop)).toBeGreaterThan(0);
+	await expect
+		.poll(() =>
+			shell.evaluate((node) =>
+				Math.abs(
+					parseFloat(node.style.getPropertyValue('--ob-grid-offset')) -
+						(node.scrollTop - node.getBoundingClientRect().top) * 0.75
+				)
+			)
+		)
+		.toBeLessThan(0.1);
+	await openPage(page, seriesURL);
+	const preview = page.getByRole('button', { name: 'Preview', exact: true });
+	await preview.scrollIntoViewIfNeeded();
+	const before = await preview.boundingBox();
+	await preview.hover();
+	await expect(preview).toHaveCSS('transform', 'none');
+	expect(await preview.boundingBox()).toEqual(before);
+	await page.mouse.down();
+	await expect(preview).toHaveCSS('transform', 'none');
+	expect(await preview.boundingBox()).toEqual(before);
+	await page.mouse.move(0, 0);
+	await page.mouse.up();
+
+	const modes = page.getByRole('group', { name: 'Pokédex modes' });
+	for (const name of ['Recommended', 'Favorites', 'Browse']) {
+		const button = modes.getByRole('button', { name, exact: true });
+		await button.hover();
+		await expect
+			.poll(() => button.evaluate((node) => getComputedStyle(node, '::before').translate))
+			.toBe('none');
+		await page.mouse.down();
+		await expect
+			.poll(() => button.evaluate((node) => getComputedStyle(node, '::before').translate))
+			.toBe('none');
+		await page.mouse.move(0, 0);
+		await page.mouse.up();
+	}
+
+	await page.emulateMedia({ forcedColors: 'active' });
+	const selectionStyles = await modes.getByRole('button').evaluateAll((buttons) =>
+		buttons.slice(0, 2).map((button) => {
+			const style = getComputedStyle(button);
+			return {
+				border: style.border,
+				outline: style.outline,
+				decoration: style.textDecorationLine
+			};
+		})
+	);
+	expect(selectionStyles[0]).not.toEqual(selectionStyles[1]);
+	await modes.getByRole('button', { name: 'Favorites', exact: true }).click();
+	await expect(modes.getByRole('button', { name: 'Favorites', exact: true })).toHaveAttribute(
+		'aria-pressed',
+		'true'
+	);
+	await page.emulateMedia({ reducedMotion: 'reduce' });
+	await modes.getByRole('button', { name: 'Browse', exact: true }).click();
+	const browse = page.getByRole('dialog', { name: 'Browse Pokédex' });
+	const available = browse.getByRole('button', { name: 'Available', exact: true });
+	await available.click();
+	await browse.getByRole('searchbox', { name: 'Name or number' }).focus();
+	await expect(available).not.toHaveCSS('outline-style', 'none');
+	await page.emulateMedia({ reducedMotion: 'reduce', forcedColors: 'none' });
+	await expect(preview).toHaveCSS('transform', 'none');
+});
+
+test('stat meters retain their nodes and update readings across species', async ({ page }) => {
+	await signIn(page, 'ada');
+	await createSeries(page, 'Stat readings');
+	await page.getByRole('button', { name: 'Browse', exact: true }).click();
+	const browse = page.getByRole('dialog', { name: 'Browse Pokédex' });
+	const search = browse.getByRole('searchbox', { name: 'Name or number' });
+	await search.fill('Charmander');
+	await browse.getByRole('button', { name: 'Preview Charmander', exact: true }).click();
+	const meters = browse.getByRole('meter');
+	await expect(meters).toHaveCount(6);
+	const hp = browse.getByRole('meter', { name: 'HP', exact: true });
+	await expect(hp).toHaveAttribute('aria-valuenow', '39');
+	const originalHp = await hp.elementHandle();
+	if (!originalHp) throw new Error('HP meter is not mounted');
+	for (const meter of await meters.all()) {
+		await expect(meter).toHaveAttribute('aria-valuemin', '0');
+		await expect(meter).toHaveAttribute('aria-valuemax', '255');
+	}
+	await search.fill('Squirtle');
+	await browse.getByRole('button', { name: 'Preview Squirtle', exact: true }).click();
+	await expect(hp).toHaveAttribute('aria-valuenow', '44');
+	expect(
+		await originalHp.evaluate(
+			(node) => node.isConnected && node.getAttribute('aria-valuenow') === '44'
+		)
+	).toBe(true);
+	await originalHp.dispose();
+});
+
+test('Browse reveals the cabinet with its PC opening instead of showing it underneath', async ({
+	page
+}) => {
+	await signIn(page, 'ada');
+	await createSeries(page, 'PC opening');
+	await page.emulateMedia({ reducedMotion: 'no-preference' });
+
+	for (const mode of ['Mobile', 'Desktop']) {
+		await page.getByRole('button', { name: mode, exact: true }).click();
+		const opening = await page.evaluateHandle(() => {
+			const original = Element.prototype.animate;
+			const animations: Animation[] = [];
+			Element.prototype.animate = function (this: Element, keyframes, options) {
+				const animation = original.call(this, keyframes, options);
+				if (this.matches('.pc-glass, .pc-screen, .pc-keyboard, .pc-cabinet')) {
+					animation.pause();
+					animation.currentTime = 0;
+					animations.push(animation);
+				}
+				return animation;
+			};
+			return {
+				animations,
+				restore() {
+					Element.prototype.animate = original;
+				}
+			};
+		});
+		try {
+			const open = page.getByRole('button', { name: 'Browse', exact: true });
+			await open.click();
+			const browse = page.getByRole('dialog', { name: 'Browse Pokédex' });
+			const cabinet = page.locator('.pc-cabinet');
+			const glass = page.locator('.pc-glass');
+			const close = browse.getByRole('button', { name: 'Close', exact: true });
+			await expect.poll(() => opening.evaluate((state) => state.animations.length)).toBe(4);
+			await expect(cabinet).toHaveCSS('opacity', '0');
+			const compact = await glass.evaluate((node) => getComputedStyle(node).transform);
+			const closePosition = await close.boundingBox();
+			expect(closePosition).not.toBeNull();
+			await opening.evaluate((state) => {
+				for (const animation of state.animations) animation.currentTime = 765.6;
+			});
+			await expect
+				.poll(() => cabinet.evaluate((node) => Number(getComputedStyle(node).opacity)))
+				.toBeCloseTo(0.5, 1);
+			await expect(glass).not.toHaveCSS('transform', compact);
+			expect(await close.boundingBox()).toEqual(closePosition);
+			await opening.evaluate((state) => {
+				for (const animation of state.animations) animation.currentTime = 870;
+			});
+			await expect(cabinet).toHaveCSS('opacity', '1');
+			await expect(glass).toHaveCSS('opacity', '0');
+			await opening.evaluate((state) => {
+				for (const animation of state.animations) animation.finish();
+				state.restore();
+			});
+			await close.click();
+			await expect(browse).not.toBeVisible();
+			await expect(open).toBeFocused();
+		} finally {
+			await opening.evaluate((state) => {
+				for (const animation of state.animations) animation.finish();
+				state.restore();
+			});
+			await opening.dispose();
+		}
+	}
+});
+
+test('Browse cancels pending inspection before its decorative outro finishes', async ({ page }) => {
+	await signIn(page, 'ada');
+	await createSeries(page, 'Inspection cancellation');
+	await page.getByRole('button', { name: 'Mobile', exact: true }).click();
+	await page.emulateMedia({ reducedMotion: 'no-preference' });
+	const open = page.getByRole('button', { name: 'Browse', exact: true });
+	await open.click();
+	const browse = page.getByRole('dialog', { name: 'Browse Pokédex' });
+	const close = browse.getByRole('button', { name: 'Close', exact: true });
+	expect(
+		await close.evaluate((button) =>
+			document.getAnimations().some((animation) => {
+				const effect = animation.effect;
+				return (
+					animation.playState === 'running' &&
+					effect instanceof KeyframeEffect &&
+					effect.target instanceof Element &&
+					effect.target.contains(button) &&
+					effect.getKeyframes().some((frame) => frame.transform && frame.transform !== 'none')
+				);
+			})
+		)
+	).toBe(false);
+	await browse.getByRole('searchbox', { name: 'Name or number' }).fill('Charmander');
+	const ready = Promise.withResolvers<void>();
+	const release = Promise.withResolvers<void>();
+	const failures: string[] = [];
+	page.on('requestfailed', (request) => {
+		if (request.url().includes('?/previewPokemon')) {
+			failures.push(request.failure()?.errorText ?? 'Unknown request failure');
+		}
+	});
+	await page.route(
+		/\?\/previewPokemon$/,
+		async (route) => {
+			const response = await route.fetch();
+			ready.resolve();
+			await release.promise;
+			await route.fulfill({ response });
+		},
+		{ times: 1 }
+	);
+	try {
+		await browse.getByRole('button', { name: 'Preview Charmander', exact: true }).click();
+		await ready.promise;
+		await close.evaluate((button) => {
+			button.addEventListener(
+				'click',
+				() => {
+					for (const animation of document.getAnimations()) animation.pause();
+				},
+				{ once: true }
+			);
+		});
+		await close.click();
+		await expect.poll(() => failures).toContain('net::ERR_ABORTED');
+	} finally {
+		release.resolve();
+		await page.evaluate(() => {
+			for (const animation of document.getAnimations()) animation.finish();
+		});
+	}
+	await expect(browse).toBeHidden();
+	await expect(page.getByRole('dialog', { name: 'Pokémon details' })).toBeHidden();
+	await expect(open).toBeFocused();
+	await open.click();
+	await browse.getByRole('searchbox', { name: 'Name or number' }).fill('Squirtle');
+	await browse.getByRole('button', { name: 'Preview Squirtle', exact: true }).click();
+	await expect(
+		page.getByRole('dialog', { name: 'Pokémon details' }).getByRole('heading', { name: 'Squirtle' })
+	).toBeVisible();
+});
+
 test('compare across filters without fetching previews or losing the mobile grid', async ({
 	page
 }) => {
@@ -523,7 +1332,7 @@ test('blocking browser alerts leaves the sound switch available', async ({ page 
 	await signIn(page, 'ben');
 	await createSeries(page, 'Private alerts');
 	await expect(page.getByRole('heading', { name: 'Private alerts' })).toBeVisible();
-	await page.getByText('Turn alerts', { exact: true }).click();
+	await page.getByRole('button', { name: 'Turn alerts', exact: true }).click();
 	const alerts = page.getByRole('switch', { name: 'Browser alerts' });
 	await alerts.click();
 	await expect(page.getByText(/Alerts blocked/)).toBeVisible();
@@ -554,14 +1363,14 @@ test('two trainers reconnect, undo a pick and carry draft history into a scouted
 			await host.getByRole('button', { name: `Favorite ${name}` }).click();
 		}
 		const shortlist = host.getByRole('list', { name: 'Shortlist priority' });
-		await host.getByText('My shortlist', { exact: true }).click();
+		await host.getByRole('button', { name: /^My shortlist/ }).click();
 		const add = host.getByLabel('Add a favorite');
 		await add.selectOption({ label: 'Charmander' });
 		await add.selectOption({ label: 'Bulbasaur' });
 		await shortlist.getByRole('button', { name: 'Move Bulbasaur up' }).press('Enter');
 		await expect(shortlist.getByRole('listitem').first()).toContainText('Bulbasaur');
 		await expect(shortlist.getByRole('button', { name: 'Move Bulbasaur down' })).toBeFocused();
-		await expect(guest.getByText('My shortlist', { exact: true })).toBeVisible();
+		await expect(guest.getByRole('button', { name: /^My shortlist/ })).toBeVisible();
 		await host.getByLabel('Gym name').fill('Ridge');
 		await host.getByRole('checkbox', { name: 'Fire', exact: true }).check();
 		await host.getByRole('checkbox', { name: 'Rock', exact: true }).check();
@@ -574,6 +1383,28 @@ test('two trainers reconnect, undo a pick and carry draft history into a scouted
 		await live.click();
 		await expect(guest.getByRole('heading', { name: 'Ridge' })).toBeVisible();
 		await expect(guest.getByRole('button', { name: 'Pause draft' })).toHaveCount(0);
+
+		await host.emulateMedia({ reducedMotion: 'no-preference' });
+		const analysisTrigger = host.getByRole('button', { name: /^Team analysis for Ada/ });
+		await expect(analysisTrigger).toHaveAttribute('aria-expanded', 'false');
+		await analysisTrigger.focus();
+		await host.keyboard.press('Enter');
+		await expect(analysisTrigger).toHaveAttribute('aria-expanded', 'true');
+		const analysisPanel = host.getByRole('region', { name: /^Team analysis for Ada/ });
+		await expect(analysisPanel).toContainText('Type matchups appear after the first pick.');
+		const analysisFold = host.locator('.ob-fold').filter({ has: analysisPanel });
+		await expect(analysisFold).toHaveCSS('transition-property', 'grid-template-rows, visibility');
+		await host.keyboard.press('Space');
+		await expect(analysisTrigger).toHaveAttribute('aria-expanded', 'false');
+		await expect(analysisPanel).not.toBeVisible();
+		await expect(analysisTrigger).toBeFocused();
+		await host.emulateMedia({ reducedMotion: 'reduce' });
+		await host.keyboard.press('Enter');
+		await expect(analysisTrigger).toHaveAttribute('aria-expanded', 'true');
+		await expect(analysisPanel).toBeVisible();
+		await expect(analysisFold).toHaveCSS('transition-duration', '0s');
+		await host.keyboard.press('Space');
+		await host.locator('.scrollport').evaluate((node) => (node.scrollTop = 0));
 
 		const turn = (page: Page) => page.locator('.board-banner [role=status]');
 		const myPick = /Your pick(?: again)? ·/;
@@ -603,21 +1434,26 @@ test('two trainers reconnect, undo a pick and carry draft history into a scouted
 		});
 		await first.getByRole('button', { name: 'Desktop', exact: true }).click();
 		await expect(turn(second)).toContainText('Your pick in 1 turn');
-		await second.getByText('Turn alerts', { exact: true }).click();
+		await second.getByRole('button', { name: 'Turn alerts', exact: true }).click();
 		const alerts = second.getByRole('switch', { name: 'Browser alerts' });
 		await expect(alerts).not.toBeChecked();
 		await expect(second.locator('html')).not.toHaveAttribute('data-asked');
 		await alerts.check();
 		await expect(second.locator('html')).toHaveAttribute('data-asked', 'yes');
 		await expect(second.locator('html')).not.toHaveAttribute('data-alert');
+		await second.getByRole('button', { name: 'Turn alerts', exact: true }).click();
 		await second.evaluate(() =>
 			Object.defineProperty(document, 'hasFocus', { value: () => false })
 		);
 		await second.getByText('Draft activity', { exact: true }).click();
 		const feed = second.getByRole('list', { name: 'Draft picks, newest first' });
 		await expect(feed).toContainText('No picks yet');
-		const savedList = host.getByText(/My shortlist · 2/);
+		const savedList = host.getByRole('button', { name: 'My shortlist', exact: true });
 		await expect(savedList).toBeVisible();
+		const shortlistStatus = host.getByRole('status').filter({ hasText: /^2 Pokémon/ });
+		await expect(shortlistStatus).toHaveCount(1);
+		if (host === first) await expect(shortlistStatus).toContainText('First available: Bulbasaur');
+		else await expect(shortlistStatus).not.toContainText('First available:');
 		await savedList.click();
 		await expect(shortlist.getByRole('listitem').first()).toContainText('Bulbasaur');
 		await preview(first, 'Charmander');
@@ -626,15 +1462,25 @@ test('two trainers reconnect, undo a pick and carry draft history into a scouted
 		await preview(first, 'Bulbasaur');
 		await expect(first.getByRole('button', { name: 'Retry details' })).toBeVisible();
 		await expect(first.getByRole('button', { name: 'Draft Charmander' })).toHaveCount(0);
+		await first.emulateMedia({ reducedMotion: 'no-preference' });
 		await first.getByRole('button', { name: 'Draft Bulbasaur' }).click();
 		await first.setExtraHTTPHeaders({});
 		await expect(first.locator('li[data-pick="Bulbasaur"]')).toBeVisible();
+		await expect(first.locator('.capture .display')).toBeAttached();
+		expect(
+			await first.locator('li[data-pick="Bulbasaur"]').evaluate((slot) => ({
+				capturing: !!document.querySelector('.capture .display'),
+				visible: Array.from(slot.children).every((child) => getComputedStyle(child).opacity === '1')
+			}))
+		).toEqual({ capturing: true, visible: true });
+		await first.emulateMedia({ reducedMotion: 'reduce' });
 		await expect(second.locator('li[data-pick="Bulbasaur"]')).toBeVisible();
 		await expect(feed).toContainText(/#1 · Round 1.*picked Bulbasaur/);
 		await expect(second.locator('html')).toHaveAttribute(
 			'data-alert',
 			'PokeDrafter: It’s your turn to pick.'
 		);
+		await second.getByRole('button', { name: 'Turn alerts', exact: true }).click();
 		await alerts.uncheck();
 		await expect(second.locator('html')).not.toHaveAttribute('data-alert');
 		await second.getByText('Turn alerts', { exact: true }).click();
@@ -738,16 +1584,25 @@ test('two trainers reconnect, undo a pick and carry draft history into a scouted
 		for (const page of [host, guest]) {
 			await page.getByRole('link', { name: /Back to series and gym history/ }).click();
 		}
-		await expect(host.getByText('My shortlist', { exact: true })).toBeVisible();
-		await guest.getByRole('button', { name: 'View Ada’s trainer profile' }).click();
+		await expect(host.getByRole('button', { name: /^My shortlist/ })).toBeVisible();
+		const rules = guest.getByRole('button', { name: 'Draft rules', exact: true });
+		await rules.press('Enter');
+		await expect(rules).toHaveAttribute('aria-expanded', 'true');
+		await expect(guest.getByRole('region', { name: 'Draft rules', exact: true })).toBeVisible();
+		const adaProfile = guest.getByRole('button', { name: 'View Ada’s trainer profile' });
+		await adaProfile.click();
 		const profile = guest.getByRole('dialog', { name: 'Trainer profile' });
 		await profile.getByText('Specialty collection · 2/18').click();
 		await expect(profile.getByRole('heading', { name: 'Badge case · 1' })).toBeVisible();
 		await expect(profile.getByText('Fire collected')).toBeVisible();
 		await profile.getByRole('button', { name: 'Close' }).click();
-		await guest.getByRole('button', { name: 'View Ben’s trainer profile' }).click();
+		await expect(adaProfile).toBeFocused();
+		const benProfile = guest.getByRole('button', { name: 'View Ben’s trainer profile' });
+		await benProfile.click();
 		await expect(profile.getByText('Specialty collection · 0/18')).toBeVisible();
-		await profile.getByRole('button', { name: 'Close' }).click();
+		await guest.keyboard.press('Escape');
+		await expect(profile).not.toBeVisible();
+		await expect(benProfile).toBeFocused();
 		await host.getByRole('checkbox', { name: 'Water', exact: true }).check();
 		await expect(guest.getByRole('heading', { name: 'Water Gym' })).toBeVisible();
 		await host.getByRole('button', { name: 'Start gym' }).click();

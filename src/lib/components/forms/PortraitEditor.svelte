@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Button } from '@chrisjobando/obando-ui/svelte';
+	import { Accordion, Button, RadioGroup } from '@chrisjobando/obando-ui/svelte';
 	import { TrainerPortrait, portraitColors } from '#lib/components/pokemon/index.ts';
 	import { defaultPortrait, PortraitSchema, type Portrait } from '#lib/db/schema/PortraitSchema.ts';
 
@@ -49,59 +49,67 @@
 			{portrait.hair} hair, {portrait.skin} skin, {portrait.outfit} hat and jacket
 		</span>
 	</div>
-	<details class="draft-disclosure min-w-0 self-center">
-		<summary>Customize portrait</summary>
+	{#snippet customizePortrait()}
 		<div class="grid min-w-0 gap-4">
 			{#each shapes as [key, label] (key)}
-				<fieldset class="min-w-0">
-					<legend class="mb-1 font-semibold">{label}</legend>
-					<div class="flex flex-wrap gap-1">
-						{#each PortraitSchema.shape[key].options as option (option)}
-							<label class="cursor-pointer">
-								<input
-									class="peer sr-only"
-									type="radio"
-									name={key}
-									value={option}
-									checked={portrait[key] === option}
-									onchange={() => (portrait = { ...portrait, [key]: option })}
-								/>
-								<span
-									class="flex min-h-11 items-center rounded-lg border border-line/40 px-2 py-2 text-sm peer-checked:border-focus peer-checked:bg-accent/10 peer-checked:text-focus peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-focus"
-								>
-									{option}
-								</span>
-							</label>
-						{/each}
-					</div>
-				</fieldset>
+				<RadioGroup
+					class="min-w-0 text-sm"
+					{label}
+					name={key}
+					options={PortraitSchema.shape[key].options.map((option) => ({
+						value: option,
+						label: option
+					}))}
+					bind:value={
+						() => portrait[key],
+						(value) => {
+							portrait = { ...portrait, [key]: PortraitSchema.shape[key].parse(value) };
+						}
+					}
+				/>
 			{/each}
 			{#each palettes as [key, label] (key)}
-				<fieldset class="min-w-0">
-					<legend class="font-semibold">
-						{label} <span class="ml-1 text-sm font-normal text-muted">{portrait[key]}</span>
-					</legend>
-					<div class="flex flex-wrap">
-						{#each Object.entries(portraitColors[key]) as [option, shades] (option)}
-							<label class="cursor-pointer p-1.5" title={option}>
-								<input
-									class="peer sr-only"
-									type="radio"
-									name={key}
-									value={option}
-									aria-label={option}
-									checked={portrait[key] === option}
-									onchange={() => (portrait = { ...portrait, [key]: option })}
-								/>
-								<span
-									class="block size-8 rounded-lg border border-ink/20 peer-checked:ring-2 peer-checked:ring-ink peer-checked:ring-offset-2 peer-checked:ring-offset-surface peer-focus-visible:outline-2 peer-focus-visible:outline-offset-4 peer-focus-visible:outline-focus"
-									style:background={shades[2]}
-								></span>
-							</label>
-						{/each}
-					</div>
-				</fieldset>
+				{@const colors = Object.entries(portraitColors[key])}
+				{#snippet swatch(index: number)}
+					<span class="inline-flex items-center gap-1.5">
+						<svg aria-hidden="true" class="size-6 shrink-0" viewBox="0 0 24 24">
+							<circle cx="12" cy="12" r="10" fill={colors[index][1][2]} stroke="currentColor" />
+						</svg>
+						<span>{colors[index][0]}</span>
+					</span>
+				{/snippet}
+				{#snippet first()}{@render swatch(0)}{/snippet}
+				{#snippet second()}{@render swatch(1)}{/snippet}
+				{#snippet third()}{@render swatch(2)}{/snippet}
+				{#snippet fourth()}{@render swatch(3)}{/snippet}
+				{#snippet fifth()}{@render swatch(4)}{/snippet}
+				{#snippet sixth()}{@render swatch(5)}{/snippet}
+				{#snippet seventh()}{@render swatch(6)}{/snippet}
+				{@const faces = [first, second, third, fourth, fifth, sixth, seventh]}
+				<RadioGroup
+					class="min-w-0 text-sm"
+					{label}
+					name={key}
+					options={colors.map(([option], index) => ({
+						value: option,
+						label: option,
+						content: faces[index]
+					}))}
+					bind:value={
+						() => portrait[key],
+						(value) => {
+							portrait = { ...portrait, [key]: PortraitSchema.shape[key].parse(value) };
+						}
+					}
+				/>
 			{/each}
 		</div>
-	</details>
+	{/snippet}
+	<div class="min-w-0 self-center">
+		<Accordion
+			items={[
+				{ id: 'customize-portrait', label: 'Customize portrait', content: customizePortrait }
+			]}
+		/>
+	</div>
 </fieldset>
