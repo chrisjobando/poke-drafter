@@ -1,5 +1,37 @@
 # Changelog
 
+## 1.2.0 — 2026-12-24
+
+[Open PokeDrafter](https://pokedrafter.chrisobando.dev/) to draft with your group.
+This release includes all changes since the published v1.0.1 release.
+
+- Explore the new public homepage, privacy policy and terms before signing in. Returning
+  trainers go straight to **My series**, and invitations still take priority.
+- Continue with Google or Discord, or keep using email and password. Connect a provider from
+  **Profile & settings** to keep your existing trainer and series. Invitations survive sign-in
+  and trainer creation; joining a series still requires confirmation.
+- Enjoy consistent controls and Momentum feedback across themes, portraits, forms, shortlists,
+  scouting and trainer standings, powered by Obando UI 0.5.1. Profile and turn-alert menus float
+  above the page; comparison opens in a shared dialog.
+- Keep drafting without animation delays: action targets stay stationary, stat readings transition
+  between previews and accepted picks remain visible during capture. Closing Browse cancels
+  inspection immediately. Reduced motion, keyboard navigation and forced-colors selection remain
+  supported.
+- Preview the full app locally with `pnpm demo`: synthetic trainers, setup, live drafts, results,
+  invitations and legal opponent-pick simulation run without hosted accounts or a database.
+  The smaller picking simulator remains available as `pnpm demo:draft`. Development and deployment
+  use the pinned pnpm version and frozen lockfile.
+
+No new database migration is needed. Social sign-in requires Google and Discord provider setup,
+manual identity linking in Supabase Auth and the app's `/auth/oauth` callback allowlist.
+Existing accounts are not merged or moved. Follow the
+[provider setup and rehearsal](README.md#social-sign-in-setup); real provider consent and callbacks
+must be verified separately from the isolated browser suite before rollout.
+
+Battles still happen outside PokeDrafter. Favorites and shortlists stay in the browser where you
+saved them. The local preview uses fixtures, not live authentication or Realtime transport.
+Account deletion is not self-service; see the privacy policy for support.
+
 ## 1.1.2 — 2026-12-20
 
 - Continue with Google or Discord, or keep using email and password. Invitations stay with you
