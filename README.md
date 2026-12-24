@@ -98,8 +98,10 @@ Stop the full preview before running it. It uses 33 local species and three simu
 
 ### Connected app
 
-The home page (`/`) opens [My series](#private-series) at `/series`. Create a private group
-or review an invitation. The server advances turns automatically after each accepted pick.
+The home page (`/`) introduces private drafts and links to sign-in and account creation.
+Signed-in trainers go straight to [My series](#private-series) at `/series`; a valid invitation
+takes priority. Create a private group or review an invitation. The server advances turns
+automatically after each accepted pick.
 
 ```bash
 pnpm install --frozen-lockfile
