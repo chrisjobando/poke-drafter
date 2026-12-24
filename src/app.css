@@ -1,10 +1,12 @@
 @import 'tailwindcss';
 @import '@chrisjobando/obando-ui/style.css';
+@import '@chrisjobando/obando-ui/refined.css';
 @source './lib/components';
 
 /* Match the shared theme selectors so the OS and explicit choices use the same palette. */
 :root,
-:root:not([data-theme='light']) {
+:root:not([data-theme='light']),
+.ob-refined {
 	--ob-bg: light-dark(#faf7f3, #151517);
 	--ob-surface: light-dark(#fff, #22252d);
 	--ob-accent: light-dark(#c52f3c, #ff7973);
@@ -17,12 +19,14 @@
 }
 
 @media (prefers-color-scheme: dark) {
-	:root:not([data-theme='light']) {
+	:root:not([data-theme='light']),
+	:root:not([data-theme='light']) .ob-refined {
 		--summit: url('/summit-dusk.png');
 	}
 }
 
-:root[data-theme='dark'] {
+:root[data-theme='dark'],
+:root[data-theme='dark'] .ob-refined {
 	--summit: url('/summit-dusk.png');
 }
 
@@ -89,32 +93,7 @@
 		min-height: 44px;
 	}
 
-	summary {
-		min-height: 44px;
-		align-content: center;
-	}
-
-	.draft-disclosure {
-		min-width: 0;
-		border-block: 1px solid color-mix(in srgb, var(--ob-line) 30%, transparent);
-	}
-
-	.draft-disclosure > summary {
-		cursor: pointer;
-		padding-block: var(--ob-space-3);
-		font: 600 0.875rem/1.25rem var(--ob-heading);
-		overflow-wrap: anywhere;
-	}
-
-	.draft-disclosure > summary::marker {
-		color: var(--ob-focus);
-	}
-
-	.draft-disclosure[open] {
-		padding-bottom: var(--ob-space-3);
-	}
-
-	:is(a, button, summary, main):focus-visible {
+	:is(a, button, main):focus-visible {
 		outline: 3px solid var(--ob-focus);
 		outline-offset: 3px;
 	}

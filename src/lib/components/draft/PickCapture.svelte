@@ -50,7 +50,7 @@
 
 		let landing: number;
 		let follow: ReturnType<typeof setTimeout> | undefined;
-		let reveal = slot;
+		let reveal: HTMLElement | undefined;
 		if ('portrait' in capture) {
 			const display = layer.querySelector<HTMLElement>('.display')!;
 			const mark = display.querySelector('.mark')!;
@@ -132,15 +132,6 @@
 				capsule.style.top = `${endY}px`;
 			}
 			play(
-				team,
-				[
-					{ boxShadow: '0 0 0 0 #ffbe4200' },
-					{ boxShadow: '0 0 0 3px #ffbe42, 0 0 22px #ffbe4266', offset: 0.35 },
-					{ boxShadow: '0 0 0 0 #ffbe4200' }
-				],
-				landing + 340
-			);
-			play(
 				capsule,
 				[
 					{
@@ -177,7 +168,7 @@
 			sparks.style.left = `${endX}px`;
 			sparks.style.top = `${endY}px`;
 		}
-		play(
+		const settle = play(
 			sparks,
 			[
 				{ transform: 'scale(.1)', opacity: 0 },
@@ -187,16 +178,18 @@
 			320,
 			landing
 		);
-		// Leave the slot outline and its staggered transform in place during the flight.
-		for (const child of reveal.children) {
-			play(child, [{ opacity: 0 }, { opacity: 1 }], 120, landing + 40);
+		// The committed slot stays visible and stationary; only its decorative duplicate reveals.
+		if (reveal) {
+			for (const child of reveal.children) {
+				play(child, [{ opacity: 0 }, { opacity: 1 }], 120, landing + 40);
+			}
+			play(
+				reveal,
+				[{ scale: '1', easing: ease }, { scale: '1.04', offset: 0.42 }, { scale: '1' }],
+				320,
+				landing + 20
+			);
 		}
-		const settle = play(
-			reveal,
-			[{ scale: '1', easing: ease }, { scale: '1.04', offset: 0.42 }, { scale: '1' }],
-			320,
-			landing + 20
-		);
 		const finish = floating ? play(layer, [{ opacity: 1 }, { opacity: 0 }], 160, 1120) : settle;
 		finish.onfinish = onfinish;
 

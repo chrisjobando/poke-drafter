@@ -1,10 +1,12 @@
 <script lang="ts">
+	import { RadioGroup } from '@chrisjobando/obando-ui/svelte';
 	import { onMount } from 'svelte';
 
 	interface Props {
 		compact?: boolean;
 	}
 	const { compact = false }: Props = $props();
+	const uid = $props.id();
 	const modes = [
 		{
 			name: 'system',
@@ -43,38 +45,47 @@
 	});
 </script>
 
-<fieldset class="grid min-w-0 grid-cols-3 rounded-xl border border-line bg-canvas p-0.5">
-	<legend class="sr-only">Color theme</legend>
-	{#each modes as mode (mode.name)}
-		<label title={mode.title} class="relative cursor-pointer">
-			<input
-				type="radio"
-				name="theme"
-				class="peer sr-only"
-				checked={theme === mode.name}
-				onchange={() => setTheme(mode.name)}
-			/>
-			<span
-				class={[
-					'flex min-h-11 items-center justify-center gap-2 rounded-lg text-muted peer-checked:bg-accent peer-checked:text-[var(--ob-on-accent)] peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-focus',
-					compact ? 'size-11' : 'flex-col py-2 text-sm font-semibold @min-[30rem]/app:flex-row'
-				]}
-			>
-				<svg
-					aria-hidden="true"
-					viewBox="0 0 24 24"
-					width="19"
-					height="19"
-					fill="none"
-					stroke="currentColor"
-					stroke-width="1.8"
-					stroke-linejoin="round"
-					stroke-linecap="round"
-				>
-					<path d={mode.path} />
-				</svg>
-				<span class:sr-only={compact}>{compact ? mode.title : mode.label}</span>
-			</span>
-		</label>
-	{/each}
-</fieldset>
+{#snippet face(mode: (typeof modes)[number])}
+	<span
+		class={[
+			'flex min-h-11 items-center justify-center gap-2',
+			compact ? 'w-5' : 'flex-col py-2 text-sm font-semibold @min-[30rem]/app:flex-row'
+		]}
+		title={mode.title}
+	>
+		<svg
+			aria-hidden="true"
+			viewBox="0 0 24 24"
+			width="19"
+			height="19"
+			fill="none"
+			stroke="currentColor"
+			stroke-width="1.8"
+			stroke-linejoin="round"
+			stroke-linecap="round"
+		>
+			<path d={mode.path} />
+		</svg>
+		{#if !compact}<span>{mode.label}</span>{/if}
+	</span>
+{/snippet}
+
+{#snippet system()}{@render face(modes[0])}{/snippet}
+{#snippet light()}{@render face(modes[1])}{/snippet}
+{#snippet dark()}{@render face(modes[2])}{/snippet}
+
+<RadioGroup
+	class="theme-picker [&>.ob-segments]:grid [&>legend]:sr-only"
+	label="Color theme"
+	name={`theme-${uid}`}
+	segmented
+	value={theme}
+	options={[
+		{ value: 'system', label: 'System', content: system },
+		{ value: 'light', label: 'Light', content: light },
+		{ value: 'dark', label: 'Dark', content: dark }
+	]}
+	onchange={(event) => {
+		if (event.target instanceof HTMLInputElement) setTheme(event.target.value);
+	}}
+/>

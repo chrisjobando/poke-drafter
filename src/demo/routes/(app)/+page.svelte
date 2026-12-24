@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { enhance, type SubmitFunction } from '$app/forms';
 	import { Button, Notice, Select, Switch } from '@chrisjobando/obando-ui/svelte';
+	import { selectionMotion, valueMotion } from '@chrisjobando/obando-ui/refined';
 	import { AppShell } from '#lib/components/index.ts';
 	import {
 		DraftDisplay,
@@ -98,6 +99,7 @@
 					label="Draft phase"
 					name="phase"
 					bind:value={phase}
+					{@attach selectionMotion}
 					{options}
 					disabled={pending}
 					onchange={() => phaseForm.requestSubmit()}
@@ -139,7 +141,12 @@
 				</p>
 			</div>
 			<div class="ob-cluster justify-between text-sm">
-				<p class="font-semibold">{draft.picks.length} / {totalPicks} picked</p>
+				<p class="font-semibold">
+					<span class="ob-value" use:valueMotion={draft.picks.length}>
+						<span>{draft.picks.length}</span>
+					</span>
+					/ {totalPicks} picked
+				</p>
 				{#if game.current}
 					<p>Round {game.round} order: {game.roundOrder.join(' → ')}</p>
 				{/if}

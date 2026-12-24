@@ -677,12 +677,13 @@
 		opacity: 0.5;
 		transition: opacity 150ms;
 	}
-	.record-button {
+	.record-art {
 		transition: transform var(--ob-press);
 	}
-	.record-button:active {
-		transform: translateY(2px) scale(0.985);
+	.record-button:enabled:active .record-art {
+		transform: translateY(var(--ob-press-depth)) scale(0.985);
 	}
+
 	@keyframes dex-pulse {
 		50% {
 			filter: brightness(1.6) drop-shadow(0 0 6px #fff);
@@ -705,6 +706,44 @@
 			transform: translateY(0);
 			opacity: 0;
 		}
+	}
+}
+/* Selection remains distinguishable from focus without relying on fill colors. */
+.catalog-keys button[aria-pressed='true'],
+.catalog-toggle[aria-expanded='true'],
+.type-keys button[aria-pressed='true'],
+.favorites-key:has(:checked) {
+	text-decoration: underline;
+	text-decoration-thickness: 2px;
+	text-underline-offset: 0.2em;
+}
+@media (forced-colors: active) {
+	.catalog-keys button,
+	.catalog-toggle,
+	.favorites-key,
+	.type-keys button {
+		border: 2px solid ButtonText;
+		background: ButtonFace;
+		color: ButtonText;
+	}
+	.catalog-keys button[aria-pressed='true'],
+	.catalog-toggle[aria-expanded='true'],
+	.type-keys button[aria-pressed='true'],
+	.favorites-key:has(:checked),
+	.record-compare[aria-pressed='true'] {
+		outline: 3px solid Highlight;
+		outline-offset: -5px;
+	}
+	.dex-catalog .catalog-console :is(button, select):focus-visible,
+	.favorites-key:has(:focus-visible),
+	.catalog-search:focus-within,
+	.dex-catalog .record-button:focus-visible,
+	.dex-catalog .record-compare:focus-visible {
+		outline: 2px dashed Highlight;
+		outline-offset: 2px;
+	}
+	.dex-record.selected {
+		outline: 3px double Highlight;
 	}
 }
 @container app (width < 1000px) {

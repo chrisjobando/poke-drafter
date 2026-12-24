@@ -1,7 +1,8 @@
 <script lang="ts">
 	import { enhance, type SubmitFunction } from '$app/forms';
 	import { resolve } from '$app/paths';
-	import { Button, Notice, TextField } from '@chrisjobando/obando-ui/svelte';
+	import { Accordion, Button, Notice, TextField } from '@chrisjobando/obando-ui/svelte';
+	import { tick, untrack } from 'svelte';
 	import { FormMessage, RefreshSeries } from '#lib/components/forms/index.ts';
 	import { unconfirmed } from '#lib/components/forms/unconfirmed.ts';
 	import { TurnSound } from '#lib/components/draft/index.ts';
@@ -12,6 +13,8 @@
 
 	const { data, form }: PageProps = $props();
 	let pending = $state<'create' | 'invite'>();
+	let hostOpen = $state(untrack(() => (form && 'name' in form ? 'host' : undefined)));
+	let joinOpen = $state(untrack(() => (form && 'inviteError' in form ? 'join' : undefined)));
 	const firstVisit = $derived(data.series.length === 0);
 	const client = $derived(data.supabase);
 	const groups = $derived(
@@ -36,12 +39,13 @@
 	);
 	const submit: SubmitFunction = ({ action, cancel, formElement }) => {
 		if (pending) return cancel();
-		pending = action.searchParams.has('/invite') ? 'invite' : 'create';
+		const submittedAction = action.searchParams.has('/invite') ? 'invite' : 'create';
+		pending = submittedAction;
 		return async ({ result, update }) => {
 			try {
 				if (result.type === 'error') {
 					await unconfirmed(
-						pending === 'invite'
+						submittedAction === 'invite'
 							? 'Could not check the invitation. Reconnect and try again.'
 							: 'Could not confirm creation. Check My series before trying again.'
 					);
@@ -49,8 +53,9 @@
 				}
 				await update();
 				if (result.type === 'failure') {
-					const disclosure = formElement.closest('details');
-					if (disclosure) disclosure.open = true;
+					if (submittedAction === 'invite') joinOpen = 'join';
+					else hostOpen = 'host';
+					await tick();
 					formElement.querySelector<HTMLInputElement>('[aria-invalid="true"]')?.focus();
 				}
 			} finally {
@@ -183,23 +188,27 @@
 					<p class="text-muted">All your series are archived.</p>
 				{/each}
 				{#if archived.length}
-					<details class="draft-disclosure">
-						<summary>Archived ({archived.length})</summary>
+					{#snippet archivedGroups()}
 						<div class="grid gap-3">
 							{#each archived as series (series.id)}{@render groupLink(series)}{/each}
 						</div>
-					</details>
+					{/snippet}
+					<Accordion
+						items={[
+							{ id: 'archived', label: `Archived (${archived.length})`, content: archivedGroups }
+						]}
+					/>
 				{/if}
 			</section>
 			<div class="ob-surface min-w-0">
-				<details class="draft-disclosure border-t-0" open={!!form && 'name' in form}>
-					<summary>Host a series</summary>
-					{@render host()}
-				</details>
-				<details class="draft-disclosure border-y-0" open={!!form && 'inviteError' in form}>
-					<summary>Join a series</summary>
-					{@render join()}
-				</details>
+				<Accordion
+					items={[{ id: 'host', label: 'Host a series', content: host }]}
+					bind:open={hostOpen}
+				/>
+				<Accordion
+					items={[{ id: 'join', label: 'Join a series', content: join }]}
+					bind:open={joinOpen}
+				/>
 			</div>
 		{/if}
 	</div>

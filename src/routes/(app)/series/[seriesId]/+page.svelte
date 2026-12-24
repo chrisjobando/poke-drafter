@@ -2,7 +2,7 @@
 	import { enhance, type SubmitFunction } from '$app/forms';
 	import { invalidate } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import { Button, Notice, TextField } from '@chrisjobando/obando-ui/svelte';
+	import { Accordion, Button, Notice, TextField } from '@chrisjobando/obando-ui/svelte';
 	import {
 		FormMessage,
 		GymSetup,
@@ -124,29 +124,64 @@
 		{#if pendingResult}
 			{@const { gym, trainer } = pendingResult}
 			<a
-				class="text-sm wrap-anywhere"
+				class="ob-button justify-self-start no-underline"
+				data-variant="secondary"
 				href={resolve(`/(app)/series/[seriesId]/gyms/[gymId]#result-${trainer.id}`, {
 					seriesId,
 					gymId: gym.id
 				})}
 			>
-				Next pending: {trainer.name} · Gym {gym.position} →
+				<span class="min-w-0 wrap-anywhere">Next pending: {trainer.name} · Gym {gym.position}</span>
+				<svg
+					class="size-4 shrink-0"
+					viewBox="0 0 24 24"
+					fill="none"
+					stroke="currentColor"
+					stroke-width="2"
+					stroke-linecap="round"
+					stroke-linejoin="round"
+					aria-hidden="true"
+				>
+					<path d="M5 12h14m-6-6 6 6-6 6" />
+				</svg>
 			</a>
 		{/if}
 		{#if history.length > 1}
-			<details class="draft-disclosure">
-				<summary>Earlier gyms ({history.length - 1})</summary>
+			{#snippet earlierGyms()}
 				<div class="grid">
 					{#each history.slice(1) as gym (gym.id)}{@render resultLink(gym)}{/each}
 				</div>
-			</details>
+			{/snippet}
+			<Accordion
+				items={[
+					{
+						id: 'earlier-gyms',
+						label: `Earlier gyms (${history.length - 1})`,
+						content: earlierGyms
+					}
+				]}
+			/>
 		{/if}
 	</section>
 {/snippet}
 
 <div class="grid gap-5">
 	<div class="ob-cluster justify-between">
-		<a class="text-sm" href={resolve('/(app)/series')}>← My series</a>
+		<a class="ob-button no-underline" data-variant="secondary" href={resolve('/(app)/series')}>
+			<svg
+				class="size-4 shrink-0"
+				viewBox="0 0 24 24"
+				fill="none"
+				stroke="currentColor"
+				stroke-width="2"
+				stroke-linecap="round"
+				stroke-linejoin="round"
+				aria-hidden="true"
+			>
+				<path d="M19 12H5m6-6-6 6 6 6" />
+			</svg>
+			<span>My series</span>
+		</a>
 		<div class="ob-cluster">
 			{#if lobby.status !== 'complete'}
 				{#key seriesId}
@@ -359,16 +394,18 @@
 			<TrainerStandings {seriesId} members={lobby.members} gyms={lobby.gyms} {favorites} />
 		{/key}
 		{#if lobby.waiting}
-			<details class="draft-disclosure">
-				<summary>Draft rules</summary>
-				<p class="text-sm">
-					Each trainer gets {TEAM_SIZE} picks. The order shuffles for each gym and reverses each round.
-					Each species can be picked only once per series. Evolutions count separately.
-				</p>
-				{#if !history.length}
-					<p class="pb-3 text-sm font-semibold text-focus">{lobby.remaining} species available</p>
-				{/if}
-			</details>
+			{#snippet draftRules()}
+				<div class="grid gap-3 text-sm">
+					<p>
+						Each trainer gets {TEAM_SIZE} picks. The order shuffles for each gym and reverses each round.
+						Each species can be picked only once per series. Evolutions count separately.
+					</p>
+					{#if !history.length}
+						<p class="font-semibold text-focus">{lobby.remaining} species available</p>
+					{/if}
+				</div>
+			{/snippet}
+			<Accordion items={[{ id: 'draft-rules', label: 'Draft rules', content: draftRules }]} />
 		{/if}
 		{#if lobby.inviteUrl}
 			<TextField
@@ -399,14 +436,15 @@
 					</Button>
 				</form>
 			{:else}
-				<button
+				<Button
 					type="button"
-					class="min-h-11 cursor-pointer text-sm font-semibold text-focus underline underline-offset-4 disabled:cursor-not-allowed disabled:opacity-50"
+					variant="secondary"
+					class="justify-self-start"
 					disabled={busy}
 					onclick={() => (replacing = true)}
 				>
 					Replace invite link
-				</button>
+				</Button>
 			{/if}
 		{/if}
 		{#if lobby.isHost}

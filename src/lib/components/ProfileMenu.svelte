@@ -11,6 +11,7 @@
 <script lang="ts">
 	import { afterNavigate } from '$app/navigation';
 	import { resolve } from '$app/paths';
+	import { Dropdown } from '@chrisjobando/obando-ui/svelte';
 	import { TrainerPortrait } from './pokemon/index.ts';
 
 	interface Props {
@@ -18,61 +19,55 @@
 	}
 
 	const { user }: Props = $props();
-	let menu: HTMLDetailsElement;
-	let trigger: HTMLElement;
-
-	function dismissOutside(event: Event) {
-		if (menu.open && !event.composedPath().includes(menu)) menu.open = false;
-	}
-
-	function escape(event: KeyboardEvent) {
-		if (!menu.open || event.key !== 'Escape') return;
-		menu.open = false;
-		trigger.focus();
-	}
+	let open = $state(false);
 
 	afterNavigate(({ from }) => {
-		if (from) menu.open = false;
+		if (from) open = false;
 	});
 </script>
 
-<svelte:window onpointerdown={dismissOutside} onfocusin={dismissOutside} onkeydown={escape} />
-
-<details class="relative ml-auto" bind:this={menu}>
-	<summary class="avatar ob-button" data-variant="secondary" bind:this={trigger}>
-		<span class="sr-only">Profile menu{user.name ? ` for ${user.name}` : ''}</span>
-		<TrainerPortrait portrait={user.portrait} />
-	</summary>
-	<nav class="ob-menu" data-end="true" aria-label="Trainer account">
-		<div class="border-b border-line/30 px-3 py-2 wrap-anywhere">
-			<strong class="block font-heading">{user.name ?? 'Trainer'}</strong>
-			{#if user.email}<span class="block text-sm text-muted">{user.email}</span>{/if}
-		</div>
-		<a href={resolve('/(app)/series')}>
-			<svg aria-hidden="true" viewBox="0 0 24 24">
-				<path d="m12 3 10 5-10 5L2 8zM2 12l10 5 10-5M2 16l10 5 10-5" />
-			</svg>
-			My series
-		</a>
-		<a href={resolve('/(app)/account')}>
-			<svg aria-hidden="true" viewBox="0 0 24 24">
-				<circle cx="12" cy="8" r="4" /><path d="M4 21v-2a8 6 0 0 1 16 0v2" />
-			</svg>
-			Profile &amp; settings
-		</a>
-		<form class="border-t border-line/30" action={resolve('/(auth)/auth/signout')} method="POST">
-			<button type="submit">
+<div class="profile-menu ml-auto">
+	<Dropdown
+		label={`Profile menu for ${user.name ?? 'Trainer'}`}
+		bind:open
+		chevron={false}
+		variant="secondary"
+	>
+		{#snippet trigger()}
+			<TrainerPortrait portrait={user.portrait} />
+		{/snippet}
+		<nav aria-label="Trainer account">
+			<div class="mb-1 border-b border-line/30 px-3 py-2 wrap-anywhere">
+				<strong class="block font-heading">{user.name ?? 'Trainer'}</strong>
+				{#if user.email}<span class="block text-sm text-muted">{user.email}</span>{/if}
+			</div>
+			<a class="account-item" href={resolve('/(app)/series')}>
 				<svg aria-hidden="true" viewBox="0 0 24 24">
-					<path d="M10 4H4v16h6m0-8h11m-5-5 5 5-5 5" />
+					<path d="m12 3 10 5-10 5L2 8zM2 12l10 5 10-5M2 16l10 5 10-5" />
 				</svg>
-				Sign out
-			</button>
-		</form>
-	</nav>
-</details>
+				My series
+			</a>
+			<a class="account-item" href={resolve('/(app)/account')}>
+				<svg aria-hidden="true" viewBox="0 0 24 24">
+					<circle cx="12" cy="8" r="4" /><path d="M4 21v-2a8 6 0 0 1 16 0v2" />
+				</svg>
+				Profile &amp; settings
+			</a>
+			<form class="border-t border-line/30" action={resolve('/(auth)/auth/signout')} method="POST">
+				<button class="account-item w-full cursor-pointer text-left" type="submit">
+					<svg aria-hidden="true" viewBox="0 0 24 24">
+						<path d="M10 4H4v16h6m0-8h11m-5-5 5 5-5 5" />
+					</svg>
+					Sign out
+				</button>
+			</form>
+		</nav>
+	</Dropdown>
+</div>
 
 <style>
-	.avatar.ob-button {
+	/* Style the public disclosure button contract, not library internals. */
+	.profile-menu :global(button[aria-expanded]) {
 		display: grid;
 		place-items: center;
 		width: 46px;
@@ -81,19 +76,15 @@
 		border-radius: 50%;
 		background-color: var(--ob-bg);
 	}
-	.avatar::-webkit-details-marker {
-		display: none;
-	}
-	.avatar:hover,
-	details[open] .avatar {
+	.profile-menu :global(button[aria-expanded]:hover),
+	.profile-menu :global(button[aria-expanded='true']) {
 		border-color: var(--ob-focus);
 	}
-	nav.ob-menu {
+	.profile-menu :global([role='group']) {
 		width: min(17rem, 100cqw - 2rem);
-		max-height: calc(var(--view-height, 100dvh) - 6rem);
 		overscroll-behavior: contain;
 	}
-	nav.ob-menu :is(a, button) {
+	.account-item {
 		display: flex;
 		align-items: center;
 		gap: 0.625rem;
@@ -106,8 +97,11 @@
 		text-decoration: none;
 		outline-offset: -2px;
 	}
-	nav.ob-menu :is(a, button):hover {
+	.account-item:hover {
 		background: color-mix(in srgb, var(--ob-accent) 9%, var(--ob-surface));
+	}
+	.account-item:focus-visible {
+		outline: 2px solid var(--ob-focus);
 	}
 	nav svg {
 		width: 18px;

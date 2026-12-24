@@ -9,8 +9,8 @@ importers:
   .:
     dependencies:
       '@chrisjobando/obando-ui':
-        specifier: file:vendor/obando-ui-0.2.1.tgz
-        version: file:vendor/obando-ui-0.2.1.tgz(svelte@5.61.1(@typescript-eslint/types@8.76.0))
+        specifier: file:vendor/obando-ui-0.5.1.tgz
+        version: file:vendor/obando-ui-0.5.1.tgz(svelte@5.61.1(@typescript-eslint/types@8.76.0))
       '@supabase/ssr':
         specifier: ^0.12.7
         version: 0.12.7(@supabase/supabase-js@2.120.1)
@@ -99,9 +99,9 @@ packages:
   '@cacheable/utils@2.5.0':
     resolution: {integrity: sha512-buipgOVDkkPXNR5+xBpDw7Zk2n1EvU7qBJCNUcL7rhQ//kfpOXPAvQ511Os0vpLYJ1pZnvudNytkQt2hst3wqA==}
 
-  '@chrisjobando/obando-ui@file:vendor/obando-ui-0.2.1.tgz':
-    resolution: {integrity: sha512-pcqgbsOiaDvKwFR68Xqvr9gqy7LgSrRlS9LvVwrcBn8O9gsq0RphP0pghrSE8GVv/Tg9/YZdiQk3y0zm+YrmSQ==, tarball: file:vendor/obando-ui-0.2.1.tgz}
-    version: 0.2.1
+  '@chrisjobando/obando-ui@file:vendor/obando-ui-0.5.1.tgz':
+    resolution: {integrity: sha512-XJdFrnQD4Q4pBtuA17vh64xPyxbn7Z+fiESoRpPw28HNKsEq/3F/orY5jgem+cjv9x9t3ugVc43fSoqSHHbvgw==, tarball: file:vendor/obando-ui-0.5.1.tgz}
+    version: 0.5.1
     peerDependencies:
       svelte: ^5.57.1
     peerDependenciesMeta:
@@ -1554,7 +1554,7 @@ snapshots:
       hashery: 1.5.1
       keyv: 5.6.0
 
-  '@chrisjobando/obando-ui@file:vendor/obando-ui-0.2.1.tgz(svelte@5.61.1(@typescript-eslint/types@8.76.0))':
+  '@chrisjobando/obando-ui@file:vendor/obando-ui-0.5.1.tgz(svelte@5.61.1(@typescript-eslint/types@8.76.0))':
     optionalDependencies:
       svelte: 5.61.1(@typescript-eslint/types@8.76.0)
 

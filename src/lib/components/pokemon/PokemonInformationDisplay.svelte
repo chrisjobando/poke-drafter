@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { Accordion } from '@chrisjobando/obando-ui/svelte';
 	import type { EvolutionStage, IPokemonDetails } from '#lib/db/schema/DatabaseTypes.ts';
 	import { capitalizeFirstLetter } from '#lib/utils.ts';
 	import type { Scouting } from '#lib/series/scouting.ts';
@@ -100,15 +101,22 @@
 					Base stats <span>{entry.total} total</span>
 				</dt>
 				<dd>
-					{#key entry.id}
-						{#each stats as [label, stat] (stat)}
-							<div class="stat">
-								<span>{label}</span>
-								<span class="track"><i style:width={`${(entry[stat] / 255) * 100}%`}></i></span>
-								<strong>{entry[stat]}</strong>
-							</div>
-						{/each}
-					{/key}
+					{#each stats as [label, stat] (stat)}
+						<div
+							class="stat"
+							role="meter"
+							aria-label={label}
+							aria-valuemin="0"
+							aria-valuemax="255"
+							aria-valuenow={entry[stat]}
+						>
+							<span>{label}</span>
+							<span class="track" aria-hidden="true">
+								<span class="ob-meter-fill" style:--ob-meter-value={entry[stat] / 255}></span>
+							</span>
+							<strong>{entry[stat]}</strong>
+						</div>
+					{/each}
 				</dd>
 			</div>
 		{/if}
@@ -120,12 +128,12 @@
 					{#if hints.length === 1}
 						{hints[0]}
 					{:else}
-						<details>
-							<summary class="cursor-pointer font-semibold">{hints[0]}</summary>
+						{#snippet draftReasons()}
 							<ul class="ml-4 list-disc">
 								{#each hints.slice(1) as hint (hint)}<li>{hint}</li>{/each}
 							</ul>
-						</details>
+						{/snippet}
+						<Accordion items={[{ id: 'draft-fit', label: hints[0], content: draftReasons }]} />
 					{/if}
 				</dd>
 			</div>
@@ -147,8 +155,7 @@
 			<div>
 				<dt class="sr-only">Team matchups</dt>
 				<dd>
-					<details>
-						<summary class="cursor-pointer py-1 font-semibold">Moves vs. leader’s team</summary>
+					{#snippet leaderMoves()}
 						<table class="w-full text-left tabular-nums">
 							<thead>
 								<tr>
@@ -161,7 +168,7 @@
 										<td class="py-1 wrap-anywhere">{opponent.name}</td>
 										{#each pokemon.type as attack (attack)}
 											{@const value = effectiveness(attack, opponent.type)}
-											<td class:font-bold={value > 1 || value === 0}>{value}×</td>
+											<td class={{ 'font-bold': value > 1 || value === 0 }}>{value}×</td>
 										{/each}
 									</tr>
 								{/each}
@@ -170,7 +177,10 @@
 						<p class="text-xs text-muted">
 							Type chart only. Abilities, items and actual moves can change the matchup.
 						</p>
-					</details>
+					{/snippet}
+					<Accordion
+						items={[{ id: 'leader-moves', label: 'Moves vs. leader’s team', content: leaderMoves }]}
+					/>
 				</dd>
 			</div>
 		{/if}
@@ -190,16 +200,7 @@
 		{/if}
 	</dl>
 	{#if pokemon.abilities?.length || evolutionSteps.length}
-		<details class="col-span-full min-w-0 text-sm wrap-anywhere">
-			<summary class="cursor-pointer py-1 font-semibold">
-				{#if pokemon.abilities?.length && evolutionSteps.length}
-					Abilities &amp; evolution requirements
-				{:else if pokemon.abilities?.length}
-					Abilities
-				{:else}
-					Evolution requirements
-				{/if}
-			</summary>
+		{#snippet abilityEvolutionDetails()}
 			{#if pokemon.abilities?.length}
 				<ul class="flex flex-wrap gap-x-3 gap-y-1">
 					{#each pokemon.abilities as ability (ability.name)}
@@ -222,7 +223,22 @@
 					{/each}
 				</dl>
 			{/if}
-		</details>
+		{/snippet}
+		<div class="col-span-full min-w-0 text-sm wrap-anywhere">
+			<Accordion
+				items={[
+					{
+						id: 'ability-evolution',
+						label: pokemon.abilities?.length
+							? evolutionSteps.length
+								? 'Abilities & evolution requirements'
+								: 'Abilities'
+							: 'Evolution requirements',
+						content: abilityEvolutionDetails
+					}
+				]}
+			/>
+		</div>
 	{/if}
 </div>
 
@@ -244,20 +260,9 @@
 		border-radius: 3px;
 		overflow: hidden;
 	}
-	.track i {
-		display: block;
-		height: 100%;
-		transform-origin: left;
-		background: light-dark(#19746d, #73d8c3);
-	}
-	@media (prefers-reduced-motion: no-preference) {
-		.track i {
-			animation: charge 350ms var(--ob-ease);
-		}
-		@keyframes charge {
-			from {
-				transform: scaleX(0);
-			}
+	@media (forced-colors: active) {
+		.track {
+			border: 1px solid CanvasText;
 		}
 	}
 </style>

@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { enhance, type SubmitFunction } from '$app/forms';
 	import { invalidate } from '$app/navigation';
-	import { Button, TextField } from '@chrisjobando/obando-ui/svelte';
+	import { Accordion, Button, TextField } from '@chrisjobando/obando-ui/svelte';
 	import type { getLobby } from '#lib/server/series/lobby.ts';
 	import { unconfirmed } from './unconfirmed.ts';
 
@@ -39,8 +39,7 @@
 	};
 </script>
 
-<details class="draft-disclosure border-b-0">
-	<summary>Manage series</summary>
+{#snippet management()}
 	<div class="ob-stack mt-3">
 		{#if !lobby.archived}
 			<form class="grid gap-3" method="POST" action="?/manage" use:enhance={submit}>
@@ -135,4 +134,6 @@
 			{/if}
 		{/if}
 	</div>
-</details>
+{/snippet}
+
+<Accordion items={[{ id: 'manage-series', label: 'Manage series', content: management }]} />
