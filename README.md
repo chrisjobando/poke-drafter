@@ -113,9 +113,9 @@ pnpm dev               # http://localhost:5173
 when Vite starts, so `dev`, `build`, `check` and `test` all need them. Placeholder values are fine
 for `check` and `test`.
 
-`pnpm install --frozen-lockfile` installs Obando UI 0.5.1 from the versioned archive in `vendor/`.
+`pnpm install --frozen-lockfile` installs Obando UI 0.6.0 from the versioned archive in `vendor/`.
 To upgrade, download the archive and its `.tgz.sha256` file from the exact stable
-[GitHub release](https://github.com/chrisjobando/obando-ui/releases/tag/v0.5.1), verify the
+[GitHub release](https://github.com/chrisjobando/obando-ui/releases/tag/v0.6.0), verify the
 SHA-256 against both the checksum file and release asset digest, then copy the archive into
 that directory and run `pnpm add @chrisjobando/obando-ui@file:vendor/obando-ui-<version>.tgz`.
 Keep the archive, manifest and lockfile together. The package includes the library and font licenses.
