@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.2.1 — 2026-12-24
+
+- Upgrade Obando UI from 0.5.1 to the verified official 0.6.0 release archive.
+  Existing screens and draft interactions remain unchanged; new interaction components are not
+  enabled by this dependency update.
+- Validate the full production build on Linux, including Vercel adapter packaging. The release
+  branch is excluded from automatic Vercel deployments; production rollout follows merging to main.
+
+No database migration or provider configuration change is needed. Favorites and shortlists remain
+in the browser where you saved them. Interaction experiments stay local and are not part of this release.
+
 ## 1.2.0 — 2026-12-24
 
 [Open PokeDrafter](https://pokedrafter.chrisobando.dev/) to draft with your group.
