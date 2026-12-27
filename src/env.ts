@@ -2,6 +2,11 @@ import { defineEnvVars } from '@sveltejs/kit/env';
 import { z } from 'zod';
 
 export const variables = defineEnvVars({
+	PUBLIC_SENTRY_DSN: {
+		public: true,
+		static: true,
+		schema: z.string().default('')
+	},
 	PUBLIC_LOCAL_PREVIEW: {
 		public: true,
 		static: true,

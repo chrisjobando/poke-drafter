@@ -32,6 +32,7 @@
 	const complete = $derived(board.complete);
 	const client = $derived(data.supabase);
 	let offline = $state(false);
+	let knownRevision = $state(0);
 	let disconnectedAt: typeof board | undefined;
 	let recap = $state.raw<ReturnType<typeof reconnectRecap>>();
 	let activityOpen = $state<string>();
@@ -48,6 +49,7 @@
 
 	$effect(() => {
 		const gym = gymId;
+		knownRevision = untrack(() => board.revision);
 		let last = untrack(() => board.last?.number ?? 0);
 		watcher = watchSeries(
 			client,
@@ -77,7 +79,8 @@
 				if (!pick.mine && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
 					capture = { name: pick.name, trainer: pick.trainer };
 				}
-			}
+			},
+			(_, revision) => (knownRevision = Math.max(knownRevision, revision))
 		);
 		return watcher.stop;
 	});
@@ -184,7 +187,10 @@
 	{#if board.current}
 		<div class="ob-cluster items-start justify-between">
 			{#key gymId}
-				<TurnSound turns={board.myTurn ? [`${gymId}:${board.current.number}`] : []} />
+				<TurnSound
+					turns={board.myTurn ? [`${gymId}:${board.current.number}`] : []}
+					current={!offline && board.revision >= knownRevision}
+				/>
 			{/key}
 			{#if board.isHost}
 				<form

@@ -44,8 +44,10 @@
 	},
 	"dependencies": {
 		"@chrisjobando/obando-ui": "file:vendor/obando-ui-0.6.0.tgz",
+		"@sentry/core": "11.29.0",
 		"@supabase/ssr": "^0.12.7",
 		"@supabase/supabase-js": "^2.120.1",
+		"@vercel/functions": "4.0.8",
 		"pokenode-ts": "^5.0.3",
 		"zod": "^4.6.7"
 	},

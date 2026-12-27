@@ -28,6 +28,7 @@
 	const seriesId = $derived(lobby.id);
 	const client = $derived(data.supabase);
 	let disconnected = $state(false);
+	let knownRevision = $state<{ id: string; revision: number }>();
 	let copyResult = $state<{ link: string; failed: boolean }>();
 	const feedback = $derived(copyResult?.link === lobby.inviteUrl ? copyResult : undefined);
 	let replacing = $state(false);
@@ -89,7 +90,14 @@
 				seriesId,
 				'lobby',
 				() => lobby.revision,
-				(offline) => (disconnected = offline)
+				(offline) => (disconnected = offline),
+				undefined,
+				(id, revision) => {
+					knownRevision = {
+						id,
+						revision: Math.max(knownRevision?.id === id ? knownRevision.revision : 0, revision)
+					};
+				}
 			).stop
 	);
 </script>
@@ -185,7 +193,11 @@
 		<div class="ob-cluster">
 			{#if lobby.status !== 'complete'}
 				{#key seriesId}
-					<TurnSound turns={turn ? [turn] : []} />
+					<TurnSound
+						turns={turn ? [turn] : []}
+						current={!disconnected &&
+							lobby.revision >= (knownRevision?.id === seriesId ? knownRevision.revision : 0)}
+					/>
 				{/key}
 			{/if}
 			<RefreshSeries id={seriesId} />

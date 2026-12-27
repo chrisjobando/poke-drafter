@@ -4,9 +4,10 @@
 
 	interface Props {
 		turns: string[];
+		current?: boolean;
 	}
 
-	const { turns }: Props = $props();
+	const { turns, current = true }: Props = $props();
 	const uid = $props.id();
 	const key = 'pokedrafter:turn-sound';
 	const alertKey = 'pokedrafter:turn-alerts';
@@ -136,6 +137,12 @@
 	});
 
 	$effect(() => {
+		// Keep the last authoritative slots until the highest known revision arrives.
+		// Comparing an intermediate reconnect snapshot would announce an already-paused turn.
+		if (!current) {
+			dismiss();
+			return;
+		}
 		// Compare actual pick slots, not revisions: renames and refreshes are silent.
 		const next = turns;
 		const added = next.filter((slot) => !previous.includes(slot));

@@ -26,18 +26,56 @@ function fixture(scope: 'lobby' | 'draft' = 'lobby') {
 	vi.stubGlobal('navigator', network);
 	vi.stubGlobal('window', events);
 	const connection = vi.fn();
+	const knownRevision = vi.fn();
+	const updated = vi.fn();
 	const board = { revision: 1 };
 	const { stop, refreshTo } = watchSeries(
 		client,
 		'sample',
 		scope,
 		() => board.revision,
-		connection
+		connection,
+		updated,
+		knownRevision
 	);
 	const notify = (revision: number) => on.mock.calls[0][2]({ new: { id: 'sample', revision } });
 	const status = subscribe.mock.calls[0][0]!;
-	return { network, events, connection, status, stop, board, refreshTo, notify };
+	return {
+		network,
+		events,
+		connection,
+		status,
+		stop,
+		board,
+		refreshTo,
+		notify,
+		knownRevision,
+		updated
+	};
 }
+
+it('exposes newer known revisions before presenting a superseded reconnect snapshot', async () => {
+	const { board, notify, refreshTo, knownRevision, updated, connection, stop } = fixture('draft');
+	const intermediate = Promise.withResolvers<void>();
+	const current = Promise.withResolvers<void>();
+	vi.mocked(invalidate)
+		.mockReturnValueOnce(intermediate.promise)
+		.mockReturnValueOnce(current.promise);
+	notify(5);
+	expect(knownRevision).toHaveBeenLastCalledWith('sample', 5);
+	notify(6);
+	expect(knownRevision).toHaveBeenLastCalledWith('sample', 6);
+	board.revision = 5;
+	intermediate.resolve();
+	await intermediate.promise;
+	expect(updated).not.toHaveBeenCalled();
+	expect(connection).not.toHaveBeenCalledWith(false);
+	board.revision = 6;
+	current.resolve();
+	await refreshTo(6);
+	expect(updated).toHaveBeenCalledOnce();
+	stop();
+});
 
 it.each(['action', 'socket'])('shares a draft read when the %s arrives first', async (first) => {
 	const { board, refreshTo, notify, stop } = fixture('draft');

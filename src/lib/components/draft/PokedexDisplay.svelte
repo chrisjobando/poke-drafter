@@ -78,7 +78,19 @@
 	let browseDismissing = false;
 	let favoritesOnly = $state(false);
 	let narrow = $state(false);
-	let drafting = $state(false);
+	let submission = $state.raw<{ name: string; number?: number; revision?: number }>();
+	// The board, not a delayed POST reply, owns the next distinct snake pick.
+	const confirmed = $derived(
+		submission &&
+			turn &&
+			submission.number !== undefined &&
+			submission.revision !== undefined &&
+			turn.number > submission.number &&
+			turn.revision > submission.revision &&
+			drafted?.get(submission.name)?.mine &&
+			drafted.get(submission.name)?.pick === submission.number
+	);
+	const drafting = $derived(!!submission && !confirmed);
 	let lastReset = untrack(() => resetKey);
 
 	function resize(width: number) {
@@ -190,7 +202,8 @@
 			.closest('.ob-stack')
 			?.querySelector('.dex-portrait')
 			?.getBoundingClientRect();
-		drafting = true;
+		const submitted = { name: pokemon.name, number: turn?.number, revision: turn?.revision };
+		submission = submitted;
 		errorMessage = undefined;
 		return async ({ result }) => {
 			// Realtime can close the Pokédex on the final pick before its POST returns.
@@ -202,12 +215,15 @@
 			) {
 				onpick?.({ name: pokemon.name, portrait });
 			}
-			if (destroyed) return;
+			if (destroyed || submission !== submitted) return;
 			try {
+				// A confirmed response still retires its own request in finally.
+				if (confirmed) return;
 				if (result.type === 'success') {
 					browsing = false;
 					if (oncommitted && result.data) await oncommitted(result.data.revision);
 					else await refreshAll();
+					if (submission !== submitted || confirmed) return;
 					drawer = false;
 					selection.pokemonName = '';
 					clearPreview();
@@ -224,7 +240,7 @@
 					await applyAction(result);
 				}
 			} finally {
-				drafting = false;
+				if (submission === submitted) submission = undefined;
 			}
 		};
 	};
@@ -267,7 +283,7 @@
 		<div aria-live="polite">
 			{#if errorMessage}<Notice kind="error">{errorMessage}</Notice>{/if}
 			{#if pick && !lookup}
-				<button type="button" disabled class="dex-taken" class:mine={pick.mine}>
+				<button type="button" disabled class={['dex-taken', { mine: pick.mine }]}>
 					<PickIndicator {pick} full />
 				</button>
 			{:else if !readOnly}
@@ -311,8 +327,7 @@
 
 <section
 	aria-label="Pokédex"
-	class="dex"
-	class:closed={!active && !holdOpen && !drafting}
+	class={['dex', { closed: !active && !holdOpen && !drafting }]}
 	bind:clientWidth={null, resize}
 >
 	<div class="dex-stage" inert={!active}>
@@ -343,9 +358,12 @@
 							disabled={drafting || !active}
 						/>
 					{/key}
-					{#if narrow && errorMessage && !selection.selectedPokemon}
-						<div class="rounded-lg bg-surface"><Notice kind="error">{errorMessage}</Notice></div>
-					{:else if narrow}
+					{#if narrow && errorMessage && !drawer}
+						<div class="rounded-lg bg-surface" aria-live="polite">
+							<Notice kind="error">{errorMessage}</Notice>
+						</div>
+					{/if}
+					{#if narrow}
 						<button
 							type="button"
 							class="dex-gold"

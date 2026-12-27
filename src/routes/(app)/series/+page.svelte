@@ -3,6 +3,7 @@
 	import { resolve } from '$app/paths';
 	import { Accordion, Button, Notice, TextField } from '@chrisjobando/obando-ui/svelte';
 	import { tick, untrack } from 'svelte';
+	import { SvelteMap } from 'svelte/reactivity';
 	import { FormMessage, RefreshSeries } from '#lib/components/forms/index.ts';
 	import { unconfirmed } from '#lib/components/forms/unconfirmed.ts';
 	import { TurnSound } from '#lib/components/draft/index.ts';
@@ -27,6 +28,10 @@
 		groups.filter((group) => group.myTurn).map((group) => `${group.id}:${group.turnNumber}`)
 	);
 	let offline = $state(false);
+	const knownRevisions = new SvelteMap<string, number>();
+	const current = $derived(
+		!offline && data.series.every((group) => group.revision >= (knownRevisions.get(group.id) ?? 0))
+	);
 	$effect(
 		() =>
 			watchSeries(
@@ -34,7 +39,9 @@
 				'list',
 				'list',
 				(id) => data.series.find((group) => group.id === id)?.revision ?? 0,
-				(value) => (offline = value)
+				(value) => (offline = value),
+				undefined,
+				(id, revision) => knownRevisions.set(id, Math.max(knownRevisions.get(id) ?? 0, revision))
 			).stop
 	);
 	const submit: SubmitFunction = ({ action, cancel, formElement }) => {
@@ -180,7 +187,7 @@
 			<section class="ob-surface ob-stack">
 				<div class="ob-cluster justify-between">
 					<h2>Your groups</h2>
-					<TurnSound {turns} />
+					<TurnSound {turns} {current} />
 				</div>
 				{#each groups as series (series.id)}
 					{@render groupLink(series)}
