@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { Link } from '@chrisjobando/obando-ui/svelte';
 	import { resolve } from '$app/paths';
 </script>
 
@@ -27,12 +28,13 @@
 	</p>
 	<p>
 		Google and Discord sign-in are optional ways to authenticate. Each provider operates under its
-		own terms. See the <a href={resolve('/privacy')}>Privacy policy</a> for information about data handled
-		by this app.
+		own terms. See the <Link href={resolve('/privacy')}>Privacy policy</Link> for information about data
+		handled by this app.
 	</p>
 	<p>
 		For support or privacy questions, email
-		<a href="mailto:obando-app-support@googlegroups.com">obando-app-support@googlegroups.com</a>. Do
-		not send passwords, recovery codes or authentication tokens.
+		<Link href="mailto:obando-app-support@googlegroups.com">
+			obando-app-support@googlegroups.com
+		</Link>. Do not send passwords, recovery codes or authentication tokens.
 	</p>
 </article>

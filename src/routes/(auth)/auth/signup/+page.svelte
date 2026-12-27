@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
-	import { Button, TextField } from '@chrisjobando/obando-ui/svelte';
+	import { Button, Link, TextField } from '@chrisjobando/obando-ui/svelte';
 	import { createAuthSubmission } from '#lib/components/forms/authSubmission.svelte.ts';
 	import { FormMessage, SocialAuth } from '#lib/components/forms/index.ts';
 	import type { PageProps } from './$types';
@@ -69,8 +69,8 @@
 	{/if}
 	<p class="text-center text-sm">
 		{#if !form?.success}Already registered?{/if}
-		<a href={resolve(data.invite ? `auth/signin?invite=${data.invite}` : 'auth/signin')}>
+		<Link href={resolve(data.invite ? `auth/signin?invite=${data.invite}` : 'auth/signin')}>
 			Sign in
-		</a>
+		</Link>
 	</p>
 </div>

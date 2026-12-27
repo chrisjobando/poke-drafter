@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { enhance, type SubmitFunction } from '$app/forms';
 	import { resolve } from '$app/paths';
-	import { Accordion, Button, Notice, TextField } from '@chrisjobando/obando-ui/svelte';
+	import { Accordion, Button, LinkCard, Notice, TextField } from '@chrisjobando/obando-ui/svelte';
 	import { tick, untrack } from 'svelte';
 	import { SvelteMap } from 'svelte/reactivity';
 	import { FormMessage, RefreshSeries } from '#lib/components/forms/index.ts';
@@ -77,9 +77,9 @@
 </svelte:head>
 
 {#snippet groupLink(series: PageProps['data']['series'][number])}
-	<a
+	<LinkCard
 		class={[
-			'grid gap-1 rounded-xl border p-4 text-ink no-underline hover:border-focus',
+			'text-ink no-underline',
 			series.myTurn ? 'border-focus bg-accent/10' : 'border-line/40'
 		]}
 		href={resolve('/(app)/series/[seriesId]', { seriesId: series.id })}
@@ -87,28 +87,30 @@
 			offline ? undefined : series.myTurn ? `${series.id}:${series.turnNumber}` : null
 		)}
 	>
-		<span class="ob-cluster justify-between">
-			<strong class="min-w-0 font-heading text-lg wrap-anywhere">{series.name}</strong>
-			{#if series.myTurn}
-				<strong
-					data-turn-label
-					class="rounded-md bg-accent px-2 py-1 text-sm text-[var(--ob-on-accent)]"
-				>
-					Your turn
-				</strong>
-			{/if}
+		<span class="grid gap-1">
+			<span class="ob-cluster justify-between">
+				<strong class="min-w-0 font-heading text-lg wrap-anywhere">{series.name}</strong>
+				{#if series.myTurn}
+					<strong
+						data-turn-label
+						class="rounded-md bg-accent px-2 py-1 text-sm text-[var(--ob-on-accent)]"
+					>
+						Your turn
+					</strong>
+				{/if}
+			</span>
+			<span class="text-sm font-normal text-muted">
+				{series.paused
+					? 'Paused'
+					: series.status === 'lobby'
+						? 'Lobby'
+						: series.status === 'complete'
+							? 'Complete'
+							: 'In progress'} · {series.isHost ? 'Hosting' : 'Joined'} · {series.count}
+				{series.count === 1 ? 'trainer' : 'trainers'}
+			</span>
 		</span>
-		<span class="text-sm font-normal text-muted">
-			{series.paused
-				? 'Paused'
-				: series.status === 'lobby'
-					? 'Lobby'
-					: series.status === 'complete'
-						? 'Complete'
-						: 'In progress'} · {series.isHost ? 'Hosting' : 'Joined'} · {series.count}
-			{series.count === 1 ? 'trainer' : 'trainers'}
-		</span>
-	</a>
+	</LinkCard>
 {/snippet}
 
 {#snippet host()}
@@ -184,7 +186,7 @@
 				{@render join()}
 			</section>
 		{:else}
-			<section class="ob-surface ob-stack">
+			<section class="ob-surface ob-stack relative z-10">
 				<div class="ob-cluster justify-between">
 					<h2>Your groups</h2>
 					<TurnSound {turns} {current} />

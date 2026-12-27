@@ -113,14 +113,18 @@ pnpm dev               # http://localhost:5173
 when Vite starts, so `dev`, `build`, `check` and `test` all need them. Placeholder values are fine
 for `check` and `test`.
 
-`pnpm install --frozen-lockfile` installs Obando UI 0.6.0 from the versioned archive in `vendor/`.
+`pnpm install --frozen-lockfile` installs Obando UI 0.7.3 from the versioned archive in `vendor/`.
 To upgrade, download the archive and its `.tgz.sha256` file from the exact stable
-[GitHub release](https://github.com/chrisjobando/obando-ui/releases/tag/v0.6.0), verify the
+[GitHub release](https://github.com/chrisjobando/obando-ui/releases/tag/v0.7.3), verify the
 SHA-256 against both the checksum file and release asset digest, then copy the archive into
-that directory and run `pnpm add @chrisjobando/obando-ui@file:vendor/obando-ui-<version>.tgz`.
-Keep the archive, manifest and lockfile together. The package includes the library and font licenses.
+that directory. Update the dependency to `file:vendor/obando-ui-<version>.tgz` in `package.json`
+(keep this locator slash-separated on Windows), then run `pnpm install --lockfile-only` and
+`pnpm install --frozen-lockfile`. Keep the archive, manifest and lockfile together. The package
+includes the library and font licenses. A rollback must also restore callers that use newer APIs;
+changing the archive alone is not a downgrade.
 
-`src/app.css` imports `style.css`, then `refined.css`, then PokeDrafter's palette overrides.
+`src/app.css` imports `style.css` once, followed by PokeDrafter's palette overrides. In 0.7,
+`refined.css` is only a compatibility alias for the same stylesheet and is not needed.
 `AppShell` opts into Momentum with one `ob-refined ob-honeycomb` wrapper and `refinedHybrid` action.
 The packaged honeycomb scrolls at 25% speed without a second dot-parallax layer. Shared switches
 inherit Momentum; sorting and shortlist selects use `selectionMotion`, and the shortlist count
@@ -146,6 +150,24 @@ keep their hit targets stationary, and selected controls remain distinguishable 
 mode. Reordering updates immediately without moving interactive rows through intermediate positions.
 Product-specific preview and capture artwork stays local: accepted picks remain visible during
 capture, and dismissing Browse cancels inspection immediately rather than waiting for its outro.
+
+The 0.7.3 adoption pass covered all 53 first-party Svelte files: 32 components, 16 routes,
+the standalone draft simulator and four reactive modules. Navigation uses `Link`, series cards use
+`LinkCard`, draft completion uses `Progress`, and trainer/evolution records use `DescriptionList`.
+Team and leader matchups use `Table`, species stats use `Meter`, and shortlist actions use
+`Button`/`IconButton` without changing submission or reorder-focus behavior.
+The shared `PreviewShell` owns device sizing and scaling; the local adapter keeps the saved device,
+route scroll reset, fixture controls and native top-layer dialog placement. Its development-only
+import is separate from the production shell, and all three Vite entry points prebundle the
+shared Svelte and preview exports for cold hydration.
+
+App-specific Pokémon artwork, type controls, six-slot parties, capture and scouting interactions,
+validation and draft recovery remain local. The brand title stays a plain native home link,
+with white text in dark mode and readable contrast in light mode. Other native exceptions are
+the cabinet dialog described above, the numeric level-cap field (`TextField` does not support
+`number`), and the comparison
+table's artwork-bearing column headings (`ComparisonTable` only accepts string item labels).
+The postponed guest landing retains its current layout and entry controls until design review.
 
 Database changes go through migrations in `supabase/migrations` (see
 [supabase/README.md](supabase/README.md)):

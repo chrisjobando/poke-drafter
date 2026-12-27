@@ -1,3 +1,7 @@
+<script lang="ts">
+	import { Link } from '@chrisjobando/obando-ui/svelte';
+</script>
+
 <svelte:head>
 	<title>Privacy policy | PokeDrafter</title>
 	<meta
@@ -109,12 +113,12 @@
 		</p>
 		<p>
 			Their policies explain their own data practices:
-			<a href="https://supabase.com/privacy">Supabase</a>,
-			<a href="https://resend.com/legal/privacy-policy">Resend</a>,
-			<a href="https://sentry.io/privacy/">Sentry</a>,
-			<a href="https://vercel.com/legal/privacy-policy">Vercel</a>,
-			<a href="https://policies.google.com/privacy">Google</a> and
-			<a href="https://discord.com/privacy">Discord</a>.
+			<Link href="https://supabase.com/privacy">Supabase</Link>,
+			<Link href="https://resend.com/legal/privacy-policy">Resend</Link>,
+			<Link href="https://sentry.io/privacy/">Sentry</Link>,
+			<Link href="https://vercel.com/legal/privacy-policy">Vercel</Link>,
+			<Link href="https://policies.google.com/privacy">Google</Link> and
+			<Link href="https://discord.com/privacy">Discord</Link>.
 		</p>
 		<p>
 			PokeDrafter does not sell account information or use Google or Discord account data for
@@ -136,9 +140,10 @@
 		</p>
 		<p>
 			Privacy and account-data questions can be sent to
-			<a href="mailto:obando-app-support@googlegroups.com">obando-app-support@googlegroups.com</a>.
-			Do not send passwords, recovery codes or authentication tokens. Contacting support does not
-			automatically delete your account or shared content.
+			<Link href="mailto:obando-app-support@googlegroups.com">
+				obando-app-support@googlegroups.com
+			</Link>. Do not send passwords, recovery codes or authentication tokens. Contacting support
+			does not automatically delete your account or shared content.
 		</p>
 	</section>
 </article>

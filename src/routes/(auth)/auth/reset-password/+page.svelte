@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
-	import { Button, TextField } from '@chrisjobando/obando-ui/svelte';
+	import { Button, Link, TextField } from '@chrisjobando/obando-ui/svelte';
 	import { createAuthSubmission } from '#lib/components/forms/authSubmission.svelte.ts';
 	import { FormMessage } from '#lib/components/forms/index.ts';
 	import type { PageProps } from './$types';
@@ -17,7 +17,7 @@
 	{#if !submission.pending}<FormMessage form={submission.failure ?? form} />{/if}
 	{#if form?.success}
 		{#if data.invite}
-			<a
+			<Link
 				class="ob-button justify-self-center no-underline"
 				data-variant="secondary"
 				href={resolve('/(app)/join/[code]', { code: data.invite })}
@@ -35,9 +35,9 @@
 				>
 					<path d="M5 12h14m-6-6 6 6-6 6" />
 				</svg>
-			</a>
+			</Link>
 		{:else}
-			<a
+			<Link
 				class="ob-button justify-self-center no-underline"
 				data-variant="secondary"
 				href={resolve('/(app)/series')}
@@ -55,7 +55,7 @@
 				>
 					<path d="M5 12h14m-6-6 6 6-6 6" />
 				</svg>
-			</a>
+			</Link>
 		{/if}
 	{:else}
 		{#if data.email}<p>Changing the password for {data.email}</p>{/if}
@@ -83,7 +83,7 @@
 			{submission.pending ? 'Updating…' : 'Update password'}
 		</Button>
 		{#if form || submission.failure}
-			<a
+			<Link
 				class="ob-button justify-self-center no-underline"
 				data-variant="secondary"
 				href={resolve(
@@ -103,9 +103,9 @@
 				>
 					<path d="M5 12h14m-6-6 6 6-6 6" />
 				</svg>
-			</a>
+			</Link>
 		{/if}
-		<a
+		<Link
 			class="ob-button justify-self-center no-underline"
 			data-variant="secondary"
 			href={resolve('/(app)/account')}
@@ -123,6 +123,6 @@
 				<path d="M19 12H5m6-6-6 6 6 6" />
 			</svg>
 			<span>Back to Profile &amp; settings</span>
-		</a>
+		</Link>
 	{/if}
 </form>

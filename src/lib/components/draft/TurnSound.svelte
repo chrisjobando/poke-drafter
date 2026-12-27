@@ -218,7 +218,7 @@
 	</div>
 {/snippet}
 
-<div class="min-w-0 text-sm">
+<div class="relative z-10 min-w-0 text-sm">
 	<p class="min-h-4 text-xs text-muted" role="status">{status}</p>
 	<Dropdown label="Turn alerts" chevron variant="secondary">
 		{@render content()}

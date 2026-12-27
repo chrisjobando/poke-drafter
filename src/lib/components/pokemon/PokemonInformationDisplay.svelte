@@ -1,5 +1,12 @@
 <script lang="ts">
-	import { Accordion } from '@chrisjobando/obando-ui/svelte';
+	import {
+		Accordion,
+		DescriptionList,
+		Meter,
+		Table,
+		type TableColumn
+	} from '@chrisjobando/obando-ui/svelte';
+	import { createRawSnippet } from 'svelte';
 	import type { EvolutionStage, IPokemonDetails } from '#lib/db/schema/DatabaseTypes.ts';
 	import { capitalizeFirstLetter } from '#lib/utils.ts';
 	import type { Scouting } from '#lib/series/scouting.ts';
@@ -23,6 +30,41 @@
 		disabled: boolean;
 	}
 	const { pokemon, drafted, scouting, entry, favorites, disabled, inspecting }: Props = $props();
+	type MatchupKey = `attack:${string}`;
+	type MatchupRow = { id: number; name: string } & Record<MatchupKey, number>;
+	const matchupRows = $derived(
+		(scouting?.team ?? []).map((opponent): MatchupRow => {
+			const row: MatchupRow = { id: opponent.id, name: opponent.name };
+			for (const attack of pokemon.type) {
+				row[`attack:${attack}`] = effectiveness(attack, opponent.type);
+			}
+			return row;
+		})
+	);
+	const matchupColumns = $derived<TableColumn<MatchupRow, 'name' | MatchupKey>[]>([
+		{ key: 'name', label: 'Opponent' },
+		...pokemon.type.map((attack): TableColumn<MatchupRow, MatchupKey> => {
+			const key: MatchupKey = `attack:${attack}`;
+			return {
+				key,
+				label: attack,
+				numeric: true,
+				cell: createRawSnippet<[MatchupRow]>((getRow) => ({
+					render: () => {
+						const value = getRow()[key];
+						return `<span class="${value > 1 || value === 0 ? 'font-bold' : ''}">${value}×</span>`;
+					},
+					setup: (element) => {
+						$effect(() => {
+							const value = getRow()[key];
+							element.textContent = `${value}×`;
+							element.classList.toggle('font-bold', value > 1 || value === 0);
+						});
+					}
+				}))
+			};
+		})
+	]);
 	const evolutionSteps = $derived.by(() => {
 		const family = pokemon.evolutionFamily ? [pokemon.evolutionFamily] : [];
 		const steps = [];
@@ -102,20 +144,7 @@
 				</dt>
 				<dd>
 					{#each stats as [label, stat] (stat)}
-						<div
-							class="stat"
-							role="meter"
-							aria-label={label}
-							aria-valuemin="0"
-							aria-valuemax="255"
-							aria-valuenow={entry[stat]}
-						>
-							<span>{label}</span>
-							<span class="track" aria-hidden="true">
-								<span class="ob-meter-fill" style:--ob-meter-value={entry[stat] / 255}></span>
-							</span>
-							<strong>{entry[stat]}</strong>
-						</div>
+						<Meter {label} value={entry[stat]} max={255} />
 					{/each}
 				</dd>
 			</div>
@@ -156,24 +185,7 @@
 				<dt class="sr-only">Team matchups</dt>
 				<dd>
 					{#snippet leaderMoves()}
-						<table class="w-full text-left tabular-nums">
-							<thead>
-								<tr>
-									<th>Opponent</th>{#each pokemon.type as type (type)}<th>{type}</th>{/each}
-								</tr>
-							</thead>
-							<tbody>
-								{#each scouting.team as opponent, i (i)}
-									<tr class="border-t border-line/20">
-										<td class="py-1 wrap-anywhere">{opponent.name}</td>
-										{#each pokemon.type as attack (attack)}
-											{@const value = effectiveness(attack, opponent.type)}
-											<td class={{ 'font-bold': value > 1 || value === 0 }}>{value}×</td>
-										{/each}
-									</tr>
-								{/each}
-							</tbody>
-						</table>
+						<Table label="Moves vs. leader’s team" items={matchupRows} columns={matchupColumns} />
 						<p class="text-xs text-muted">
 							Type chart only. Abilities, items and actual moves can change the matchup.
 						</p>
@@ -212,16 +224,17 @@
 				</ul>
 			{/if}
 			{#if evolutionSteps.length}
-				<dl class="mt-2 space-y-1">
-					{#each evolutionSteps as step (step.to)}
-						<div>
-							<dt class="font-medium text-muted">
-								{capitalizeFirstLetter(step.from)} → {capitalizeFirstLetter(step.to)}
-							</dt>
-							<dd>{step.methods.join(' or ')}</dd>
-						</div>
-					{/each}
-				</dl>
+				<div class="mt-2">
+					<DescriptionList
+						label="Evolution requirements"
+						embedded
+						layout="stacked"
+						items={evolutionSteps.map((step) => ({
+							label: `${capitalizeFirstLetter(step.from)} → ${capitalizeFirstLetter(step.to)}`,
+							value: step.methods.join(' or ')
+						}))}
+					/>
+				</div>
 			{/if}
 		{/snippet}
 		<div class="col-span-full min-w-0 text-sm wrap-anywhere">
@@ -241,28 +254,3 @@
 		</div>
 	{/if}
 </div>
-
-<style>
-	.stat {
-		display: grid;
-		grid-template-columns: 4rem 1fr 2rem;
-		align-items: center;
-		gap: 8px;
-		font-size: 0.8rem;
-		font-variant-numeric: tabular-nums;
-	}
-	.stat strong {
-		text-align: right;
-	}
-	.track {
-		background: color-mix(in srgb, var(--ob-text) 12%, transparent);
-		height: 8px;
-		border-radius: 3px;
-		overflow: hidden;
-	}
-	@media (forced-colors: active) {
-		.track {
-			border: 1px solid CanvasText;
-		}
-	}
-</style>

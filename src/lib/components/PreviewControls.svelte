@@ -3,7 +3,7 @@
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { selectionMotion } from '@chrisjobando/obando-ui/refined';
-	import { Button, Select, Switch } from '@chrisjobando/obando-ui/svelte';
+	import { Button, Link, Select, Switch } from '@chrisjobando/obando-ui/svelte';
 	import { untrack } from 'svelte';
 
 	interface PreviewState {
@@ -220,7 +220,9 @@
 				<h2 id="local-preview-heading" class="font-heading font-semibold">Local app preview</h2>
 				<p class="text-xs text-muted">Isolated sample data · resets when server stops</p>
 			</div>
-			<a href={resolve('/(app)/series')} class="inline-flex min-h-11 items-center">My series</a>
+			<Link href={resolve('/(app)/series')} class="inline-flex min-h-11 items-center">
+				My series
+			</Link>
 		</div>
 		<div class="flex flex-wrap items-end gap-3">
 			<div class="min-w-0 flex-1 basis-48">

@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Accordion } from '@chrisjobando/obando-ui/svelte';
+	import { Accordion, Table } from '@chrisjobando/obando-ui/svelte';
 	import { analyzeTeam } from '#lib/typeChart.ts';
 	import type { TeamPokemon } from '#lib/db/schema/DatabaseTypes.ts';
 	import { TypeBadges, typeColors } from '../pokemon/index.ts';
@@ -11,12 +11,27 @@
 
 	const { name, team }: Props = $props();
 	const rows = $derived(analyzeTeam(team));
+	const items = $derived(rows.map((row) => ({ ...row, id: row.type })));
 	const gaps = $derived(rows.filter((row) => row.exposed).map((row) => row.type));
 	const covered = $derived(rows.filter((row) => row.coverage > 0).length);
 	const label = $derived(
 		`Team analysis for ${name}${team.length ? ` — ${covered}/${rows.length} types covered` : ''}`
 	);
 </script>
+
+{#snippet typeCell(row: (typeof items)[number])}
+	<span class="flex">
+		<span class="type-badge" style:--type-color={typeColors[row.type]}>{row.type}</span>
+	</span>
+{/snippet}
+
+{#snippet weakCell(row: (typeof items)[number])}
+	<span class={row.exposed ? 'font-bold text-focus' : ''}>{row.weak}</span>
+{/snippet}
+
+{#snippet coverCell(row: (typeof items)[number])}
+	<span class="font-semibold">{row.coverage}</span>
+{/snippet}
 
 {#snippet analysis()}
 	{#if team.length}
@@ -32,37 +47,17 @@
 					<p class="text-muted">Every weakness has a teammate who resists or is immune.</p>
 				{/if}
 			</div>
-			<div class="overflow-x-auto">
-				<table class="w-full text-center tabular-nums">
-					<caption class="sr-only">Type matchups for {name}</caption>
-					<thead>
-						<tr class="text-xs text-muted [&>th+th]:px-0.5">
-							<th scope="col" class="text-left">Type</th>
-							<th scope="col">Weak</th>
-							<th scope="col">Resist</th>
-							<th scope="col">Immune</th>
-							<th scope="col">Cover</th>
-						</tr>
-					</thead>
-					<tbody>
-						{#each rows as row (row.type)}
-							<tr class="border-t border-line/20">
-								<th scope="row" class="py-1 text-left">
-									<span class="flex">
-										<span class="type-badge" style:--type-color={typeColors[row.type]}>
-											{row.type}
-										</span>
-									</span>
-								</th>
-								<td class={row.exposed ? 'font-bold text-focus' : ''}>{row.weak}</td>
-								<td>{row.resistant}</td>
-								<td>{row.immune}</td>
-								<td class="font-semibold">{row.coverage}</td>
-							</tr>
-						{/each}
-					</tbody>
-				</table>
-			</div>
+			<Table
+				label={`Type matchups for ${name}`}
+				{items}
+				columns={[
+					{ key: 'type', label: 'Type', cell: typeCell },
+					{ key: 'weak', label: 'Weak', numeric: true, cell: weakCell },
+					{ key: 'resistant', label: 'Resist', numeric: true },
+					{ key: 'immune', label: 'Immune', numeric: true },
+					{ key: 'coverage', label: 'Cover', numeric: true, cell: coverCell }
+				]}
+			/>
 			<p class="text-muted">
 				Weak, Resist and Immune count teammates against incoming attacks. Cover counts teammates
 				whose own types hit a single-type opponent super effectively. Moves and abilities can change

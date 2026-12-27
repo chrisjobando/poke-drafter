@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
-	import { Button, Notice, TextField } from '@chrisjobando/obando-ui/svelte';
+	import { Button, Link, Notice, TextField } from '@chrisjobando/obando-ui/svelte';
 	import { createAuthSubmission } from '#lib/components/forms/authSubmission.svelte.ts';
 	import { FormMessage } from '#lib/components/forms/index.ts';
 	import type { PageProps } from './$types';
@@ -45,7 +45,7 @@
 			{submission.pending ? 'Sending…' : 'Send reset link'}
 		</Button>
 	{/if}
-	<a
+	<Link
 		class="ob-button justify-self-center no-underline"
 		data-variant="secondary"
 		href={resolve(data.invite ? `auth/signin?invite=${data.invite}` : 'auth/signin')}
@@ -63,5 +63,5 @@
 			<path d="M19 12H5m6-6-6 6 6 6" />
 		</svg>
 		<span>Back to sign in</span>
-	</a>
+	</Link>
 </form>

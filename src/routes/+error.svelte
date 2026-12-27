@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
-	import { Button, Notice } from '@chrisjobando/obando-ui/svelte';
+	import { Button, Link, Notice } from '@chrisjobando/obando-ui/svelte';
 
 	const invite = $derived(page.url.searchParams.get('invite'));
 </script>
@@ -34,5 +34,5 @@
 	{:else if page.status === 404}
 		<p>Check the link or open a series you belong to.</p>
 	{/if}
-	<a href={resolve('/(app)/series')}>My series</a>
+	<Link href={resolve('/(app)/series')}>My series</Link>
 </div>

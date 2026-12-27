@@ -3,7 +3,7 @@
 	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
 	import { untrack } from 'svelte';
-	import { Accordion, Button, Notice } from '@chrisjobando/obando-ui/svelte';
+	import { Accordion, Button, Link, Notice } from '@chrisjobando/obando-ui/svelte';
 	import { valueMotion } from '@chrisjobando/obando-ui/refined';
 	import {
 		DraftDisplay,
@@ -109,7 +109,7 @@
 	class="relative grid min-w-0 gap-2 @max-[22rem]/app:-mt-4 @max-[22rem]/app:gap-1 @min-[40rem]/app:gap-4"
 >
 	<nav class="ob-cluster justify-between" aria-label="Series navigation">
-		<a
+		<Link
 			class="ob-button min-w-0 no-underline"
 			data-variant="secondary"
 			href={resolve('/(app)/series/[seriesId]', { seriesId })}
@@ -127,7 +127,7 @@
 				<path d="M19 12H5m6-6-6 6 6 6" />
 			</svg>
 			<span class="min-w-0 text-left wrap-anywhere">{board.name}</span>
-		</a>
+		</Link>
 		<RefreshSeries id={seriesId} />
 	</nav>
 	<div
@@ -308,12 +308,12 @@
 			{#if form && !form.success}<FormMessage {form} />{/if}
 			{#if board.isHost}
 				{#if pendingResult}
-					<a
+					<Link
 						class="justify-self-start text-sm wrap-anywhere"
 						href={`#result-${pendingResult.trainerData.id}`}
 					>
 						Next pending: {pendingResult.trainerData.display_name} ↓
-					</a>
+					</Link>
 				{:else}
 					<p class="flex min-h-11 items-center text-sm font-semibold text-[var(--ob-success)]">
 						All results recorded
@@ -529,7 +529,7 @@
 		teamFull={board.mine.teamPokemonData.length === TEAM_SIZE}
 	/>
 	{#if board.complete}
-		<a
+		<Link
 			class="ob-button justify-self-start no-underline"
 			data-variant="secondary"
 			href={resolve('/(app)/series/[seriesId]', { seriesId })}
@@ -547,7 +547,7 @@
 				<path d="M19 12H5m6-6-6 6 6 6" />
 			</svg>
 			<span>Back to series and gym history</span>
-		</a>
+		</Link>
 	{/if}
 	{#if capture && arriving}
 		{#key capture.name}

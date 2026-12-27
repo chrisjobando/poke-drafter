@@ -2,7 +2,15 @@
 	import { enhance, type SubmitFunction } from '$app/forms';
 	import { invalidate } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import { Accordion, Button, Notice, TextField } from '@chrisjobando/obando-ui/svelte';
+	import {
+		Accordion,
+		Button,
+		Link,
+		LinkCard,
+		Notice,
+		Progress,
+		TextField
+	} from '@chrisjobando/obando-ui/svelte';
 	import {
 		FormMessage,
 		GymSetup,
@@ -105,7 +113,7 @@
 <svelte:head><title>{myTurn ? 'Your turn · ' : ''}{lobby.name} | PokeDrafter</title></svelte:head>
 
 {#snippet resultLink(gym: PageProps['data']['lobby']['gyms'][number])}
-	<a
+	<Link
 		class="flex items-center justify-between gap-3 border-t border-line/30 py-2 no-underline"
 		href={resolve('/(app)/series/[seriesId]/gyms/[gymId]', { seriesId, gymId: gym.id })}
 	>
@@ -122,7 +130,7 @@
 		{#if gym.myResult === 'win'}
 			<GymBadge position={gym.position} types={gym.gym_types} />
 		{/if}
-	</a>
+	</Link>
 {/snippet}
 
 {#snippet results()}
@@ -131,7 +139,7 @@
 		{@render resultLink(history[0])}
 		{#if pendingResult}
 			{@const { gym, trainer } = pendingResult}
-			<a
+			<Link
 				class="ob-button justify-self-start no-underline"
 				data-variant="secondary"
 				href={resolve(`/(app)/series/[seriesId]/gyms/[gymId]#result-${trainer.id}`, {
@@ -152,7 +160,7 @@
 				>
 					<path d="M5 12h14m-6-6 6 6-6 6" />
 				</svg>
-			</a>
+			</Link>
 		{/if}
 		{#if history.length > 1}
 			{#snippet earlierGyms()}
@@ -175,7 +183,7 @@
 
 <div class="grid gap-5">
 	<div class="ob-cluster justify-between">
-		<a class="ob-button no-underline" data-variant="secondary" href={resolve('/(app)/series')}>
+		<Link class="ob-button no-underline" data-variant="secondary" href={resolve('/(app)/series')}>
 			<svg
 				class="size-4 shrink-0"
 				viewBox="0 0 24 24"
@@ -189,7 +197,7 @@
 				<path d="M19 12H5m6-6-6 6 6 6" />
 			</svg>
 			<span>My series</span>
-		</a>
+		</Link>
 		<div class="ob-cluster">
 			{#if lobby.status !== 'complete'}
 				{#key seriesId}
@@ -238,46 +246,52 @@
 		</div>
 	{/if}
 	{#if live}
-		<a
-			class="ob-surface ob-cluster justify-between no-underline"
+		<LinkCard
+			class="no-underline"
 			href={resolve('/(app)/series/[seriesId]/gyms/[gymId]', { seriesId, gymId: live.id })}
 			{@attach turnCue(() => (disconnected ? undefined : turn))}
 		>
-			<span class="min-w-0 flex-1 basis-64 wrap-anywhere">
-				<strong class="block">Gym {live.position} · {live.label}</strong>
-				{#if live.current}
-					<span class="block text-sm text-muted" role="status">
-						Round {live.current.round} ·
-						{#if myTurn}
-							<strong
-								data-turn-label
-								class="inline-block rounded-md bg-accent px-2 py-1 text-sm text-[var(--ob-on-accent)]"
-							>
-								Your turn
-							</strong>
-						{:else}
-							{live.paused
-								? `Paused on ${live.current.trainer}’s pick`
-								: `${live.current.trainer} is picking`}
-						{/if}
-						· {live.current.number - 1} / {lobby.needed} picked
-					</span>
-					<progress
-						class="mt-2 block h-2 w-full accent-[var(--ob-accent)]"
-						aria-label="Draft progress"
-						max={lobby.needed}
-						value={live.current.number - 1}
-					></progress>
-				{/if}
+			<span class="ob-cluster justify-between">
+				<span class="min-w-0 flex-1 basis-64 wrap-anywhere">
+					<strong class="block">Gym {live.position} · {live.label}</strong>
+					{#if live.current}
+						<span class="block text-sm text-muted" role="status">
+							Round {live.current.round} ·
+							{#if myTurn}
+								<strong
+									data-turn-label
+									class="inline-block rounded-md bg-accent px-2 py-1 text-sm text-[var(--ob-on-accent)]"
+								>
+									Your turn
+								</strong>
+							{:else}
+								{live.paused
+									? `Paused on ${live.current.trainer}’s pick`
+									: `${live.current.trainer} is picking`}
+							{/if}
+							· {live.current.number - 1} / {lobby.needed} picked
+						</span>
+					{/if}
+				</span>
+				<span class="font-semibold text-focus underline underline-offset-4">
+					{live.paused ? 'Open paused draft' : myTurn ? 'Make your pick' : 'Open live draft'} →
+				</span>
 			</span>
-			<span class="font-semibold text-focus underline underline-offset-4">
-				{live.paused ? 'Open paused draft' : myTurn ? 'Make your pick' : 'Open live draft'} →
-			</span>
-		</a>
+		</LinkCard>
+		{#if live.current}
+			<div class="mt-2">
+				<Progress
+					label="Draft progress"
+					max={lobby.needed}
+					value={live.current.number - 1}
+					paused={live.paused}
+				/>
+			</div>
+		{/if}
 	{:else if lobby.waiting}
 		<div class="ob-cluster">
 			{#if lobby.isHost && !alone}
-				<a class="ob-button no-underline" href="#gym-setup">Set up gym</a>
+				<Link class="ob-button no-underline" href="#gym-setup">Set up gym</Link>
 			{/if}
 			{#if lobby.inviteUrl}
 				<Button
@@ -288,14 +302,14 @@
 					Copy invite link
 				</Button>
 			{/if}
-			<a class={lobby.isHost ? 'text-sm' : 'ob-button no-underline'} href="#prepare-picks">
+			<Link class={lobby.isHost ? 'text-sm' : 'ob-button no-underline'} href="#prepare-picks">
 				Prepare your picks
-			</a>
+			</Link>
 		</div>
 		{#if feedback && !busy}
 			<Notice kind={feedback.failed ? 'error' : 'success'}>
 				{#if feedback.failed}
-					<a href="#invite-link">Select the invite link</a> and copy it manually.
+					<Link href="#invite-link">Select the invite link</Link> and copy it manually.
 				{:else}
 					Invite link copied.
 				{/if}
