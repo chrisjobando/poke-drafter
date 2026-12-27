@@ -18,6 +18,11 @@ is off the board for every gym that follows.
 The live board shows whose turn it is, recent picks and each team’s coverage. Open **My shortlist**
 to rank favorites or **Team analysis** to find weaknesses before your next pick.
 
+Team slots, recent picks and gym recaps show Pokémon sprites from PokéAPI's public GitHub artwork.
+Unavailable images fall back to letters without blocking a pick. During a capture, the destination
+stays numbered through the landing sparkle; pick data updates immediately. Skipping the animation
+or using reduced motion reveals the sprite immediately.
+
 ![A draft in round five with Kartana selected and four picks on each trainer’s team](docs/screenshots/draft-board.png)
 
 In **Browse**, choose **Compare** on two cards to see how they match up. In this example,

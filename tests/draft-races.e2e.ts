@@ -49,6 +49,228 @@ async function pick(page: Page, name: string) {
 	await expect(page.locator(`li[data-pick="${name}"]`)).toBeVisible();
 }
 
+test('team slots and pick captures render sprites and fall back gracefully when an image is missing', async ({
+	page: host,
+	browser,
+	baseURL
+}) => {
+	const guest = await browser.newPage({ baseURL, reducedMotion: 'reduce' });
+	const sprites = 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/';
+	try {
+		for (const page of [host, guest]) {
+			// Keep decorative captures mounted long enough to inspect both perspectives.
+			await page.addInitScript(() => {
+				const animate = Element.prototype.animate;
+				Element.prototype.animate = function (...args) {
+					const animation = animate.apply(this, args);
+					if (this.closest('.capture')) animation.pause();
+					return animation;
+				};
+			});
+			// No live sprite service is needed: one valid image and one missing image.
+			await page.route(`${sprites}*.png`, async (route) => {
+				if (route.request().url() === `${sprites}4.png`) return route.abort();
+				await route.fulfill({
+					contentType: 'image/svg+xml',
+					body: '<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96"><rect width="96" height="96" fill="green"/></svg>'
+				});
+			});
+		}
+		const [first, second] = await start(host, guest);
+		for (const page of [first, second]) await page.emulateMedia({ reducedMotion: 'no-preference' });
+		await pick(first, 'Bulbasaur');
+		for (const page of [first, second]) {
+			const slot = page.locator('li[data-pick="Bulbasaur"]');
+			await expect(slot.locator('.party-icon img')).toHaveAttribute('src', `${sprites}1.png`);
+			await expect(slot.locator('.party-icon img')).toBeHidden();
+			await expect(slot.locator('.party-icon[aria-hidden]')).toHaveText('01');
+			await expect(slot.locator('.party-icon[aria-hidden]')).toBeVisible();
+			await expect(slot).toContainText('Bulbasaur');
+			await expect(
+				page.locator(page === first ? '.capture .mark img' : '.capture .summary img')
+			).toHaveAttribute('src', `${sprites}1.png`);
+			const position = () =>
+				slot.evaluate((element) => {
+					const rect = element.getBoundingClientRect();
+					const team = element.closest('.party')!.getBoundingClientRect();
+					return {
+						x: rect.x - team.x,
+						y: rect.y - team.y,
+						width: rect.width,
+						height: rect.height
+					};
+				});
+			const before = await position();
+			// The real WAAPI timeline is paused, not replaced: inspect the last millisecond
+			// of the yellow sparkle, then complete that exact animation.
+			await page.locator('.capture .sparks').evaluate((sparks) => {
+				const animation = sparks.getAnimations()[0];
+				const timing = animation.effect!.getTiming();
+				animation.currentTime = Number(timing.delay) + Number(timing.duration) - 1;
+			});
+			await expect(slot.locator('.party-icon img')).toBeHidden();
+			await page.locator('.capture .sparks').evaluate((sparks) => {
+				sparks.getAnimations()[0].finish();
+			});
+			await expect(slot.locator('.party-icon img')).toBeVisible();
+			await expect(slot.locator('.party-icon[aria-hidden]')).toHaveCount(0);
+			expect(await position()).toEqual(before);
+			await expect
+				.poll(() => slot.locator('img').evaluate((image: HTMLImageElement) => image.naturalWidth))
+				.toBeGreaterThan(0);
+			await expect(page.locator('.party ol')).toHaveCount(2);
+			for (const team of await page.locator('.party ol').all())
+				await expect(team.locator('li')).toHaveCount(6);
+		}
+		await pick(second, 'Charmander');
+		for (const page of [first, second]) {
+			const slot = page.locator('li[data-pick="Charmander"]');
+			await expect(slot.locator('.party-icon img')).toHaveCount(0);
+			await expect(slot.locator('.party-icon[aria-hidden]')).toHaveText('01');
+			await expect(slot.locator('.party-icon:not([aria-hidden])')).toBeHidden();
+			await expect(slot).toContainText('Charmander');
+			await expect(page.locator('.capture img')).toHaveCount(0);
+			expect(await page.pageErrors()).toEqual([]);
+		}
+		await expect(second.locator('.capture .mark')).toHaveText('C');
+		await expect(first.locator('.capture .summary > span')).toHaveText('C');
+		await expect(second.locator('.board-banner [role=status]')).toContainText('Your pick again');
+		for (const page of [first, second]) {
+			await page.evaluate(() => window.dispatchEvent(new Event('resize')));
+			await expect(page.locator('.capture')).toHaveCount(0);
+			await expect(page.locator('li[data-pick="Charmander"] .party-icon')).toHaveText('C');
+		}
+	} finally {
+		await guest.close();
+	}
+});
+
+for (const cancel of ['animation', 'motion', 'pointer', 'wheel', 'key', 'visibility'] as const) {
+	test(`capture cancellation (${cancel}) reveals the committed sprite immediately`, async ({
+		page: host,
+		browser,
+		baseURL
+	}) => {
+		const guest = await browser.newPage({ baseURL, reducedMotion: 'reduce' });
+		try {
+			await host.addInitScript(() => {
+				const animate = Element.prototype.animate;
+				Element.prototype.animate = function (...args) {
+					const animation = animate.apply(this, args);
+					if (this.closest('.capture')) animation.pause();
+					return animation;
+				};
+			});
+			await guest.addInitScript(() => {
+				const animate = Element.prototype.animate;
+				Element.prototype.animate = function (...args) {
+					const animation = animate.apply(this, args);
+					if (this.closest('.capture')) animation.pause();
+					return animation;
+				};
+			});
+			const [first] = await start(host, guest);
+			await first.route('https://raw.githubusercontent.com/PokeAPI/sprites/**', (route) =>
+				route.fulfill({
+					contentType: 'image/svg+xml',
+					body: '<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96"><rect width="96" height="96" fill="green"/></svg>'
+				})
+			);
+			await first.emulateMedia({ reducedMotion: 'no-preference' });
+			await pick(first, 'Bulbasaur');
+			const slot = first.locator('li[data-pick="Bulbasaur"]');
+			await expect(slot.locator('.party-icon[aria-hidden]')).toHaveText('01');
+			if (cancel === 'motion') await first.emulateMedia({ reducedMotion: 'reduce' });
+			else
+				await first.evaluate((kind) => {
+					if (kind === 'animation')
+						document.querySelector('.capture .sparks')!.getAnimations()[0].cancel();
+					else if (kind === 'visibility') document.dispatchEvent(new Event('visibilitychange'));
+					else
+						window.dispatchEvent(
+							new Event({ pointer: 'pointerdown', wheel: 'wheel', key: 'keydown' }[kind])
+						);
+				}, cancel);
+			await expect(first.locator('.capture')).toHaveCount(0);
+			await expect(slot.locator('.party-icon[aria-hidden]')).toHaveCount(0);
+			await expect(slot.locator('.party-icon img')).toBeVisible();
+			expect(await first.pageErrors()).toEqual([]);
+		} finally {
+			await guest.close();
+		}
+	});
+}
+
+test('summary sprites survive reconnect, missing images, reduced motion and unavailable capture', async ({
+	page: host,
+	browser,
+	baseURL
+}) => {
+	const guest = await browser.newPage({ baseURL, reducedMotion: 'reduce' });
+	const sprites = 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/';
+	try {
+		for (const page of [host, guest]) {
+			await page.addInitScript(() => {
+				const Native = window.EventSource;
+				class Stream extends Native {
+					constructor(url: string | URL) {
+						super(url);
+						(window as unknown as { stream: EventSource }).stream = this;
+					}
+				}
+				Object.defineProperty(window, 'EventSource', { value: Stream });
+			});
+			await page.route(`${sprites}*.png`, async (route) => {
+				if (route.request().url() === `${sprites}4.png`) return route.abort();
+				await route.fulfill({
+					contentType: 'image/svg+xml',
+					body: '<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96"><rect width="96" height="96" fill="green"/></svg>'
+				});
+			});
+		}
+		const [first, second] = await start(host, guest);
+		// Disconnect only the update channel, without racing native SSE retries against the recap.
+		await second.evaluate(() => {
+			const stream = (window as unknown as { stream: EventSource }).stream;
+			stream.onmessage = null;
+			stream.onerror?.(new Event('error'));
+		});
+		await expect(second.getByText(/Live updates are unavailable/)).toBeVisible();
+		await pick(first, 'Bulbasaur');
+		await expect(first.locator('.capture')).toHaveCount(0);
+		await expect(first.locator('li[data-pick="Bulbasaur"] .party-icon img')).toBeVisible();
+		const summary = first.getByRole('button', { name: /Draft activity Last pick:/ });
+		await expect(summary.locator('img')).toHaveAttribute('src', `${sprites}1.png`);
+		await summary.click();
+		const feed = first.getByRole('list', { name: 'Draft picks, newest first' });
+		await expect(feed.locator('img')).toHaveAttribute('src', `${sprites}1.png`);
+		await second.evaluate(() => {
+			(window as unknown as { stream: EventSource }).stream.onopen?.(new Event('open'));
+		});
+		const recap = second.getByRole('status').filter({ hasText: 'While you were away' });
+		await expect(recap).toContainText(/#1 · .* picked Bulbasaur/);
+		await expect(recap.locator('img')).toHaveAttribute('src', `${sprites}1.png`);
+		await second.emulateMedia({ reducedMotion: 'no-preference' });
+		await second.evaluate(() => {
+			Element.prototype.animate = undefined as unknown as typeof Element.prototype.animate;
+		});
+		await pick(second, 'Charmander');
+		await expect(second.locator('.capture')).toHaveCount(0);
+		await expect(second.locator('li[data-pick="Charmander"] .party-icon')).toHaveText('C');
+		await expect(second.locator('li[data-pick="Charmander"] .party-icon')).toBeVisible();
+		await expect(first.getByRole('button', { name: /Draft activity Last pick:/ })).toContainText(
+			'Charmander'
+		);
+		await expect(
+			first.getByRole('button', { name: /Draft activity Last pick:/ }).locator('img')
+		).toHaveCount(0);
+		await expect(feed.getByRole('listitem').first().locator('img')).toHaveCount(0);
+		for (const page of [first, second]) expect(await page.pageErrors()).toEqual([]);
+	} finally {
+		await guest.close();
+	}
+});
+
 test('the authoritative snake turn unlocks before the old POST and stale callbacks preserve a newer submission', async ({
 	page: host,
 	browser,

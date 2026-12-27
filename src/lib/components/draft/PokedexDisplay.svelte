@@ -213,7 +213,7 @@
 				action.pathname === location.pathname &&
 				!matchMedia('(prefers-reduced-motion: reduce)').matches
 			) {
-				onpick?.({ name: pokemon.name, portrait });
+				onpick?.({ name: pokemon.name, portrait, avatar_url: pokemon.avatar_url });
 			}
 			if (destroyed || submission !== submitted) return;
 			try {

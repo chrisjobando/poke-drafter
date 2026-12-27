@@ -17,11 +17,12 @@
 	import { badgeCue } from '#lib/components/draft/turnCue.svelte.ts';
 	import { FormMessage, RefreshSeries } from '#lib/components/forms/index.ts';
 	import { unconfirmed } from '#lib/components/forms/unconfirmed.ts';
-	import { TypeBadges } from '#lib/components/pokemon/index.ts';
+	import { PokemonPreview, TypeBadges } from '#lib/components/pokemon/index.ts';
 	import { getWeaknesses } from '#lib/typeChart.ts';
 	import { capitalizeFirstLetter } from '#lib/utils.ts';
 	import { watchSeries } from '#lib/series/realtime.ts';
 	import { draftPicks, reconnectRecap } from '#lib/series/recap.ts';
+	import { findSpecies, spriteUrl } from '#lib/series/catalog.ts';
 	import type { PageProps } from './$types';
 
 	const { data, form }: PageProps = $props();
@@ -77,7 +78,7 @@
 				}
 				last = pick.number;
 				if (!pick.mine && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
-					capture = { name: pick.name, trainer: pick.trainer };
+					capture = { name: pick.name, trainer: pick.trainer, avatar_url: pick.avatar_url };
 				}
 			},
 			(_, revision) => (knownRevision = Math.max(knownRevision, revision))
@@ -99,7 +100,22 @@
 	async function refresh() {
 		await invalidate(`series:${seriesId}`);
 	}
+
+	function pickAvatar(pick: { name: string; avatar_url?: string | null }) {
+		if (pick.avatar_url) return pick.avatar_url;
+		const species = findSpecies(pick.name);
+		return species ? spriteUrl(species.id) : null;
+	}
 </script>
+
+{#snippet pickSprite(name: string, avatar_url: string | null | undefined)}
+	<span
+		class="inline-flex size-6 shrink-0 items-center justify-center align-middle [&>img]:size-6 [&>span]:text-lg"
+		aria-hidden="true"
+	>
+		<PokemonPreview pokemon={{ name, avatar_url: avatar_url ?? null }} />
+	</span>
+{/snippet}
 
 <svelte:head>
 	<title>{board.myTurn ? 'Your turn · ' : ''}{board.label} | {board.name} | PokeDrafter</title>
@@ -288,7 +304,10 @@
 			{#if recap.picks.length}
 				<ol class="grid max-h-44 gap-1 overflow-auto text-sm">
 					{#each recap.picks as pick (pick.number)}
-						<li>#{pick.number} · {pick.trainer} picked <strong>{pick.name}</strong></li>
+						<li>
+							{@render pickSprite(pick.name, pickAvatar(pick))}
+							#{pick.number} · {pick.trainer} picked <strong>{pick.name}</strong>
+						</li>
 					{/each}
 				</ol>
 			{:else}
@@ -477,6 +496,7 @@
 			<span>Draft activity</span>
 			{#if board.last}
 				<span class="ml-2 font-normal wrap-anywhere">
+					{@render pickSprite(board.last.name, board.last.avatar_url)}
 					Last pick: {board.last.trainer} picked <strong>{board.last.name}</strong>
 				</span>
 			{/if}
@@ -498,7 +518,10 @@
 							<span class="text-muted tabular-nums">
 								#{pick.number} · Round {Math.ceil(pick.number / (board.others.length + 1))}
 							</span>
-							<span class="wrap-anywhere">{pick.trainer} picked <strong>{pick.name}</strong></span>
+							<span class="wrap-anywhere">
+								{@render pickSprite(pick.name, pickAvatar(pick))}
+								{pick.trainer} picked <strong>{pick.name}</strong>
+							</span>
 						</li>
 					{:else}
 						<li class="text-muted">No picks yet.</li>

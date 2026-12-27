@@ -3,7 +3,7 @@ import { PokenodeError } from 'pokenode-ts';
 import type { EvolutionStage, IPokemonDetails } from '#lib/db/schema/DatabaseTypes.ts';
 import { SpeciesName } from '#lib/db/schema/SeriesSchema.ts';
 import { fault, success } from '#lib/db/utils.ts';
-import { findSpecies } from '#lib/series/catalog.ts';
+import { findSpecies, spriteUrl } from '#lib/series/catalog.ts';
 import { getPokemonDetails } from '#lib/server/pokeapi.ts';
 import { getWeaknesses } from '#lib/typeChart.ts';
 import { capitalizeFirstLetter } from '#lib/utils.ts';
@@ -56,7 +56,8 @@ export async function previewPokemon(
 			name: species.name,
 			type: species.type,
 			weakness: getWeaknesses(species.type).map(capitalizeFirstLetter),
-			avatar_url: null,
+			// The sprite is served apart from the API, so it can still load.
+			avatar_url: spriteUrl(species.id),
 			evolutionFamily: null
 		};
 		return success('Basic preview. Live details are unavailable.', {

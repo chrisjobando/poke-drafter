@@ -3,7 +3,7 @@ import { z } from 'zod';
 import type { DraftPick } from '#lib/components/store/pokemonSelectionStore.svelte.ts';
 import type { TeamPokemon } from '#lib/db/schema/DatabaseTypes.ts';
 import { PortraitSchema } from '#lib/db/schema/PortraitSchema.ts';
-import { catalog } from '#lib/series/catalog.ts';
+import { catalog, spriteUrl } from '#lib/series/catalog.ts';
 import { GymOutcome, ScoutingSnapshot } from '#lib/db/schema/SeriesSchema.ts';
 import { requireTrainer } from './lobby.ts';
 
@@ -53,6 +53,7 @@ export function projectBoard(input: unknown, viewerId: string) {
 		const entry = catalog.get(pick.species);
 		if (!entry) throw new Error('Unknown species in gym snapshot');
 		const owner = team(pick.trainer);
+		const avatar_url = spriteUrl(entry.id);
 		drafted.set(entry.name, {
 			trainer: owner.trainerData.display_name,
 			mine: pick.trainer === viewerId,
@@ -64,14 +65,15 @@ export function projectBoard(input: unknown, viewerId: string) {
 			owner.teamPokemonData.push({
 				name: entry.name,
 				type: entry.type,
-				avatar_url: null,
+				avatar_url,
 				pickNumber: pick.number
 			});
 		return {
 			name: entry.name,
 			trainer: owner.trainerData.display_name,
 			mine: pick.trainer === viewerId,
-			number: pick.number
+			number: pick.number,
+			avatar_url
 		};
 	}
 	for (const pick of previous) record(pick, `Gym ${pick.position}: ${pick.gym}`);

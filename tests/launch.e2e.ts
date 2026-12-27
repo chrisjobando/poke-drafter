@@ -65,6 +65,40 @@ test('signed-in trainers return from the homepage to My series', async ({ page }
 	await expect(page.getByRole('heading', { name: 'My series' })).toBeVisible();
 });
 
+test('the guest landing page keeps entry points readable across sizes and themes', async ({
+	page
+}) => {
+	await openPage(page, '/');
+	for (const theme of ['light', 'dark']) {
+		await page.evaluate((theme) => {
+			document.documentElement.dataset.theme = theme;
+		}, theme);
+		for (const width of [390, 768, 1280]) {
+			const mode = width === 390 ? 'Mobile' : width === 768 ? 'Tablet' : 'Desktop';
+			await page.getByRole('button', { name: mode, exact: true }).click();
+			await expect(page.getByLabel('Preview size')).toHaveText(new RegExp(`^${width} × [1-9]`));
+			const entry = page.getByRole('navigation', { name: 'Get started' });
+			await expect(entry.getByRole('link', { name: 'Create an account' })).toBeVisible();
+			await expect(entry.getByRole('link', { name: 'Sign in', exact: true })).toBeVisible();
+			await expect(page.getByRole('region', { name: 'Have an invitation?' })).toBeVisible();
+			await expect(page.locator('main ol li')).toHaveCount(3);
+			await expect
+				.poll(() =>
+					page.locator('.scrollport').evaluate((node) => node.scrollWidth <= node.clientWidth)
+				)
+				.toBe(true);
+			const heading = await page.getByRole('heading', { level: 1 }).boundingBox();
+			const artwork = await page.locator('main .summit').boundingBox();
+			expect(heading).not.toBeNull();
+			expect(artwork).not.toBeNull();
+			if (!heading || !artwork) throw new Error('Landing hero is not rendered.');
+			if (width === 1280) expect(artwork.x).toBeGreaterThan(heading.x + heading.width);
+			else expect(artwork.y).toBeGreaterThan(heading.y + heading.height);
+		}
+	}
+	expect(await page.pageErrors()).toEqual([]);
+});
+
 test('series forms and shortlist use shared keyboard-accessible expansion', async ({ page }) => {
 	await page.emulateMedia({ reducedMotion: 'no-preference' });
 	await signIn(page, 'ada');

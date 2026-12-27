@@ -143,7 +143,11 @@ describe('series gym board', () => {
 		expect(board.current).toMatchObject({ number: 3, name: 'Ben', round: 2 });
 		expect(board.order.map((member) => member.display_name)).toEqual(['Ben', 'Ada']);
 		expect(board.next).toBe('Ada');
-		expect(board.last).toMatchObject({ mine: true, name: 'Raichu' });
+		expect(board.last).toMatchObject({
+			mine: true,
+			name: 'Raichu',
+			avatar_url: 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/26.png'
+		});
 		expect(board.mine.teamPokemonData.map((p) => p.name)).toEqual(['Raichu']);
 		expect(board.drafted.get('Mr. Mime')).toMatchObject({ mine: true, gym: 'Gym 1: Pewter' });
 		expect(board.drafted.get('Pikachu')?.mine).toBe(false);
@@ -165,7 +169,11 @@ describe('series gym board', () => {
 		expect(result.next).toBeNull();
 		expect(result.nextPickIn).toBeNull();
 		expect(result.myTurn).toBe(false);
-		expect(result.mine.teamPokemonData[0]).toMatchObject({ name: 'Pikachu', type: ['Electric'] });
+		expect(result.mine.teamPokemonData[0]).toMatchObject({
+			name: 'Pikachu',
+			type: ['Electric'],
+			avatar_url: 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/25.png'
+		});
 	});
 
 	it('resolves the supported ID range and species aliases without accepting form IDs', () => {

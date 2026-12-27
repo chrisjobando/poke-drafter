@@ -1,6 +1,6 @@
 import { getRequestEvent } from '$app/server';
 import { PokenodeError } from 'pokenode-ts';
-import { findSpecies } from '#lib/series/catalog.ts';
+import { findSpecies, spriteUrl } from '#lib/series/catalog.ts';
 
 export async function getPokemonDetails(name: string) {
 	const species = findSpecies(name);
@@ -8,5 +8,11 @@ export async function getPokemonDetails(name: string) {
 	if (getRequestEvent().request.headers.get('x-test-pokemon') === 'unavailable') {
 		throw new PokenodeError(new Response(null, { status: 503 }), undefined);
 	}
-	return { name, type: species.type, avatar_url: null, evolutionFamily: null, weakness: [] };
+	return {
+		name,
+		type: species.type,
+		avatar_url: spriteUrl(species.id),
+		evolutionFamily: null,
+		weakness: []
+	};
 }

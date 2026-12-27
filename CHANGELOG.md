@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.2.3 — 2026-12-27
+
+- Show Pokémon sprites in drafted team slots, recent picks, draft activity and gym recaps.
+  Capture animations use the same sprites, with a letter fallback if an image cannot load.
+- Keep the destination slot numbered until the Pokéball lands and its yellow sparkle finishes.
+  Picks and accessible updates remain immediate; skipping or reducing motion reveals the team
+  sprite without waiting.
+- Refresh the guest homepage with a responsive hero, clearer account entry points and
+  invitation guidance.
+- Keep a basic Pokémon preview available when live PokéAPI details fail, including a sprite
+  served separately from the API.
+
+No database migration or new provider configuration is needed. Sprites load from PokéAPI's
+public GitHub artwork; unavailable images do not block drafting. The standalone draft simulator
+continues to use letter placeholders. A private pre-release database export was created and
+checked with an offline replay; this was not a full hosted Supabase restore.
+
 ## 1.2.2 — 2026-12-27
 
 - Upgrade Obando UI to the verified official 0.7.3 archive. Use shared cards, links,

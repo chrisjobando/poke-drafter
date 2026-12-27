@@ -72,7 +72,7 @@ it('offers catalog details if the evolution lookup fails and restores the full p
 			name: 'Charizard',
 			type: ['Fire', 'Flying'],
 			weakness: ['Water', 'Electric', 'Rock'],
-			avatar_url: null,
+			avatar_url: 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/6.png',
 			evolutionFamily: null
 		}
 	});
