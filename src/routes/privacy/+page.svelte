@@ -1,3 +1,7 @@
+<script lang="ts">
+	import { Link } from '@chrisjobando/obando-ui/svelte';
+</script>
+
 <svelte:head>
 	<title>Privacy policy | PokeDrafter</title>
 	<meta
@@ -8,7 +12,7 @@
 
 <article class="mx-auto grid w-full max-w-3xl gap-8">
 	<header class="grid gap-3">
-		<p class="text-sm text-muted">Last updated: December 20, 2026</p>
+		<p class="text-sm text-muted">Last updated: December 27, 2026</p>
 		<h1 class="text-3xl @min-[40rem]/app:text-4xl">Privacy policy</h1>
 		<p>
 			PokeDrafter lets friends run private Pokemon drafts, build teams and track gym results. This
@@ -66,6 +70,34 @@
 		</p>
 	</section>
 
+	<section class="grid gap-3" aria-labelledby="error-reporting">
+		<h2 id="error-reporting">Optional error reporting</h2>
+		<p>
+			When enabled in production, PokeDrafter uses Sentry to help identify app failures. Reports
+			contain only a generated event identifier and timestamp, a generic error category and message,
+			framework route templates and the runtime and source of the report.
+		</p>
+		<p>
+			Reports do not include raw errors, stack traces or error causes, user data, email addresses,
+			tokens, invitation values, actual URLs or query strings, or form contents. This reporting does
+			not use automatic instrumentation, session replay, usage tracking, breadcrumbs or source-code
+			uploads.
+		</p>
+		<p>
+			The network connection still exposes the sender's IP address to Sentry. The dedicated Sentry
+			project has IP address removal and default data scrubbing enabled, plus an advanced rule that
+			removes all derived user.geo fields. Synthetic client and server events from a local
+			production build reached hosted Sentry; the stored events had null personal and IP fields,
+			empty geolocation data and no raw exception messages or stack traces.
+		</p>
+		<p>
+			The production reporting configuration (PUBLIC_SENTRY_DSN) is saved in Vercel, but no
+			deployment has occurred to activate it. The currently deployed production app is not yet
+			reporting to Sentry. Alert email delivery was confirmed during the local production-build
+			rehearsal.
+		</p>
+	</section>
+
 	<section class="grid gap-3" aria-labelledby="service-providers">
 		<h2 id="service-providers">Services that process information</h2>
 		<p>
@@ -75,11 +107,18 @@
 			Discord processes your sign-in when you choose that provider.
 		</p>
 		<p>
+			Supabase sends account-confirmation and password-reset emails through Resend. Resend processes
+			the recipient email address, message contents and delivery information to deliver those
+			account emails.
+		</p>
+		<p>
 			Their policies explain their own data practices:
-			<a href="https://supabase.com/privacy">Supabase</a>,
-			<a href="https://vercel.com/legal/privacy-policy">Vercel</a>,
-			<a href="https://policies.google.com/privacy">Google</a> and
-			<a href="https://discord.com/privacy">Discord</a>.
+			<Link href="https://supabase.com/privacy">Supabase</Link>,
+			<Link href="https://resend.com/legal/privacy-policy">Resend</Link>,
+			<Link href="https://sentry.io/privacy/">Sentry</Link>,
+			<Link href="https://vercel.com/legal/privacy-policy">Vercel</Link>,
+			<Link href="https://policies.google.com/privacy">Google</Link> and
+			<Link href="https://discord.com/privacy">Discord</Link>.
 		</p>
 		<p>
 			PokeDrafter does not sell account information or use Google or Discord account data for
@@ -101,9 +140,10 @@
 		</p>
 		<p>
 			Privacy and account-data questions can be sent to
-			<a href="mailto:obando-app-support@googlegroups.com">obando-app-support@googlegroups.com</a>.
-			Do not send passwords, recovery codes or authentication tokens. Contacting support does not
-			automatically delete your account or shared content.
+			<Link href="mailto:obando-app-support@googlegroups.com">
+				obando-app-support@googlegroups.com
+			</Link>. Do not send passwords, recovery codes or authentication tokens. Contacting support
+			does not automatically delete your account or shared content.
 		</p>
 	</section>
 </article>

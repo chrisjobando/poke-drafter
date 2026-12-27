@@ -1,5 +1,25 @@
 # Changelog
 
+## 1.2.2 — 2026-12-27
+
+- Upgrade Obando UI to the verified official 0.7.3 archive. Use shared cards, links,
+  progress, tables, stat meters and shortlist controls where their behavior fits.
+  Keep Pokémon artwork, scouting, capture and draft recovery app-specific.
+- Keep the navigation title plain and undecorated, with white text in dark mode and
+  readable contrast in light mode.
+- Use the shared device preview without remounting the app or losing unsaved input.
+  Turn-alert controls remain reachable on narrow screens.
+- Recover clearly from uncertain picks, settled responses, consecutive turns and
+  superseded reconnects. Reset-password errors preserve the invitation and explain
+  how to request a fresh link.
+- Report unexpected production failures to Sentry using privacy-minimized events;
+  do not send raw errors, stacks, URLs, request bodies or trainer information.
+
+No database migration is needed. Error alerts require `PUBLIC_SENTRY_DSN` and the
+documented hosted IP-removal and data-scrubbing configuration. Email delivery uses
+the separately configured Supabase SMTP provider. The postponed guest landing
+redesign is not included.
+
 ## 1.2.1 — 2026-12-24
 
 - Upgrade Obando UI from 0.5.1 to the verified official 0.6.0 release archive.

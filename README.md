@@ -113,14 +113,18 @@ pnpm dev               # http://localhost:5173
 when Vite starts, so `dev`, `build`, `check` and `test` all need them. Placeholder values are fine
 for `check` and `test`.
 
-`pnpm install --frozen-lockfile` installs Obando UI 0.6.0 from the versioned archive in `vendor/`.
+`pnpm install --frozen-lockfile` installs Obando UI 0.7.3 from the versioned archive in `vendor/`.
 To upgrade, download the archive and its `.tgz.sha256` file from the exact stable
-[GitHub release](https://github.com/chrisjobando/obando-ui/releases/tag/v0.6.0), verify the
+[GitHub release](https://github.com/chrisjobando/obando-ui/releases/tag/v0.7.3), verify the
 SHA-256 against both the checksum file and release asset digest, then copy the archive into
-that directory and run `pnpm add @chrisjobando/obando-ui@file:vendor/obando-ui-<version>.tgz`.
-Keep the archive, manifest and lockfile together. The package includes the library and font licenses.
+that directory. Update the dependency to `file:vendor/obando-ui-<version>.tgz` in `package.json`
+(keep this locator slash-separated on Windows), then run `pnpm install --lockfile-only` and
+`pnpm install --frozen-lockfile`. Keep the archive, manifest and lockfile together. The package
+includes the library and font licenses. A rollback must also restore callers that use newer APIs;
+changing the archive alone is not a downgrade.
 
-`src/app.css` imports `style.css`, then `refined.css`, then PokeDrafter's palette overrides.
+`src/app.css` imports `style.css` once, followed by PokeDrafter's palette overrides. In 0.7,
+`refined.css` is only a compatibility alias for the same stylesheet and is not needed.
 `AppShell` opts into Momentum with one `ob-refined ob-honeycomb` wrapper and `refinedHybrid` action.
 The packaged honeycomb scrolls at 25% speed without a second dot-parallax layer. Shared switches
 inherit Momentum; sorting and shortlist selects use `selectionMotion`, and the shortlist count
@@ -147,6 +151,24 @@ mode. Reordering updates immediately without moving interactive rows through int
 Product-specific preview and capture artwork stays local: accepted picks remain visible during
 capture, and dismissing Browse cancels inspection immediately rather than waiting for its outro.
 
+The 0.7.3 adoption pass covered all 53 first-party Svelte files: 32 components, 16 routes,
+the standalone draft simulator and four reactive modules. Navigation uses `Link`, series cards use
+`LinkCard`, draft completion uses `Progress`, and trainer/evolution records use `DescriptionList`.
+Team and leader matchups use `Table`, species stats use `Meter`, and shortlist actions use
+`Button`/`IconButton` without changing submission or reorder-focus behavior.
+The shared `PreviewShell` owns device sizing and scaling; the local adapter keeps the saved device,
+route scroll reset, fixture controls and native top-layer dialog placement. Its development-only
+import is separate from the production shell, and all three Vite entry points prebundle the
+shared Svelte and preview exports for cold hydration.
+
+App-specific Pokémon artwork, type controls, six-slot parties, capture and scouting interactions,
+validation and draft recovery remain local. The brand title stays a plain native home link,
+with white text in dark mode and readable contrast in light mode. Other native exceptions are
+the cabinet dialog described above, the numeric level-cap field (`TextField` does not support
+`number`), and the comparison
+table's artwork-bearing column headings (`ComparisonTable` only accepts string item labels).
+The postponed guest landing retains its current layout and entry controls until design review.
+
 Database changes go through migrations in `supabase/migrations` (see
 [supabase/README.md](supabase/README.md)):
 
@@ -156,6 +178,73 @@ pnpm exec supabase link --project-ref fenbegitxegtkfntmodc   # once per clone
 pnpm exec supabase db push --remote --skip-vault   # apply pending migrations to the linked project
 pnpm db:pull                   # regenerate src/lib/db/types.ts and commit it
 ```
+
+### Hosted account email
+
+Supabase sends account-confirmation and password-reset emails through **Resend** custom SMTP
+(`smtp.resend.com`), not Supabase's built-in email service. SMTP credentials stay in the hosted
+Supabase project, never in this repository or Vercel's app environment.
+
+The hosted **Authentication > Rate Limits** settings were reviewed on December 26, 2026:
+**25 emails per hour for the project**, with a **1-second minimum interval per user**.
+Review these limits alongside Resend's sending limits before inviting a larger group; do not
+raise them without checking the provider's capacity. Configure SMTP under
+**Authentication > Emails > SMTP Settings**. The [privacy policy](src/routes/privacy/+page.svelte)
+discloses Resend's role.
+
+To verify real delivery, use an existing account whose email address is outside the Supabase
+organization's team. Request one reset from the production app's `/auth/forgot-password` page,
+check the inbox and spam folder, and open the link yourself. It must reach `/auth/reset-password`
+without an expired-link error. Do not share the reset URL or token. A successful request response
+or a passing local fixture test does not prove inbox delivery.
+
+### Optional Sentry error alerts
+
+The minimal reporter follows the local MC Deck Builder pilot: `@sentry/core` creates error
+envelopes and handles transport/rate limits; `@vercel/functions` keeps server reports alive after
+the response. No Sentry Vite plugin or automatic instrumentation is used. Replay, usage tracking,
+tracing, breadcrumbs and source-code uploads are off.
+
+Only **`PUBLIC_SENTRY_DSN`** is needed. Leave it blank locally. Reporting is disabled in development,
+during builds and in the isolated preview, and remains optional for tests. The DSN must be a public
+HTTPS DSN for a hosted Sentry project; private DSNs and other hosts are rejected without logging
+their contents. No Sentry auth token belongs in this repository or the app's environment.
+
+Production reports cover unexpected client/server `handleError` exceptions plus uncaught browser
+exceptions and unhandled rejections. Existing console records and recovery responses remain
+unchanged. Each event contains only a generated identifier/timestamp, a generic exception category,
+runtime/source and framework route template. It never captures raw messages, stacks, causes, actual
+URLs, query strings, emails, tokens, invitation values, cookies or form contents. This intentionally
+sacrifices detailed stack traces for privacy. Failed reports do not replace the original error.
+
+Hosted setup was verified on December 27, 2026: the dedicated `poke-drafter` Sentry project
+has IP removal, default data scrubbing and an advanced removal rule for **`$user.geo.**`**.
+IP removal alone still allows Sentry to derive approximate location, so the extra rule is required.
+The active email alert covers new and regressed errors, with a 30-minute notification interval.
+`PUBLIC_SENTRY_DSN` is saved in Vercel's **production** environment; no deployment has occurred.
+
+A local production-build rehearsal sent genuine synthetic client, unhandled-rejection and server
+errors through the app to hosted Sentry. Stored reports contained generic categories and route
+templates, no raw exception messages/stacks, null personal/IP fields and empty geolocation.
+The temporary server-error route was removed, and the project owner confirmed receipt of the
+alert email. **Deployed-app reporting remains unverified; rollout still needs approval.**
+
+To finish rollout or configure another environment:
+
+1. Keep **Remove IP Addresses**, default scrubbing and the advanced geolocation-removal rule enabled
+   in Sentry. Keep replay and performance/usage collection off.
+2. Add `PUBLIC_SENTRY_DSN` only to an intended Vercel environment. It is a build-time public variable;
+   enabling, changing or removing it needs a new deployment. The current production setting takes
+   effect only after an approved deployment. Do not copy private keys or real event contents into
+   documentation.
+3. On that deployment, verify synthetic unexpected client/server errors using a disposable rehearsal,
+   not real account/form data or a permanent public error endpoint. Check stored privacy fields and
+   confirm an alert email arrives. Remove the rehearsal before publishing normal use. A local
+   production rehearsal proves hosted ingestion, not Vercel runtime behavior or inbox delivery.
+
+To stop reporting, remove `PUBLIC_SENTRY_DSN` and redeploy. Existing Sentry records are managed
+separately in Sentry; disabling the app does not delete them. The project's
+[privacy policy](src/routes/privacy/+page.svelte) describes this optional processing.
 
 ## Scripts
 
@@ -188,7 +277,9 @@ migrations to a fresh in-memory PostgreSQL database (PGlite) and executes RPCs u
 authenticated role. Fixtures in `tests/` stand in for Supabase Auth, email, PostgREST, Realtime
 transport and PokéAPI. The tests check profile persistence, invitation recovery, reconnects,
 basic previews, comparison, snake turns, undo, activity, result corrections and a scouted second
-gym. Browser alerts use a simulated notification API, never real permission prompts. These tests
+gym. Draft-race scenarios use separate fixture trainers so concurrent realtime updates cannot
+move another scenario's series list. Browser alerts use a simulated notification API, never real
+permission prompts. These tests
 don't replace the two-account deployment rehearsal.
 
 ## Project layout

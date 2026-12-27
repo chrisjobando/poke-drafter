@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
-	import { Button, Notice } from '@chrisjobando/obando-ui/svelte';
+	import { Button, Link, Notice } from '@chrisjobando/obando-ui/svelte';
 	import { FormMessage } from '#lib/components/forms/index.ts';
 	import { unconfirmed } from '#lib/components/forms/unconfirmed.ts';
 	import { TEAM_SIZE } from '#lib/constants.ts';
@@ -54,7 +54,7 @@
 			<h1>Invite unavailable</h1>
 			<Notice kind="error">{data.unavailable}</Notice>
 		{/if}
-		<a
+		<Link
 			class="ob-button justify-self-center no-underline"
 			data-variant="secondary"
 			href={resolve('/(app)/series')}
@@ -73,6 +73,6 @@
 				<path d="M19 12H5m6-6-6 6 6 6" />
 			</svg>
 			<span>{data.name ? 'Not now' : 'Back to My series'}</span>
-		</a>
+		</Link>
 	</form>
 </section>

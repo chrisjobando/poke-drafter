@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
-	import { Button, TextField } from '@chrisjobando/obando-ui/svelte';
+	import { Button, Link, TextField } from '@chrisjobando/obando-ui/svelte';
 	import { ThemePicker } from '#lib/components/index.ts';
 	import { createAuthSubmission } from '#lib/components/forms/authSubmission.svelte.ts';
 	import { FormMessage, PortraitEditor, SocialAuth } from '#lib/components/forms/index.ts';
@@ -14,7 +14,7 @@
 <svelte:head><title>Profile &amp; settings | PokeDrafter</title></svelte:head>
 
 <div class="mx-auto grid w-full max-w-2xl gap-5">
-	<a
+	<Link
 		class="ob-button justify-self-start no-underline"
 		data-variant="secondary"
 		href={resolve('/(app)/series')}
@@ -32,7 +32,7 @@
 			<path d="M19 12H5m6-6-6 6 6 6" />
 		</svg>
 		<span>My series</span>
-	</a>
+	</Link>
 	<div class="board-banner grid justify-items-start gap-2 rounded-2xl border border-line p-6">
 		<h1 class="ob-title">Profile &amp; settings</h1>
 		<p class="draft-status rounded-md pr-2 font-semibold">{data.name}</p>
@@ -72,7 +72,7 @@
 		</p>
 		<FormMessage form={data.oauthNotice} />
 		<SocialAuth intent="link" connected={data.connectedProviders} />
-		<a
+		<Link
 			class="ob-button justify-self-start no-underline"
 			data-variant="secondary"
 			href={resolve('/(auth)/auth/reset-password')}
@@ -92,7 +92,7 @@
 			>
 				<path d="M5 12h14m-6-6 6 6-6 6" />
 			</svg>
-		</a>
+		</Link>
 	</section>
 	<p class="text-center text-sm text-muted">PokeDrafter v{data.version}</p>
 </div>

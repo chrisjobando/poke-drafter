@@ -1,6 +1,5 @@
 @import 'tailwindcss';
 @import '@chrisjobando/obando-ui/style.css';
-@import '@chrisjobando/obando-ui/refined.css';
 @source './lib/components';
 
 /* Match the shared theme selectors so the OS and explicit choices use the same palette. */

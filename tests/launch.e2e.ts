@@ -422,7 +422,7 @@ test('viewport switching keeps the app mounted and supports keyboard, persistenc
 					(duration) => Number.parseFloat(duration) * (duration.trim().endsWith('ms') ? 1 : 1000)
 				)
 		)
-	).toEqual(expect.arrayContaining([250, 310]));
+	).toEqual(expect.arrayContaining([220, 280]));
 	const middleClip = await marker.evaluate((node) => getComputedStyle(node).clipPath);
 	expect(middleClip).toMatch(/^inset\(/);
 	expect(middleClip).not.toBe(originalClip);
@@ -1002,17 +1002,28 @@ test('device controls keep fixed targets and visible selection in forced colors'
 	await page.emulateMedia({ reducedMotion: 'no-preference' });
 	const shell = page.locator('.ob-honeycomb');
 	const scrollport = page.locator('.scrollport');
+	const start = await shell.evaluate(
+		(node) =>
+			node.getBoundingClientRect().top +
+			parseFloat(node.style.getPropertyValue('--ob-grid-offset') || '0')
+	);
+	const initialScroll = await scrollport.evaluate((node) => node.scrollTop);
 	await scrollport.evaluate((node) => (node.scrollTop = 120));
 	await expect.poll(() => scrollport.evaluate((node) => node.scrollTop)).toBeGreaterThan(0);
 	await expect
-		.poll(() =>
-			shell.evaluate((node) =>
-				Math.abs(
-					parseFloat(node.style.getPropertyValue('--ob-grid-offset')) -
-						(node.scrollTop - node.getBoundingClientRect().top) * 0.75
-				)
-			)
-		)
+		.poll(async () => {
+			const scroll = await scrollport.evaluate((node) => node.scrollTop);
+			return shell.evaluate(
+				(node, { start, distance }) =>
+					Math.abs(
+						node.getBoundingClientRect().top +
+							parseFloat(node.style.getPropertyValue('--ob-grid-offset')) -
+							start +
+							distance * 0.25
+					),
+				{ start, distance: scroll - initialScroll }
+			);
+		})
 		.toBeLessThan(0.1);
 	await openPage(page, seriesURL);
 	const preview = page.getByRole('button', { name: 'Preview', exact: true });

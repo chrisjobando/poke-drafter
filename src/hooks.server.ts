@@ -2,9 +2,11 @@ import { error, redirect } from '@sveltejs/kit';
 import type { Handle, HandleServerError } from '@sveltejs/kit/hooks';
 import { PUBLIC_SUPABASE_ANON_KEY, PUBLIC_SUPABASE_URL } from '$app/env/public';
 import { createServerClient } from '@supabase/ssr';
+import { waitUntil } from '@vercel/functions';
 
 import type { Database } from '#lib/db/types.ts';
 import { defaultPortrait, PortraitSchema } from '#lib/db/schema/PortraitSchema.ts';
+import { reportError } from '#lib/sentry.ts';
 
 export const handleError: HandleServerError = ({ kind, error, event }) => {
 	const status = kind === 'unknown' ? 500 : error.status;
@@ -23,6 +25,7 @@ export const handleError: HandleServerError = ({ kind, error, event }) => {
 			route: event.route.id
 		})
 	);
+	if (kind === 'unknown' && reportError) waitUntil(reportError('server', error, event.route.id));
 
 	return kind === 'unknown'
 		? { referenceId, message: 'Could not complete your request.' }

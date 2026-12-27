@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
-	import { Button, TextField } from '@chrisjobando/obando-ui/svelte';
+	import { Button, Link, TextField } from '@chrisjobando/obando-ui/svelte';
 	import { createAuthSubmission } from '#lib/components/forms/authSubmission.svelte.ts';
 	import { FormMessage, SocialAuth } from '#lib/components/forms/index.ts';
 	import type { PageProps } from './$types';
@@ -55,19 +55,19 @@
 			{submission.pending ? 'Signing in…' : 'Sign in'}
 		</Button>
 	</form>
-	<a
+	<Link
 		class="justify-self-center text-sm"
 		href={resolve(
 			data.invite ? `auth/forgot-password?invite=${data.invite}` : 'auth/forgot-password'
 		)}
 	>
 		Forgot password?
-	</a>
+	</Link>
 	<p class="text-center text-sm">
-		New trainer? <a
+		New trainer? <Link
 			href={resolve(data.invite ? `auth/signup?invite=${data.invite}` : 'auth/signup')}
 		>
 			Create an account
-		</a>
+		</Link>
 	</p>
 </div>

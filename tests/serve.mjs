@@ -13,6 +13,9 @@ process.env.PUBLIC_SUPABASE_URL = origin;
 process.env.PUBLIC_SUPABASE_ANON_KEY = 'local-fixture';
 
 const server = await createServer({
+	optimizeDeps: {
+		include: ['@chrisjobando/obando-ui/svelte', '@chrisjobando/obando-ui/preview']
+	},
 	configFile: false,
 	envDir: false,
 	cacheDir: preview ? 'node_modules/.vite-preview' : 'node_modules/.vite-e2e',

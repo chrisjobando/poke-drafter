@@ -21,7 +21,7 @@ for (const file of (await readdir(migrations)).filter((name) => name.endsWith('.
 const trainers = new Map();
 const identities = new Map();
 const oauthCodes = new Map();
-for (const name of ['Ada', 'Ben', 'Cam']) {
+for (const name of ['Ada', 'Ben', 'Cam', 'Dex', 'Eve']) {
 	const id = crypto.randomUUID();
 	const email = `${name.toLowerCase()}@example.invalid`;
 	trainers.set(email, { sub: id, email });

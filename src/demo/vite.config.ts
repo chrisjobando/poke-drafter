@@ -5,6 +5,9 @@ import { defineConfig } from 'vite';
 
 // Separate entry point: never start the live hooks, layouts, actions or env module.
 export default defineConfig({
+	optimizeDeps: {
+		include: ['@chrisjobando/obando-ui/svelte', '@chrisjobando/obando-ui/preview']
+	},
 	envDir: false,
 	cacheDir: 'node_modules/.vite',
 	server: {

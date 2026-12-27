@@ -10,7 +10,8 @@ export function watchSeries(
 	scope: 'list' | 'lobby' | 'draft' | { gymId: string },
 	revision: (seriesId: string) => number,
 	connection: (offline: boolean) => void,
-	updated?: () => void
+	updated?: () => void,
+	knownRevision?: (seriesId: string, revision: number) => void
 ) {
 	let stopped = false;
 	let refreshing: Promise<void> | undefined;
@@ -57,7 +58,9 @@ export function watchSeries(
 	}
 
 	async function refreshTo(revisionNumber: number) {
-		if (stopped || revision(id) >= revisionNumber) return;
+		if (stopped) return;
+		knownRevision?.(id, revisionNumber);
+		if (revision(id) >= revisionNumber) return;
 		target = Math.max(target, revisionNumber);
 		if (!refreshing) refresh();
 		await refreshing;
@@ -75,8 +78,12 @@ export function watchSeries(
 				...(scope === 'list' ? {} : { filter: `id=eq.${id}` })
 			},
 			({ new: row }) => {
+				if (stopped) return;
 				if (scope === 'draft') void refreshTo(row.revision);
-				else if (row.revision > revision(row.id)) refresh();
+				else {
+					knownRevision?.(row.id, row.revision);
+					if (row.revision > revision(row.id)) refresh();
+				}
 			}
 		);
 	}

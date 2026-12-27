@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
-	import { Accordion, Notice, Select } from '@chrisjobando/obando-ui/svelte';
+	import { Accordion, Button, IconButton, Notice, Select } from '@chrisjobando/obando-ui/svelte';
 	import { selectionMotion, valueMotion } from '@chrisjobando/obando-ui/refined';
 	import { tick } from 'svelte';
 	import { catalog } from '#lib/series/catalog.ts';
@@ -103,8 +103,8 @@
 							<span class="text-muted tabular-nums">{i + 1}.</span>
 							<div class="min-w-0 flex-1 wrap-anywhere">
 								{#if drafted}
-									<button
-										class="min-h-11 cursor-pointer text-left font-semibold text-focus underline"
+									<Button
+										variant="secondary"
 										type="submit"
 										name="pokemon_name"
 										value={entry.name}
@@ -112,7 +112,7 @@
 										disabled={busy}
 									>
 										{entry.name}
-									</button>
+									</Button>
 								{:else}
 									<strong>{entry.name}</strong>
 								{/if}
@@ -123,30 +123,30 @@
 								{/if}
 							</div>
 							<div class="flex">
-								<button
+								<IconButton
 									type="button"
-									aria-label={`Move ${entry.name} up`}
+									label={`Move ${entry.name} up`}
 									disabled={i === 0}
 									onclick={(event) => move(event.currentTarget, i, -1)}
 								>
 									↑
-								</button>
-								<button
+								</IconButton>
+								<IconButton
 									type="button"
-									aria-label={`Move ${entry.name} down`}
+									label={`Move ${entry.name} down`}
 									disabled={i === picks.length - 1}
 									onclick={(event) => move(event.currentTarget, i, 1)}
 								>
 									↓
-								</button>
-								<button
+								</IconButton>
+								<IconButton
 									type="button"
 									data-remove
-									aria-label={`Remove ${entry.name} from shortlist`}
+									label={`Remove ${entry.name} from shortlist`}
 									onclick={() => remove(i)}
 								>
 									×
-								</button>
+								</IconButton>
 							</div>
 						</li>
 					{/each}
@@ -167,20 +167,3 @@
 	</div>
 	<Accordion items={[{ id: 'shortlist', label: 'My shortlist', content }]} bind:open />
 </div>
-
-<style>
-	button[type='button'] {
-		width: 44px;
-		height: 44px;
-		font-size: 1.25rem;
-		color: var(--ob-focus);
-		cursor: pointer;
-	}
-	button:disabled {
-		opacity: 0.35;
-		cursor: default;
-	}
-	button[type='button']:enabled:hover {
-		background: var(--ob-surface);
-	}
-</style>

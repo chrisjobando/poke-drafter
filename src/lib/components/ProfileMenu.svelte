@@ -11,7 +11,7 @@
 <script lang="ts">
 	import { afterNavigate } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import { Dropdown } from '@chrisjobando/obando-ui/svelte';
+	import { Button, Dropdown, Link } from '@chrisjobando/obando-ui/svelte';
 	import { TrainerPortrait } from './pokemon/index.ts';
 
 	interface Props {
@@ -41,25 +41,25 @@
 				<strong class="block font-heading">{user.name ?? 'Trainer'}</strong>
 				{#if user.email}<span class="block text-sm text-muted">{user.email}</span>{/if}
 			</div>
-			<a class="account-item" href={resolve('/(app)/series')}>
+			<Link class="account-item" href={resolve('/(app)/series')}>
 				<svg aria-hidden="true" viewBox="0 0 24 24">
 					<path d="m12 3 10 5-10 5L2 8zM2 12l10 5 10-5M2 16l10 5 10-5" />
 				</svg>
 				My series
-			</a>
-			<a class="account-item" href={resolve('/(app)/account')}>
+			</Link>
+			<Link class="account-item" href={resolve('/(app)/account')}>
 				<svg aria-hidden="true" viewBox="0 0 24 24">
 					<circle cx="12" cy="8" r="4" /><path d="M4 21v-2a8 6 0 0 1 16 0v2" />
 				</svg>
 				Profile &amp; settings
-			</a>
+			</Link>
 			<form class="border-t border-line/30" action={resolve('/(auth)/auth/signout')} method="POST">
-				<button class="account-item w-full cursor-pointer text-left" type="submit">
+				<Button variant="secondary" class="account-item w-full text-left" type="submit">
 					<svg aria-hidden="true" viewBox="0 0 24 24">
 						<path d="M10 4H4v16h6m0-8h11m-5-5 5 5-5 5" />
 					</svg>
 					Sign out
-				</button>
+				</Button>
 			</form>
 		</nav>
 	</Dropdown>
@@ -84,7 +84,7 @@
 		width: min(17rem, 100cqw - 2rem);
 		overscroll-behavior: contain;
 	}
-	.account-item {
+	.profile-menu :global(.account-item) {
 		display: flex;
 		align-items: center;
 		gap: 0.625rem;
@@ -97,10 +97,10 @@
 		text-decoration: none;
 		outline-offset: -2px;
 	}
-	.account-item:hover {
+	.profile-menu :global(.account-item:hover) {
 		background: color-mix(in srgb, var(--ob-accent) 9%, var(--ob-surface));
 	}
-	.account-item:focus-visible {
+	.profile-menu :global(.account-item:focus-visible) {
 		outline: 2px solid var(--ob-focus);
 	}
 	nav svg {

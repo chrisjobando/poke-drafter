@@ -5,6 +5,9 @@ import tailwindcss from '@tailwindcss/vite';
 import { defineConfig } from 'vite';
 
 export default defineConfig({
+	optimizeDeps: {
+		include: ['@chrisjobando/obando-ui/svelte', '@chrisjobando/obando-ui/preview']
+	},
 	plugins: [
 		tailwindcss(),
 		sveltekit({

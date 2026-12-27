@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
-	import { Accordion, Drawer } from '@chrisjobando/obando-ui/svelte';
+	import { Accordion, DescriptionList, Drawer, Link } from '@chrisjobando/obando-ui/svelte';
 	import { catalog } from '#lib/series/catalog.ts';
 	import { gymTypes } from '#lib/typeChart.ts';
 	import type { SeriesProgress } from '#lib/series/progress.ts';
@@ -123,16 +123,19 @@
 						</p>
 					</div>
 				</div>
-				<dl
-					class="grid grid-cols-2 gap-x-3 gap-y-4 border-y border-line/30 py-4 text-sm tabular-nums @min-[22rem]:grid-cols-4"
-				>
-					{#each [['Wins', trainer.badges], ['Losses', trainer.losses], ['Pending', trainer.pending], ['Win rate', recorded ? `${Math.round((100 * trainer.badges) / recorded)}%` : '—']] as [label, value] (label)}
-						<div>
-							<dt class="text-xs text-muted">{label}</dt>
-							<dd class="mt-1 font-heading text-2xl leading-none font-semibold">{value}</dd>
-						</div>
-					{/each}
-				</dl>
+				<DescriptionList
+					label={`Record for ${trainer.name}`}
+					embedded
+					items={[
+						{ label: 'Wins', value: trainer.badges },
+						{ label: 'Losses', value: trainer.losses },
+						{ label: 'Pending', value: trainer.pending },
+						{
+							label: 'Win rate',
+							value: recorded ? `${Math.round((100 * trainer.badges) / recorded)}%` : '—'
+						}
+					]}
+				/>
 				<div>
 					<div class="ob-cluster mb-3 justify-between">
 						<h3>Badge case · {trainer.badges}</h3>
@@ -140,7 +143,7 @@
 					{#if trainer.badges}
 						<div class="ob-cluster">
 							{#each wins as gym (gym.id)}
-								<a
+								<Link
 									href={resolve('/(app)/series/[seriesId]/gyms/[gymId]', {
 										seriesId,
 										gymId: gym.id
@@ -151,7 +154,7 @@
 									onclick={() => (open = false)}
 								>
 									<GymBadge position={gym.position} types={gym.gym_types} />
-								</a>
+								</Link>
 							{/each}
 						</div>
 					{:else}
@@ -231,7 +234,7 @@
 							{@const result = gym.outcomes.get(trainer.id)}
 							<li class="py-3 first:pt-0">
 								<div class="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-3">
-									<a
+									<Link
 										class="min-w-0 text-sm wrap-anywhere"
 										href={resolve('/(app)/series/[seriesId]/gyms/[gymId]', {
 											seriesId,
@@ -240,7 +243,7 @@
 										onclick={() => (open = false)}
 									>
 										Gym {gym.position} · {gym.label}
-									</a>
+									</Link>
 									<span class="text-xs font-semibold text-muted capitalize">
 										{gym.completed_at ? (result ?? 'pending') : gym.paused ? 'Paused' : 'Drafting'}
 									</span>
